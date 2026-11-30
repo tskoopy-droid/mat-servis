@@ -51,6 +51,11 @@
   .pill.warn { background: var(--warn-soft); color: var(--warn); }
   .dop { grid-column: 1 / -1; font-size: 13px; background: #f8f9fb; border-radius: 8px; padding: 6px 8px; margin-top: 4px; }
   .dop a { color: inherit; }
+  .par { grid-column: 1 / -1; font-size: 13px; border-left: 3px solid #1d4f91; background: #eef4fc; border-radius: 6px; padding: 5px 8px; margin-top: 4px; }
+  .par a { color: #1d4f91; font-weight: 600; text-decoration: none; }
+  .par .muted { font-size: 12px; }
+  .par.zadna { border-left-color: #c4cad3; background: #f6f7f9; }
+  .typ.blik { box-shadow: 0 0 0 3px #1d4f91; transition: box-shadow .2s; }
   .dily { border-top: 1px solid var(--line); display: none; }
   .typ.open .dily { display: block; }
   table { width: 100%; border-collapse: collapse; font-size: 13px; }
@@ -117,7 +122,6 @@
       <label>PR-číslo <input id="fPr" size="6" placeholder="1ZE"></label>
       <label>Značka dílu <select id="fZnacka"><option value="">všechny</option></select></label>
       <label>Do ceny <input id="fCena" type="number" min="0" step="50" style="width:90px" placeholder="Kč"></label>
-      <label>Dodání <select id="fDodani"><option value="">kdykoli</option><option value="0">dnes</option><option value="1">dnes/zítra</option></select></label>
       <label><input id="fOver" type="checkbox" checked> skrýt „ověřit“</label>
     </div>
     <div id="obsah"><div class="prazdno">Vyber vůz vlevo.</div></div>
@@ -125,14 +129,13 @@
 </div>
 
 <script>
-const S = { znacky: [], data: null, vuz: null, f: { pr: '', znacka: '', cena: null, dodani: '', skrytOver: true } };
+const S = { znacky: [], data: null, vuz: null, f: { pr: '', znacka: '', cena: null, skrytOver: true } };
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const kc = n => n == null ? '—' : Math.round(n).toLocaleString('cs-CZ') + ' Kč';
 const rok = v => v ? String(v).slice(0, 4) : '';
 const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 const pegas = u => (u && u.startsWith('/')) ? 'https://pegasdily.cz' + u : null;
-const dodaniRank = d => !d ? 9 : d.startsWith('dnes') ? 0 : d.startsWith('zítra') ? 1 : 2;
 
 async function json(url) {
   const r = await fetch(url, { cache: 'no-cache' });
@@ -142,7 +145,7 @@ async function json(url) {
 
 async function start() {
   // prohlížeč po obnovení stránky vrací do polí staré hodnoty -> převzít je do filtrů
-  S.f = { pr: $('fPr').value.trim(), znacka: '', cena: Number($('fCena').value) || null, dodani: $('fDodani').value, skrytOver: $('fOver').checked };
+  S.f = { pr: $('fPr').value.trim(), znacka: '', cena: Number($('fCena').value) || null, skrytOver: $('fOver').checked };
   S.znacky = await json('data/znacky.json');
   $('selZnacka').innerHTML = S.znacky.map(z => `<option value="${esc(z.slug)}">${esc(z.znacka)} (${z.vozu} vozů)</option>`).join('');
   const pref = new URLSearchParams(location.hash.slice(1));
@@ -198,7 +201,6 @@ function dilProjde(id) {
   if (!d) return false;
   if (f.znacka && d.z !== f.znacka) return false;
   if (f.cena && (d.k == null || d.k > f.cena)) return false;
-  if (f.dodani !== '' && dodaniRank(d.d) > Number(f.dodani)) return false;
   return true;
 }
 
@@ -209,7 +211,7 @@ function prSedi(t) { const h = prHledane(); return h.some(p => t.pr.includes(p))
 const PREF = ['BOSCH', 'FEBI BILSTEIN', 'TRW', 'ATE', 'TEXTAR', 'BREMBO', 'FERODO', 'JURID', 'MEYLE', 'SWAG', 'BLUE PRINT', 'DELPHI', 'HELLA', 'PAGID', 'VALEO'];
 function doporuc(t, ids) {
   if (ids.includes(t.dop)) return t.dop;
-  const rank = id => { const d = S.data.dily[id]; const p = PREF.indexOf((d.z || '').toUpperCase()); return [p < 0 ? 99 : p, d.pr.length ? 0 : 1, dodaniRank(d.d), d.k ?? 1e9]; };
+  const rank = id => { const d = S.data.dily[id]; const p = PREF.indexOf((d.z || '').toUpperCase()); return [p < 0 ? 99 : p, d.pr.length ? 0 : 1, d.k ?? 1e9]; };
   return [...ids].sort((a, b) => { const x = rank(a), y = rank(b); for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return x[i] - y[i]; return 0; })[0];
 }
 
@@ -302,7 +304,30 @@ function infoHtml(d) {
   return `<div class="info">${html}</div>`;
 }
 
-function kartaTypu(tid) {
+// páry kotouč ↔ destičky z dat (typy.py): podle průměru u destiček, jinak podle PR-čísla
+const ZPUSOB = { prumer: 'podle průměru kotouče u destiček', pr: 'jen podle PR-čísla – ověř' };
+function paryVozu(osa) { const v = S.data.vozy[S.vuz]; return (v && v.par && v.par[osa]) || []; }
+function radekParu(tid, osa) {
+  const t = S.data.typy[tid];
+  const pary = paryVozu(osa).filter(p => (t.s === 'K' ? p[0] : p[1]) === tid);
+  const viditelne = new Set(viditelneTypy(osa, t.s === 'K' ? 'D' : 'K'));
+  const polozky = pary.filter(p => viditelne.has(t.s === 'K' ? p[1] : p[0])).map(p => {
+    const jiny = t.s === 'K' ? p[1] : p[0];
+    const T = S.data.typy[jiny];
+    const ids = T.dily.filter(dilProjde);
+    const ceny = ids.map(i => S.data.dily[i].k).filter(v => v != null);
+    const dop = ids.length ? S.data.dily[doporuc(T, ids)] : null;
+    return `<a href="#" data-cil="${esc(jiny)}">${t.s === 'K' ? 'destičky ' : 'kotouč '}${esc(T.popis)}</a>` +
+      (ceny.length ? ` · ${kc(Math.min(...ceny))} – ${kc(Math.max(...ceny))}` : '') +
+      (dop ? ` · doporučeno ${esc(dop.z)} ${esc(dop.c)}` : '') +
+      ` <span class="muted">(${ZPUSOB[p[2]] || p[2]})</span>`;
+  });
+  if (!paryVozu(osa).length && !S.data.vozy[S.vuz]?.par) return '';
+  if (!polozky.length) return `<div class="par zadna">${t.s === 'K' ? 'Destičky k tomuto kotouči se z dat nepodařilo určit.' : 'Ke kterému kotouči patří, se z dat určit nepodařilo.'}</div>`;
+  return `<div class="par">${t.s === 'K' ? 'Patří k tomu: ' : 'Patří ke kotouči: '}${polozky.join('<br>')}</div>`;
+}
+
+function kartaTypu(tid, osa) {
   const t = S.data.typy[tid];
   const ids = t.dily.filter(dilProjde);
   if (!ids.length) return '';
@@ -314,7 +339,7 @@ function kartaTypu(tid) {
     return `<tr>
       <td><b>${esc(d.z)}</b><br><span class="muted">${esc(d.c)}</span></td>
       <td>${esc(rozmerText(t, d))}${d.pr.length ? `<br>${d.pr.map(p => `<span class="pill pr">${esc(p)}</span>`).join('')}` : ''}${infoHtml(d)}</td>
-      <td class="num">${kc(d.k)}<br><span class="muted">${esc(d.d || '')}</span></td>
+      <td class="num">${kc(d.k)}</td>
       <td>${odkaz ? `<a class="peg" href="${esc(odkaz)}" target="_blank" rel="noopener">Pegas ↗</a>` : ''}</td>
     </tr>`;
   }).join('');
@@ -327,8 +352,9 @@ function kartaTypu(tid) {
         <span class="pill">${ids.length} dílů · ${new Set(ids.map(i => S.data.dily[i].z)).size} značek</span>
       </div>
       <div class="cena"><b>${kc(Math.min(...ceny))} – ${kc(Math.max(...ceny))}</b><small>za kus/sadu</small></div>
-      <div class="dop">Doporučeno: <b>${esc(dop.z)} ${esc(dop.c)}</b> · ${kc(dop.k)} · ${esc(dop.d || '')}
+      <div class="dop">Doporučeno: <b>${esc(dop.z)} ${esc(dop.c)}</b> · ${kc(dop.k)}
         ${dopOdkaz ? ` · <a href="${esc(dopOdkaz)}" target="_blank" rel="noopener">Pegas ↗</a>` : ''}</div>
+      ${osa ? radekParu(tid, osa) : ''}
     </div>
     <div class="dily"><table><thead><tr><th>Díl</th><th>Rozměry · PR · info</th><th class="num">Cena</th><th></th></tr></thead><tbody>${radky}</tbody></table></div>
   </div>`;
@@ -361,8 +387,8 @@ function vykresliObsah() {
     const pozn = x => x.pr ? '<div class="muted" style="font-size:12px;margin-bottom:6px">PR-číslo zde nic neurčuje – zobrazeny všechny typy</div>' : '';
     const souhrn = `${k.length}× kotouč · ${d.length}× destičky`;
     return `<div class="osa"><h3>${nazev}<span class="muted" style="font-size:13px;font-weight:400">${souhrn}</span></h3>
-      <div class="skupina">Kotouče</div>${pozn(ik)}${k.map(kartaTypu).join('') || '<div class="prazdno">žádné kotouče (možná bubny)</div>'}
-      <div class="skupina">Destičky</div>${pozn(id)}${d.map(kartaTypu).join('') || '<div class="prazdno">žádné destičky</div>'}
+      <div class="skupina">Kotouče</div>${pozn(ik)}${k.map(t => kartaTypu(t, klic)).join('') || '<div class="prazdno">žádné kotouče (možná bubny)</div>'}
+      <div class="skupina">Destičky</div>${pozn(id)}${d.map(t => kartaTypu(t, klic)).join('') || '<div class="prazdno">žádné destičky</div>'}
     </div>`;
   };
   $('obsah').innerHTML = `
@@ -387,7 +413,9 @@ function vykresliObsah() {
       <h3>Text pro zákazníka (orientační, bez přirážky a práce)</h3>
       <textarea id="zakaznik" readonly></textarea>
     </div>`;
-  $('obsah').querySelectorAll('.typ-hlava').forEach(el => el.onclick = e => { if (e.target.closest('a')) return; el.parentElement.classList.toggle('open'); });
+  $('obsah').querySelectorAll('.typ-hlava').forEach(el => el.onclick = e => { const cil = e.target.closest('a[data-cil]');
+    if (cil) { e.preventDefault(); const k = document.querySelector(`.typ[data-t="${CSS.escape(cil.dataset.cil)}"]`); if (k) { k.scrollIntoView({ behavior: 'smooth', block: 'center' }); k.classList.add('blik'); setTimeout(() => k.classList.remove('blik'), 1400); } return; }
+    if (e.target.closest('a')) return; el.parentElement.classList.toggle('open'); });
   ['oPK', 'oPD', 'oZK', 'oZD'].forEach(id => $(id).onchange = textyPanelu);
   $('btnKopiruj').onclick = () => { navigator.clipboard?.writeText($('objednavka').value); $('btnKopiruj').textContent = 'Zkopírováno'; setTimeout(() => $('btnKopiruj').textContent = 'Kopírovat', 1500); };
   textyPanelu();
@@ -403,7 +431,7 @@ function textyPanelu() {
       const t = S.data.typy[tid];
       const d = S.data.dily[doporuc(t, t.dily.filter(dilProjde))];
       soucet += (d.k || 0) * ks;
-      radky.push(`${nazev} ${t.popis}${t.pr.length ? ' [PR ' + t.pr.join(',') + ']' : ''}: ${d.z} ${d.c} · ${ks} ks × ${kc(d.k)} · ${d.d || ''}\n   ${pegas(d.u) || ''}`);
+      radky.push(`${nazev} ${t.popis}${t.pr.length ? ' [PR ' + t.pr.join(',') + ']' : ''}: ${d.z} ${d.c} · ${ks} ks × ${kc(d.k)}\n   ${pegas(d.u) || ''}`);
     });
   });
   $('objednavka').value = `${S.data.znacka} ${v.m} ${v.mot} (${v.kod || ''})\n` + (radky.join('\n') || '(nic vybráno)') + `\nCelkem nákup: ${kc(soucet)} s DPH`;
@@ -624,7 +652,6 @@ $('qDil').oninput = hledejDil;
 $('fPr').oninput = e => { S.f.pr = e.target.value.trim(); vykresliObsah(); };
 $('fZnacka').onchange = e => { S.f.znacka = e.target.value; vykresliObsah(); };
 $('fCena').oninput = e => { S.f.cena = Number(e.target.value) || null; vykresliObsah(); };
-$('fDodani').onchange = e => { S.f.dodani = e.target.value; vykresliObsah(); };
 $('fOver').onchange = e => { S.f.skrytOver = e.target.checked; vykresliObsah(); };
 
 start().catch(e => { $('obsah').innerHTML = `<div class="prazdno">Chyba načtení dat: ${esc(e.message)}</div>`; });
