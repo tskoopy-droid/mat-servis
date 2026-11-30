@@ -96,7 +96,10 @@
       <input id="vinIn" maxlength="17" placeholder="17 znaků VIN" style="flex:1;text-transform:uppercase;font-family:ui-monospace,Consolas,monospace" autocomplete="off" spellcheck="false">
       <button id="btnVin" class="primary">Hledat</button>
     </div>
-    <label class="btn-foto"><input id="vinFoto" type="file" accept="image/*" capture="environment" hidden><span id="txtFoto">📷 Vyfotit VIN</span></label>
+    <div class="rada" style="flex-wrap:nowrap">
+      <label class="btn-foto" style="flex:1"><input id="vinFoto" type="file" accept="image/*" capture="environment" hidden><span id="txtFoto">📷 Vyfotit VIN</span></label>
+      <label class="btn-foto" style="flex:1"><input id="vinGalerie" type="file" accept="image/*" hidden><span id="txtGalerie">🖼️ Z galerie</span></label>
+    </div>
     <div id="vinVysledek"></div>
     <h2>Vůz</h2>
     <input id="qVuz" type="search" placeholder="Model, motor, kód motoru… (např. octavia 1.9)">
@@ -474,6 +477,7 @@ async function hledejVin(vin) {
 $('btnVin').onclick = () => hledejVin($('vinIn').value);
 $('vinIn').onkeydown = e => { if (e.key === 'Enter') hledejVin($('vinIn').value); };
 $('vinFoto').onchange = e => vinZFotky(e.target);
+$('vinGalerie').onchange = e => vinZFotky(e.target);
 
 $('selZnacka').onchange = e => nactiZnacku(e.target.value);
 $('qVuz').oninput = vykresliVozy;
