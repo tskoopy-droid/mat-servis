@@ -65,6 +65,14 @@
   textarea { width: 100%; font: 13px/1.4 ui-monospace, Consolas, monospace; border: 1px solid var(--line); border-radius: 8px; padding: 8px; min-height: 120px; }
   .rada { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
   #stav { font-size: 12px; color: var(--muted); }
+  .btn-foto { display: block; text-align: center; padding: 8px 12px; border: 1px dashed #c4cad3; border-radius: 8px; cursor: pointer; font-size: 14px; }
+  .btn-foto:hover { border-color: var(--accent); color: var(--accent); }
+  .vinbox { border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 10px; font-size: 13px; }
+  .vinbox.ok { background: var(--ok-soft); border-color: #bfe3cc; }
+  .vinbox.warn { background: var(--warn-soft); border-color: #f1d9ad; }
+  .vinbox.fail { background: #fdecec; border-color: #f3c4c4; }
+  .vinbox b { font-size: 14px; }
+  .vinbox a { color: inherit; font-weight: 600; }
   @media (max-width: 900px) {
     .wrap { grid-template-columns: 1fr; }
     aside { border-right: 0; border-bottom: 1px solid var(--line); }
@@ -83,6 +91,13 @@
 
 <div class="wrap">
   <aside>
+    <h2>Podle VIN</h2>
+    <div class="rada" style="flex-wrap:nowrap">
+      <input id="vinIn" maxlength="17" placeholder="17 znaků VIN" style="flex:1;text-transform:uppercase;font-family:ui-monospace,Consolas,monospace" autocomplete="off" spellcheck="false">
+      <button id="btnVin" class="primary">Hledat</button>
+    </div>
+    <label class="btn-foto"><input id="vinFoto" type="file" accept="image/*" capture="environment" hidden><span id="txtFoto">📷 Vyfotit VIN</span></label>
+    <div id="vinVysledek"></div>
     <h2>Vůz</h2>
     <input id="qVuz" type="search" placeholder="Model, motor, kód motoru… (např. octavia 1.9)">
     <div id="seznamVozu"></div>
@@ -326,6 +341,139 @@ function hledejDil() {
   }).join('');
   $('vysledkyDilu').querySelectorAll('a[data-i]').forEach(a => a.onclick = e => { e.preventDefault(); vyberVuz(Number(a.dataset.i)); });
 }
+
+// ══ VIN – stejný postup jako vin.html na webu (OCR přes GAS + registr ČR) ══
+// Nasazení Apps Scriptu. Při přenasazení se ID mění – nutno přepsat i tady (a ve vin.html).
+const GAS_URL = 'https://script.google.com/macros/s/AKfycbzytqpchcUuufLG6G56OhK6NtBMWwudBH4aZMDVFK8PRXt7x4dOeWFxqwP1Ab4E67c0rw/exec';
+const VIN_RE = /^[A-HJ-NPR-Z0-9]{17}$/;
+const ROK_SEQ = 'ABCDEFGHJKLMNPRSTVWXY123456789';
+const normVin = t => t.replace(/I/g, '1').replace(/[OQ]/g, '0');
+
+function najdiVin(text) {
+  const tokeny = String(text || '').toUpperCase().split(/[^A-Z0-9]+/).filter(Boolean);
+  const kand = [];
+  const skore = v => { const c = (v.match(/[0-9]/g) || []).length; if (c < 4) return -1; return c + (ROK_SEQ.includes(v[9]) ? 8 : 0) + (/^[A-HJ-NPR-Z0-9][A-HJ-NPR-Z]/.test(v) ? 3 : 0); };
+  const pridej = (t, bonus = 0) => { if (t.length !== 17) return; const v = normVin(t); if (!VIN_RE.test(v)) return; const s = skore(v); if (s >= 0) kand.push({ vin: v, s: s + bonus }); };
+  tokeny.forEach((p, i) => { if (['VIN', 'E', 'PODVOZKU', 'CHASSIS'].includes(p) && tokeny[i + 1]) pridej(tokeny[i + 1], 20); });
+  tokeny.forEach(t => pridej(t));
+  tokeny.forEach(t => { if (t.length > 17 && t.length <= 24) { pridej(t.slice(-17)); pridej(t.slice(0, 17)); } });
+  if (!kand.length) { const vse = tokeny.join(''); for (let j = 0; j + 17 <= vse.length; j++) pridej(vse.substr(j, 17), -5); }
+  kand.sort((a, b) => b.s - a.s);
+  return kand.length ? kand[0].vin : null;
+}
+
+function vinBox(trida, html) { $('vinVysledek').innerHTML = `<div class="vinbox ${trida}">${html}</div>`; }
+
+function zmensiFoto(file, maxPx = 1600) {
+  return new Promise((res, rej) => {
+    const r = new FileReader();
+    r.onerror = () => rej(new Error('Fotku se nepodařilo načíst.'));
+    r.onload = ev => {
+      const img = new Image();
+      img.onerror = () => rej(new Error('Fotku se nepodařilo otevřít.'));
+      img.onload = () => {
+        const k = Math.min(1, maxPx / Math.max(img.naturalWidth, img.naturalHeight));
+        const c = document.createElement('canvas');
+        c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        res(c.toDataURL('image/jpeg', 0.92).split(',')[1]);
+      };
+      img.src = ev.target.result;
+    };
+    r.readAsDataURL(file);
+  });
+}
+
+async function vinZFotky(input) {
+  const f = input.files && input.files[0];
+  input.value = '';
+  if (!f) return;
+  $('txtFoto').textContent = 'Rozpoznávám…';
+  vinBox('', 'Čtu VIN z fotky…');
+  try {
+    const b64 = await zmensiFoto(f);
+    const r = await fetch(GAS_URL, { method: 'POST', redirect: 'follow', body: JSON.stringify({ akce: 'vin_ocr', obrazek: b64 }) });
+    const data = await r.json();
+    if (data && data.error) throw new Error(typeof data.error === 'string' ? data.error : (data.error.message || 'chyba Vision'));
+    const text = data?.responses?.[0]?.fullTextAnnotation?.text || '';
+    const vin = najdiVin(text);
+    if (!vin) { vinBox('warn', '<b>VIN na fotce nenalezen</b><br>Zkus záběr jen na štítek nebo VIN napiš.'); return; }
+    $('vinIn').value = vin;
+    hledejVin(vin);
+  } catch (e) {
+    vinBox('fail', '<b>Rozpoznání selhalo</b><br>' + esc(e.message || e));
+  } finally {
+    $('txtFoto').textContent = '📷 Vyfotit VIN';
+  }
+}
+
+const slugZnacky = z => norm(z).replace(/[^a-z0-9]/g, '').replace(/^vw$/, 'volkswagen');
+
+// najde v datech vozy podle registru: kód motoru > kW > model > rok
+function najdiVozy(reg) {
+  const kod = String(reg.kodMotoru || '').toUpperCase().replace(/\s+/g, '');
+  const kw = parseInt(String(reg.vykon || '').split('/')[0], 10) || null;
+  const rok = parseInt(reg.rok, 10) || null;
+  const modelTok = norm(reg.model).split(/[^a-z0-9]+/).filter(t => t.length > 1);
+  const vysl = S.data.vozy.map((v, i) => {
+    const kody = String(v.kod || '').toUpperCase().split(/[,\s]+/).filter(Boolean);
+    const vkw = parseInt((String(v.mot).match(/(\d+)\s*kW/i) || [])[1], 10) || null;
+    const vm = norm(v.m);
+    const kodSedi = !!kod && kody.includes(kod);
+    const kwSedi = !!kw && vkw === kw;
+    let s = 0;
+    if (kodSedi) s += 10;
+    if (kwSedi) s += 4;
+    if (modelTok.length && modelTok.every(t => vm.includes(t))) s += 3;
+    if (rok) {
+      const od = v.od ? Math.floor(v.od / 100) : null, dd = v.do ? Math.floor(v.do / 100) : null;
+      if ((!od || rok >= od - 1) && (!dd || rok <= dd + 1)) s += 2; else s -= 3;
+    }
+    return { i, s, kodSedi, kwSedi };
+  }).filter(x => x.s >= 7 && (x.kodSedi || x.kwSedi));
+  vysl.sort((a, b) => b.s - a.s);
+  const nej = vysl.length ? vysl[0].s : 0;
+  return vysl.filter(x => x.s >= nej - 1).slice(0, 8);
+}
+
+async function hledejVin(vin) {
+  vin = normVin(String(vin || '').toUpperCase().replace(/[^A-Z0-9]/g, ''));
+  $('vinIn').value = vin;
+  if (!VIN_RE.test(vin)) { vinBox('warn', '<b>Neplatný VIN</b><br>Musí mít 17 znaků (bez I, O, Q).'); return; }
+  vinBox('', 'Ověřuji v registru…');
+  let reg;
+  try {
+    const r = await fetch(GAS_URL + '?vin=' + encodeURIComponent(vin), { redirect: 'follow' });
+    reg = JSON.parse(await r.text());
+  } catch (e) {
+    vinBox('fail', '<b>Ověření se nepodařilo</b><br>' + esc(e.message || e)); return;
+  }
+  if (!reg || reg.error) {
+    vinBox('warn', '<b>V registru ČR nenalezeno</b><br>' + esc(reg?.error || 'Zkontroluj znaky VINu, nebo vyber vůz ručně.')); return;
+  }
+  const kw = String(reg.vykon || '').split('/')[0].trim();
+  const popis = `<b>${esc([reg.znacka, reg.model].filter(Boolean).join(' '))}</b><br>` +
+    [reg.kodMotoru && 'motor ' + esc(reg.kodMotoru), kw && esc(kw) + ' kW', reg.obsah && esc(reg.obsah) + ' cm³', reg.palivo && esc(reg.palivo), reg.rok && '1. reg. ' + esc(reg.rok)].filter(Boolean).join(' · ');
+  const slug = slugZnacky(reg.znacka);
+  if (!S.znacky.some(z => z.slug === slug)) {
+    vinBox('warn', popis + `<br><br>Pro značku <b>${esc(reg.znacka)}</b> zatím nejsou data brzd.`); return;
+  }
+  if (S.data.slug !== slug) { $('selZnacka').value = slug; await nactiZnacku(slug); }
+  const kand = najdiVozy(reg);
+  if (!kand.length) {
+    vinBox('warn', popis + '<br><br>Vůz se v datech nepodařilo jednoznačně najít – vyber ho ze seznamu níže.');
+    $('qVuz').value = reg.model || ''; vykresliVozy(); return;
+  }
+  const odkazy = kand.map(k => { const v = S.data.vozy[k.i]; return `<a href="#" data-i="${k.i}">${esc(v.m)} · ${esc(v.mot)}</a> <span class="muted">${esc(v.kod || '')}</span>`; }).join('<br>');
+  vinBox('ok', popis + (kand.length > 1 ? `<br><br>Možné vozy (${kand.length}):<br>${odkazy}` : '') +
+    '<br><br><span class="muted">PR-čísla brzd v registru nejsou – najdeš je na štítku v kufru (u rezervy) nebo v servisní knížce; zadej je do filtru.</span>');
+  $('vinVysledek').querySelectorAll('a[data-i]').forEach(a => a.onclick = e => { e.preventDefault(); vyberVuz(Number(a.dataset.i)); });
+  vyberVuz(kand[0].i);
+}
+
+$('btnVin').onclick = () => hledejVin($('vinIn').value);
+$('vinIn').onkeydown = e => { if (e.key === 'Enter') hledejVin($('vinIn').value); };
+$('vinFoto').onchange = e => vinZFotky(e.target);
 
 $('selZnacka').onchange = e => nactiZnacku(e.target.value);
 $('qVuz').oninput = vykresliVozy;
