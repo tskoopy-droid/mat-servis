@@ -58,6 +58,8 @@
   th { font-size: 11px; text-transform: uppercase; color: var(--muted); letter-spacing: .04em; background: #fafbfc; }
   td.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
   td .info { color: var(--muted); font-size: 12px; }
+  td .info span.ok { color: #1a7f37; font-weight: 600; }
+  td .info span.ne { color: #c62828; font-weight: 600; }
   a.peg { color: var(--accent); text-decoration: none; white-space: nowrap; }
   .prazdno { padding: 28px; text-align: center; color: var(--muted); background: var(--panel); border: 1px dashed var(--line); border-radius: var(--radius); }
   .panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; margin-top: 16px; }
@@ -102,7 +104,8 @@
     </div>
     <div id="vinVysledek"></div>
     <h2>Vůz</h2>
-    <input id="qVuz" type="search" placeholder="Model, motor, kód motoru… (např. octavia 1.9)">
+    <select id="selModel" aria-label="Model"><option value="">všechny modely</option></select>
+    <input id="qVuz" type="search" placeholder="Motor, kód motoru… (např. 1.9 TDI, BXE)">
     <div id="seznamVozu"></div>
     <h2>Najít díl</h2>
     <input id="qDil" type="search" placeholder="Číslo dílu nebo OEM (1K0615301AA)">
@@ -155,6 +158,10 @@ async function nactiZnacku(slug, vuzIndex) {
   Object.values(S.data.dily).forEach(d => d.z && znacky.add(d.z));
   $('fZnacka').innerHTML = '<option value="">všechny</option>' + [...znacky].sort((a, b) => a.localeCompare(b, 'cs')).map(z => `<option>${esc(z)}</option>`).join('');
   $('stav').textContent = `ceny k ${esc((S.data.ceny_k || '').slice(0, 10))}`;
+  const modely = [...new Set(S.data.vozy.map(v => v.m))];
+  $('selModel').innerHTML = '<option value="">všechny modely (' + modely.length + ')</option>' +
+    modely.map(m => `<option>${esc(m)}</option>`).join('');
+  if (vuzIndex != null && S.data.vozy[Number(vuzIndex)]) $('selModel').value = S.data.vozy[Number(vuzIndex)].m;
   vykresliVozy();
   const i = Number(vuzIndex);
   if (vuzIndex != null && S.data.vozy[i]) vyberVuz(i); else vykresliObsah();
@@ -165,6 +172,7 @@ function vykresliVozy() {
   let html = '', model = null, n = 0;
   S.data.vozy.forEach((v, i) => {
     const h = norm([v.m, v.mot, v.kod, v.pal].join(' '));
+    if ($('selModel').value && v.m !== $('selModel').value) return;
     if (!q.every(s => h.includes(s))) return;
     if (v.m !== model) { model = v.m; html += `<div class="model">${esc(v.m)}</div>`; }
     const roky = [rok(v.od), rok(v.do)].filter(Boolean).join('–');
@@ -172,11 +180,13 @@ function vykresliVozy() {
     n++;
   });
   $('seznamVozu').innerHTML = html || '<div class="prazdno">nic nenalezeno</div>';
-  $('seznamVozu').querySelectorAll('.vuz').forEach(el => el.onclick = () => vyberVuz(Number(el.dataset.i)));
+  $('seznamVozu').querySelectorAll('.vuz').forEach(el => el.onclick = () => { S.auto = null; vyberVuz(Number(el.dataset.i)); });
 }
 
 function vyberVuz(i) {
   S.vuz = i;
+  // vůz vybraný odjinud (hledání dílu) – přepnout seznam na jeho model
+  if ($('selModel').value && $('selModel').value !== S.data.vozy[i].m) { $('selModel').value = S.data.vozy[i].m; $('qVuz').value = ''; vykresliVozy(); }
   history.replaceState(null, '', '#z=' + encodeURIComponent(S.data.slug) + '&v=' + i);
   $('seznamVozu').querySelectorAll('.vuz').forEach(el => el.classList.toggle('aktiv', Number(el.dataset.i) === i));
   vykresliObsah();
@@ -209,6 +219,89 @@ function rozmerText(t, d) {
   return [r.delka_mm && r.delka_mm + '×' + (r.vyska_mm ?? '?'), r.tloustka_mm && 'tl. ' + r.tloustka_mm, r.wva && 'WVA ' + r.wva].filter(Boolean).join(' · ');
 }
 
+// ══ Údaje dílu proti autu: zeleně sedí, červeně nesedí, bez barvy = nejde porovnat. Jen nápověda. ══
+function autoKontext() {
+  const v = S.vuz != null ? S.data.vozy[S.vuz] : null;
+  const a = S.auto || {};
+  const kody = String(v?.kod || '').toUpperCase().split(/[,\s]+/).filter(Boolean);
+  const kwV = parseInt((String(v?.mot || '').match(/(\d+)\s*kW/i) || [])[1], 10) || null;
+  return { kod: a.kod || (kody.length === 1 ? kody[0] : null), kw: a.kw || kwV, vin: a.vin || null, datum: a.datum || null, rok: a.rok || null };
+}
+const VIN_ROKY = 'ABCDEFGHJKLMNPRSTVWXY123456789';           // 1980 = A … 2000 = Y, 2001 = 1 … 2009 = 9, 2010 = A
+function vinRok(ch, ref) {                                  // ref = přibližný rok auta (cyklus 30 let)
+  const i = VIN_ROKY.indexOf(String(ch || '').toUpperCase()); if (i < 0) return null;
+  let r = 1980 + i; while (ref && r + 30 <= ref + 5) r += 30; return r;
+}
+function parsVinMez(t, ref) {
+  t = String(t || '').toUpperCase().replace(/\s+/g, '');
+  let m = t.match(/^([0-9A-Z]{2})-([0-9A-Z])-(\d{4,7})$/);          // VAG: 1U-Y-000001
+  if (m) return { model: m[1], rok: vinRok(m[2], ref), cislo: Number(m[3]) };
+  m = t.match(/^\*{6}([0-9A-Z]{2})\*([0-9A-Z])[0-9A-Z*](\d{6})$/);   // ******3U*39039961, ******NE*J*006446
+  if (m) return { model: m[1], rok: vinRok(m[2], ref), cislo: Number(m[3]) };
+  return null;
+}
+function vinAuta(vin, ref) {
+  if (!vin || vin.length !== 17) return null;
+  return { model: vin.slice(6, 8), rok: vinRok(vin[9], ref), cislo: Number(vin.slice(11)) };
+}
+function ym(t) {                                            // '05.2012' -> 201205, '07.08.2011' -> 201108, '2013' -> 201300
+  t = String(t || ''); let m = t.match(/(\d{1,2})\.(\d{1,2})\.(\d{4})/); if (m) return Number(m[3]) * 100 + Number(m[2]);
+  m = t.match(/(\d{1,2})\.(\d{4})/); if (m) return Number(m[2]) * 100 + Number(m[1]);
+  m = t.match(/\b(19|20)\d{2}\b/); return m ? Number(m[0]) * 100 : null;
+}
+function hodnot(klic, hodnota, a) {
+  const h = String(hodnota || '');
+  if (klic === 'Kód motoru') {
+    if (!a.kod) return ['', ''];
+    const kody = h.toUpperCase().split(/[,;\s/]+/).filter(Boolean);
+    return kody.some(k => k === a.kod || k.startsWith(a.kod) || a.kod.startsWith(k)) ? ['ok', 'auto ' + a.kod] : ['ne', 'auto ' + a.kod];
+  }
+  if (/výkon vozidla do/.test(klic)) {
+    const lim = parseInt(h, 10); if (!a.kw || !lim) return ['', ''];
+    return a.kw <= lim ? ['ok', 'auto ' + a.kw + ' kW'] : ['ne', 'auto ' + a.kw + ' kW'];
+  }
+  if (/^(Rok výroby od|Datum výroby od)$/.test(klic) || /^(Konstrukční rok do|Datum výroby do|Modelový rok do)$/.test(klic)) {
+    const mez = ym(h); if (!mez) return ['', ''];
+    const od = /od$/.test(klic);
+    if (a.datum) {                                          // datum 1. registrace (výroba bývá o něco dřív)
+      const ok = od ? a.datum >= mez : a.datum <= (mez % 100 ? mez : mez + 12);
+      return [ok ? 'ok' : 'ne', '1. registrace ' + String(a.datum).slice(4) + '/' + String(a.datum).slice(0, 4) + ' (orientačně)'];
+    }
+    if (a.rok) {
+      const r = Math.floor(mez / 100);
+      if (a.rok === r) return ['', ''];
+      return [(od ? a.rok > r : a.rok < r) ? 'ok' : 'ne', 'rok ' + a.rok + ' (orientačně)'];
+    }
+    return ['', ''];
+  }
+  if (/^Číslo podvozku \(VIN\) (od|do)$/.test(klic)) {
+    const ref = a.rok || (a.datum ? Math.floor(a.datum / 100) : null);
+    const mez = parsVinMez(h, ref), auto = vinAuta(a.vin, ref);
+    if (!mez || !auto || !mez.rok || !auto.rok) return ['', ''];
+    if (mez.model !== auto.model) return ['', 'jiný kód modelu ve VINu – nelze porovnat'];
+    const x = [auto.rok, auto.cislo], y = [mez.rok, mez.cislo];
+    const vetsi = x[0] !== y[0] ? x[0] > y[0] : x[1] >= y[1];
+    const ok = /od$/.test(klic) ? vetsi : (x[0] !== y[0] ? x[0] < y[0] : x[1] <= y[1]);
+    return [ok ? 'ok' : 'ne', 'VIN auta ' + a.vin.slice(6, 8) + '-' + a.vin[9] + '-' + a.vin.slice(11)];
+  }
+  return ['', ''];
+}
+// údaje, které jsou podmínkou pro auto – když je nejde porovnat, napíše se to u nich
+const PODMINKY = /^(Kód motoru|Přípustné pro výkon vozidla do|Rok výroby od|Konstrukční rok do|Datum výroby od|Datum výroby do|Modelový rok do|Číslo podvozku \(VIN\)( od| do)?|Vybavení vozidla)$/;
+function infoHtml(d) {
+  const a = autoKontext();
+  const polozky = [];
+  if (d.mot && d.mot.length) polozky.push(['Kód motoru', d.mot.join(', ')]);
+  for (const x of d.i) { const j = x.indexOf(': '); polozky.push(j > 0 ? [x.slice(0, j), x.slice(j + 2)] : ['', x]); }
+  if (!polozky.length) return '';
+  const html = polozky.map(([k, h]) => {
+    const [tr, proc] = k ? hodnot(k, h, a) : ['', ''];
+    const text = (k ? k + ': ' + h : h) + (!tr && PODMINKY.test(k) ? ' (aplikace neumí posoudit)' : '');
+    return `<span class="${tr}"${proc ? ` title="${esc((tr === 'ok' ? 'sedí – ' : tr === 'ne' ? 'nesedí – ' : '') + proc + ' · jen nápověda')}"` : ''}>${esc(text)}</span>`;
+  }).join(' · ');
+  return `<div class="info">${html}</div>`;
+}
+
 function kartaTypu(tid) {
   const t = S.data.typy[tid];
   const ids = t.dily.filter(dilProjde);
@@ -220,7 +313,7 @@ function kartaTypu(tid) {
     const odkaz = pegas(d.u);
     return `<tr>
       <td><b>${esc(d.z)}</b><br><span class="muted">${esc(d.c)}</span></td>
-      <td>${esc(rozmerText(t, d))}${d.pr.length ? `<br>${d.pr.map(p => `<span class="pill pr">${esc(p)}</span>`).join('')}` : ''}${d.i.length ? `<div class="info">${esc(d.i.slice(0, 3).join(' · '))}</div>` : ''}</td>
+      <td>${esc(rozmerText(t, d))}${d.pr.length ? `<br>${d.pr.map(p => `<span class="pill pr">${esc(p)}</span>`).join('')}` : ''}${infoHtml(d)}</td>
       <td class="num">${kc(d.k)}<br><span class="muted">${esc(d.d || '')}</span></td>
       <td>${odkaz ? `<a class="peg" href="${esc(odkaz)}" target="_blank" rel="noopener">Pegas ↗</a>` : ''}</td>
     </tr>`;
@@ -439,11 +532,24 @@ function najdiVozy(reg) {
   return vysl.filter(x => x.s >= nej - 1).slice(0, 8);
 }
 
+// Stejné párování jako oleje / VIN skener: GAS action=naceneni vrátí vůz z katalogu
+// (model · motor · kW · roky). Modely a motorizace katalogu = data brzd (oboje z Pegasu).
+function vuzPodlePopisu(popis) {
+  const c = String(popis || '').split(' · ').map(x => x.trim());
+  if (c.length < 2) return -1;
+  const kw = (c.find(x => /^\d+\s*kW$/i.test(x)) || '').replace(/\s+/g, ' ');
+  const cil = norm(c[1] + (kw ? ' ' + kw : '')).replace(/\s+/g, ' ');
+  const model = norm(c[0]);
+  return S.data.vozy.findIndex(v => norm(v.m) === model && norm(v.mot).replace(/\s+/g, ' ') === cil);
+}
+
 async function hledejVin(vin) {
   vin = normVin(String(vin || '').toUpperCase().replace(/[^A-Z0-9]/g, ''));
   $('vinIn').value = vin;
   if (!VIN_RE.test(vin)) { vinBox('warn', '<b>Neplatný VIN</b><br>Musí mít 17 znaků (bez I, O, Q).'); return; }
-  vinBox('', 'Ověřuji v registru…');
+  vinBox('', 'Ověřuji v registru a páruji…');
+  const parovani = fetch(GAS_URL + '?vin=' + encodeURIComponent(vin) + '&action=naceneni', { redirect: 'follow' })
+    .then(r => r.json()).catch(() => null);
   let reg;
   try {
     const r = await fetch(GAS_URL + '?vin=' + encodeURIComponent(vin), { redirect: 'follow' });
@@ -455,6 +561,9 @@ async function hledejVin(vin) {
     vinBox('warn', '<b>V registru ČR nenalezeno</b><br>' + esc(reg?.error || 'Zkontroluj znaky VINu, nebo vyber vůz ručně.')); return;
   }
   const kw = String(reg.vykon || '').split('/')[0].trim();
+  S.auto = { vin, kod: String(reg.kodMotoru || '').toUpperCase().replace(/\s+/g, '') || null,
+             kw: parseInt(kw, 10) || null, rok: parseInt(String(reg.rok || '').match(/(19|20)\d{2}/)?.[0], 10) || null,
+             datum: ym(reg.rok) && /\d{1,2}\.\d{4}|\d{1,2}\.\d{1,2}\.\d{4}/.test(String(reg.rok || '')) ? ym(reg.rok) : null };
   const popis = `<b>${esc([reg.znacka, reg.model].filter(Boolean).join(' '))}</b><br>` +
     [reg.kodMotoru && 'motor ' + esc(reg.kodMotoru), kw && esc(kw) + ' kW', reg.obsah && esc(reg.obsah) + ' cm³', reg.palivo && esc(reg.palivo), reg.rok && '1. reg. ' + esc(reg.rok)].filter(Boolean).join(' · ');
   const slug = slugZnacky(reg.znacka);
@@ -462,15 +571,44 @@ async function hledejVin(vin) {
     vinBox('warn', popis + `<br><br>Pro značku <b>${esc(reg.znacka)}</b> zatím nejsou data brzd.`); return;
   }
   if (S.data.slug !== slug) { $('selZnacka').value = slug; await nactiZnacku(slug); }
+  const n = await parovani;
+  // kód motoru z MÉHO párování má přednost před kódem z TP (registru) – liší se od něj
+  if (S.auto && n && n.uspech && n.kodMotoru) S.auto.kod = String(n.kodMotoru).toUpperCase().replace(/\s+/g, '');
+  // vůz z párování: přednostně podle slugu Pegasu (přesně), jinak podle popisu
+  let iOleje = -1;
+  if (n && n.uspech && n.slug) {
+    const cesta = '/autodily/' + String(n.slug).split('--').join('/') + '/';
+    iOleje = S.data.vozy.findIndex(v => String(v.u || '').startsWith(cesta));
+  }
+  if (iOleje < 0 && n && n.uspech) iOleje = vuzPodlePopisu(n.vozidlo);
+  if (iOleje >= 0) {
+    const v = S.data.vozy[iOleje];
+    vinBox('ok', popis + `<br><br>Spárováno (moje párování): <b>${esc(n.vozidlo)}</b>` +
+      (n.kodMotoru ? ` · motor <b>${esc(n.kodMotoru)}</b>` : '') +
+      (n.kodMotoru && reg.kodMotoru && String(n.kodMotoru).toUpperCase() !== String(reg.kodMotoru).toUpperCase()
+        ? ` <span class="muted">(v TP ${esc(reg.kodMotoru)})</span>` : '') +
+      '<br><br><span class="muted">PR-čísla brzd v registru nejsou – najdeš je na štítku v kufru (u rezervy) nebo v servisní knížce; zadej je do filtru.</span>');
+    $('selModel').value = v.m; $('qVuz').value = ''; vykresliVozy();
+    vyberVuz(iOleje);
+    return;
+  }
+  if (n && n.uspech) {
+    vinBox('warn', popis + `<br><br>Párování našlo <b>${esc(n.vozidlo)}</b>` + (n.kodMotoru ? ` · motor <b>${esc(n.kodMotoru)}</b>` : '') +
+      ', ale v datech brzd tento vůz není – níže je jen odhad podle registru, ověř ho.');
+  }
   const kand = najdiVozy(reg);
   if (!kand.length) {
     vinBox('warn', popis + '<br><br>Vůz se v datech nepodařilo jednoznačně najít – vyber ho ze seznamu níže.');
-    $('qVuz').value = reg.model || ''; vykresliVozy(); return;
+    const m = S.data.vozy.find(v => norm(v.m).includes(norm(reg.model || '-')));
+    $('selModel').value = m ? m.m : ''; $('qVuz').value = m ? '' : (reg.model || ''); vykresliVozy(); return;
   }
   const odkazy = kand.map(k => { const v = S.data.vozy[k.i]; return `<a href="#" data-i="${k.i}">${esc(v.m)} · ${esc(v.mot)}</a> <span class="muted">${esc(v.kod || '')}</span>`; }).join('<br>');
-  vinBox('ok', popis + (kand.length > 1 ? `<br><br>Možné vozy (${kand.length}):<br>${odkazy}` : '') +
+  const proc = n && !n.uspech && n.duvod ? ' (' + esc(n.duvod) + ')' : '';
+  if (!(n && n.uspech)) vinBox(kand.length > 1 ? 'warn' : 'ok', popis + `<br><br><span class="muted">Párování vůz nenašlo${proc} – vybráno podle registru (kód motoru, kW, rok).</span>` +
+    (kand.length > 1 ? `<br>Možné vozy (${kand.length}):<br>${odkazy}` : '') +
     '<br><br><span class="muted">PR-čísla brzd v registru nejsou – najdeš je na štítku v kufru (u rezervy) nebo v servisní knížce; zadej je do filtru.</span>');
   $('vinVysledek').querySelectorAll('a[data-i]').forEach(a => a.onclick = e => { e.preventDefault(); vyberVuz(Number(a.dataset.i)); });
+  $('selModel').value = S.data.vozy[kand[0].i].m; $('qVuz').value = ''; vykresliVozy();
   vyberVuz(kand[0].i);
 }
 
@@ -481,6 +619,7 @@ $('vinGalerie').onchange = e => vinZFotky(e.target);
 
 $('selZnacka').onchange = e => nactiZnacku(e.target.value);
 $('qVuz').oninput = vykresliVozy;
+$('selModel').onchange = () => { $('qVuz').value = ''; vykresliVozy(); };
 $('qDil').oninput = hledejDil;
 $('fPr').oninput = e => { S.f.pr = e.target.value.trim(); vykresliObsah(); };
 $('fZnacka').onchange = e => { S.f.znacka = e.target.value; vykresliObsah(); };
