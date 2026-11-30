@@ -1,4 +1,5 @@
 User-agent: *
 Allow: /
+Disallow: /brzdy-test/
 
 Sitemap: https://mat-servis.cz/sitemap.xml

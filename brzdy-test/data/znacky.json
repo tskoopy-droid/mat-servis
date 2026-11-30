@@ -1,0 +1,22 @@
+[
+ {
+  "slug": "mg",
+  "znacka": "MG",
+  "vozu": 13,
+  "osy": [
+   "predni",
+   "zadni"
+  ],
+  "ceny_k": "2026-11-30T08:30:00"
+ },
+ {
+  "slug": "skoda",
+  "znacka": "Skoda",
+  "vozu": 275,
+  "osy": [
+   "predni",
+   "zadni"
+  ],
+  "ceny_k": "2026-11-30T08:43:40"
+ }
+]
