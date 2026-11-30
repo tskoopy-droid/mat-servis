@@ -32,7 +32,7 @@
   .vuz small { color: var(--muted); display: block; font-size: 12px; }
   main { padding: 16px 18px 60px; min-width: 0; }
   .filtry { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 12px; margin-bottom: 14px; }
-  .filtry label { font-size: 13px; color: var(--muted); display: flex; gap: 6px; align-items: center; }
+  .filtry > label, .filtry > .lbl { font-size: 13px; color: var(--muted); display: flex; gap: 6px; align-items: center; }
   .hlavicka-vozu h2 { margin: 0; font-size: 20px; }
   .hlavicka-vozu .muted { margin-top: 2px; }
   .muted { color: var(--muted); }
@@ -55,6 +55,20 @@
   .par a { color: #1d4f91; font-weight: 600; text-decoration: none; }
   .par .muted { font-size: 12px; }
   .par.zadna { border-left-color: #c4cad3; background: #f6f7f9; }
+  .znacky-dd { position: relative; }
+  .znacky-dd summary { list-style: none; cursor: pointer; padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; background: #fff; min-width: 150px; max-width: 260px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text); }
+  .znacky-dd summary::-webkit-details-marker { display: none; }
+  .znacky-dd summary::after { content: ' ▾'; color: var(--muted); }
+  .znacky-dd[open] summary { border-color: var(--accent); }
+  .znacky-list { position: absolute; z-index: 20; top: calc(100% + 4px); left: 0; background: #fff; border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 10px 30px #0f172a22; padding: 8px; width: 260px; max-height: 360px; overflow: auto; }
+  .znacky-list label { display: flex; gap: 8px; align-items: center; padding: 4px 6px; border-radius: 6px; color: var(--text); font-size: 14px; }
+  .znacky-list label:hover { background: #f6f7f9; }
+  .znacky-list .rada { margin-bottom: 6px; }
+  .znacky-list button { font-size: 12px; padding: 4px 8px; }
+  .typ.chybi { border: 2px solid #d97706; background: #fffaf0; }
+  .chybi-txt { display: block; margin-top: 6px; color: #b45309; font-weight: 700; font-size: 14px; }
+  .chybi-txt small { display: block; font-weight: 400; color: var(--muted); font-size: 12px; margin-top: 2px; }
+  .osa h3 .chybi-pocet { color: #b45309; font-weight: 700; }
   .typ.blik { box-shadow: 0 0 0 3px #1d4f91; transition: box-shadow .2s; }
   .dily { border-top: 1px solid var(--line); display: none; }
   .typ.open .dily { display: block; }
@@ -120,7 +134,11 @@
   <main>
     <div class="filtry">
       <label>PR-číslo <input id="fPr" size="6" placeholder="1ZE"></label>
-      <label>Značka dílu <select id="fZnacka"><option value="">všechny</option></select></label>
+      <span class="lbl">Značky dílu <details class="znacky-dd" id="fZnackyBox"><summary id="fZnackySum">všechny</summary>
+        <div class="znacky-list">
+          <div class="rada"><button type="button" id="fZnBF">Bosch + Febi</button><button type="button" id="fZnZrus">zrušit výběr</button></div>
+          <div id="fZnacky"></div>
+        </div></details></span>
       <label>Do ceny <input id="fCena" type="number" min="0" step="50" style="width:90px" placeholder="Kč"></label>
       <label><input id="fOver" type="checkbox" checked> skrýt „ověřit“</label>
     </div>
@@ -129,7 +147,7 @@
 </div>
 
 <script>
-const S = { znacky: [], data: null, vuz: null, f: { pr: '', znacka: '', cena: null, skrytOver: true } };
+const S = { znacky: [], data: null, vuz: null, f: { pr: '', znacky: new Set(), cena: null, skrytOver: true } };
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const kc = n => n == null ? '—' : Math.round(n).toLocaleString('cs-CZ') + ' Kč';
@@ -145,7 +163,7 @@ async function json(url) {
 
 async function start() {
   // prohlížeč po obnovení stránky vrací do polí staré hodnoty -> převzít je do filtrů
-  S.f = { pr: $('fPr').value.trim(), znacka: '', cena: Number($('fCena').value) || null, skrytOver: $('fOver').checked };
+  S.f = { pr: $('fPr').value.trim(), znacky: new Set(), cena: Number($('fCena').value) || null, skrytOver: $('fOver').checked };
   S.znacky = await json('data/znacky.json');
   $('selZnacka').innerHTML = S.znacky.map(z => `<option value="${esc(z.slug)}">${esc(z.znacka)} (${z.vozu} vozů)</option>`).join('');
   const pref = new URLSearchParams(location.hash.slice(1));
@@ -159,7 +177,10 @@ async function nactiZnacku(slug, vuzIndex) {
   S.vuz = null;
   const znacky = new Set();
   Object.values(S.data.dily).forEach(d => d.z && znacky.add(d.z));
-  $('fZnacka').innerHTML = '<option value="">všechny</option>' + [...znacky].sort((a, b) => a.localeCompare(b, 'cs')).map(z => `<option>${esc(z)}</option>`).join('');
+  S.f.znacky = new Set([...S.f.znacky].filter(z => znacky.has(z)));      // po změně značky auta nechat jen existující
+  $('fZnacky').innerHTML = [...znacky].sort((a, b) => a.localeCompare(b, 'cs')).map(z =>
+    `<label><input type="checkbox" value="${esc(z)}"${S.f.znacky.has(z) ? ' checked' : ''}> ${esc(z)}</label>`).join('');
+  popisZnacek();
   $('stav').textContent = `ceny k ${esc((S.data.ceny_k || '').slice(0, 10))}`;
   const modely = [...new Set(S.data.vozy.map(v => v.m))];
   $('selModel').innerHTML = '<option value="">všechny modely (' + modely.length + ')</option>' +
@@ -199,7 +220,7 @@ function vyberVuz(i) {
 function dilProjde(id) {
   const d = S.data.dily[id], f = S.f;
   if (!d) return false;
-  if (f.znacka && d.z !== f.znacka) return false;
+  if (f.znacky.size && !f.znacky.has(d.z)) return false;
   if (f.cena && (d.k == null || d.k > f.cena)) return false;
   return true;
 }
@@ -317,6 +338,7 @@ function radekParu(tid, osa) {
     const ids = T.dily.filter(dilProjde);
     const ceny = ids.map(i => S.data.dily[i].k).filter(v => v != null);
     const dop = ids.length ? S.data.dily[doporuc(T, ids)] : null;
+    if (!ids.length) return `<a href="#" data-cil="${esc(jiny)}">${t.s === 'K' ? 'destičky ' : 'kotouč '}${esc(T.popis)}</a> <b style="color:#b45309">– ve filtru nejsou</b> <span class="muted">(${ZPUSOB[p[2]] || p[2]})</span>`;
     return `<a href="#" data-cil="${esc(jiny)}">${t.s === 'K' ? 'destičky ' : 'kotouč '}${esc(T.popis)}</a>` +
       (ceny.length ? ` · ${kc(Math.min(...ceny))} – ${kc(Math.max(...ceny))}` : '') +
       (dop ? ` · doporučeno ${esc(dop.z)} ${esc(dop.c)}` : '') +
@@ -327,10 +349,37 @@ function radekParu(tid, osa) {
   return `<div class="par">${t.s === 'K' ? 'Patří k tomu: ' : 'Patří ke kotouči: '}${polozky.join('<br>')}</div>`;
 }
 
+// proč typ nemá žádný díl ve filtru – výrazně, aby bylo jasné, že vybraná značka ho nedělá
+function duvodChybi(t) {
+  const f = S.f, vse = t.dily.map(i => S.data.dily[i]);
+  const odZnacek = f.znacky.size ? vse.filter(d => f.znacky.has(d.z)) : vse;
+  if (f.znacky.size && !odZnacek.length) {
+    const jmena = [...f.znacky].join(', ');
+    return `⚠ ${esc(jmena)} ${f.znacky.size > 1 ? 'tento typ nemají' : 'tento typ nemá'}`;
+  }
+  const min = Math.min(...odZnacek.map(d => d.k).filter(k => k != null));
+  return `⚠ Nic do ${kc(f.cena)}` + (isFinite(min) ? ` (nejlevnější ${kc(min)})` : '');
+}
+function kartaBezDilu(t, tid, osa) {
+  const vse = t.dily.map(i => S.data.dily[i]);
+  const znacky = [...new Set(vse.map(d => d.z).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'cs'));
+  const ceny = vse.map(d => d.k).filter(k => k != null);
+  return `<div class="typ chybi" data-t="${esc(tid)}">
+    <div class="typ-hlava">
+      <div><b>${esc(t.popis)}</b>${t.over ? ' <span class="pill warn">ověřit – jen 1 značka</span>' : ''}<br>
+        ${t.pr.map(p => `<span class="pill pr">${esc(p)}</span>`).join('')}
+        <span class="chybi-txt">${duvodChybi(t)}<small>Typ dělá ${znacky.length} ${znacky.length === 1 ? 'značka' : znacky.length < 5 ? 'značky' : 'značek'}: ${esc(znacky.slice(0, 8).join(', '))}${znacky.length > 8 ? '…' : ''}</small></span>
+      </div>
+      <div class="cena"><b>${ceny.length ? kc(Math.min(...ceny)) + ' – ' + kc(Math.max(...ceny)) : '—'}</b><small>všechny značky</small></div>
+      ${osa ? radekParu(tid, osa) : ''}
+    </div>
+  </div>`;
+}
+
 function kartaTypu(tid, osa) {
   const t = S.data.typy[tid];
   const ids = t.dily.filter(dilProjde);
-  if (!ids.length) return '';
+  if (!ids.length) return kartaBezDilu(t, tid, osa);
   const ceny = ids.map(i => S.data.dily[i].k).filter(v => v != null);
   const dop = S.data.dily[doporuc(t, ids)];
   const radky = ids.map(id => {
@@ -366,7 +415,7 @@ function viditelneTypy(osa, s, info) {
   const v = S.data.vozy[S.vuz];
   let typy = (v.t[osa] || []).filter(tid => {
     const t = S.data.typy[tid];
-    return t.s === s && !(S.f.skrytOver && t.over) && t.dily.some(dilProjde);
+    return t.s === s && !(S.f.skrytOver && t.over);
   });
   if (S.f.pr) {
     const sedi = typy.filter(tid => prSedi(S.data.typy[tid]));
@@ -385,7 +434,8 @@ function vykresliObsah() {
     const ik = {}, id = {};
     const k = viditelneTypy(klic, 'K', ik), d = viditelneTypy(klic, 'D', id);
     const pozn = x => x.pr ? '<div class="muted" style="font-size:12px;margin-bottom:6px">PR-číslo zde nic neurčuje – zobrazeny všechny typy</div>' : '';
-    const souhrn = `${k.length}× kotouč · ${d.length}× destičky`;
+    const bez = [...k, ...d].filter(tid => !S.data.typy[tid].dily.some(dilProjde)).length;
+    const souhrn = `${k.length}× kotouč · ${d.length}× destičky` + (bez ? ` · <span class="chybi-pocet">${bez}× bez dílu ve filtru</span>` : '');
     return `<div class="osa"><h3>${nazev}<span class="muted" style="font-size:13px;font-weight:400">${souhrn}</span></h3>
       <div class="skupina">Kotouče</div>${pozn(ik)}${k.map(t => kartaTypu(t, klic)).join('') || '<div class="prazdno">žádné kotouče (možná bubny)</div>'}
       <div class="skupina">Destičky</div>${pozn(id)}${d.map(t => kartaTypu(t, klic)).join('') || '<div class="prazdno">žádné destičky</div>'}
@@ -429,7 +479,9 @@ function textyPanelu() {
     if (!$(chk).checked || !S.data.osy.includes(osa)) return;
     viditelneTypy(osa, s).forEach(tid => {
       const t = S.data.typy[tid];
-      const d = S.data.dily[doporuc(t, t.dily.filter(dilProjde))];
+      const ids = t.dily.filter(dilProjde);
+      if (!ids.length) { radky.push(`${nazev} ${t.popis}${t.pr.length ? ' [PR ' + t.pr.join(',') + ']' : ''}: !!! zvolené značky / cena – žádný díl, vybrat jiný`); return; }
+      const d = S.data.dily[doporuc(t, ids)];
       soucet += (d.k || 0) * ks;
       radky.push(`${nazev} ${t.popis}${t.pr.length ? ' [PR ' + t.pr.join(',') + ']' : ''}: ${d.z} ${d.c} · ${ks} ks × ${kc(d.k)}\n   ${pegas(d.u) || ''}`);
     });
@@ -442,7 +494,8 @@ function textyPanelu() {
     [['K', 'kotoučů', 'kotouč', 'kotouč'], ['D', 'destiček', 'sadu destiček', 'sada destiček']].forEach(([s, mn, jedn, jedn1]) => {
       const typy = viditelneTypy(osa, s);
       if (!typy.length) return;
-      const ceny = typy.flatMap(tid => S.data.typy[tid].dily.filter(dilProjde).map(i => S.data.dily[i].k)).filter(x => x != null);
+      let ceny = typy.flatMap(tid => S.data.typy[tid].dily.filter(dilProjde).map(i => S.data.dily[i].k)).filter(x => x != null);
+      if (!ceny.length) ceny = typy.flatMap(tid => S.data.typy[tid].dily.map(i => S.data.dily[i].k)).filter(x => x != null);
       const popisy = typy.map(tid => S.data.typy[tid].popis.replace(/, (plný|větraný)$/, ' $1')).join('; ');
       zak.push(typy.length > 1
         ? `Pro vaše auto se montoval${typy.length < 5 ? 'y' : 'o'} ${typy.length} ${typy.length < 5 ? 'typy' : 'typů'} ${jm}ch ${mn} (${popisy}). Cena za ${jedn} ${kc(Math.min(...ceny))} – ${kc(Math.max(...ceny))}. Přesný typ určíme měřením po příjezdu.`
@@ -650,7 +703,23 @@ $('qVuz').oninput = vykresliVozy;
 $('selModel').onchange = () => { $('qVuz').value = ''; vykresliVozy(); };
 $('qDil').oninput = hledejDil;
 $('fPr').oninput = e => { S.f.pr = e.target.value.trim(); vykresliObsah(); };
-$('fZnacka').onchange = e => { S.f.znacka = e.target.value; vykresliObsah(); };
+function popisZnacek() {
+  const z = [...S.f.znacky];
+  $('fZnackySum').textContent = !z.length ? 'všechny' : z.length <= 2 ? z.join(' + ') : z.length + ' značek';
+}
+$('fZnacky').onchange = e => {
+  if (e.target.type !== 'checkbox') return;
+  e.target.checked ? S.f.znacky.add(e.target.value) : S.f.znacky.delete(e.target.value);
+  popisZnacek(); vykresliObsah();
+};
+function nastavZnacky(seznam) {
+  S.f.znacky = new Set(seznam);
+  $('fZnacky').querySelectorAll('input').forEach(i => i.checked = S.f.znacky.has(i.value));
+  popisZnacek(); vykresliObsah();
+}
+$('fZnBF').onclick = () => nastavZnacky([...$('fZnacky').querySelectorAll('input')].map(i => i.value).filter(z => /^(BOSCH|FEBI BILSTEIN)$/i.test(z)));
+$('fZnZrus').onclick = () => nastavZnacky([]);
+document.addEventListener('click', e => { if (!e.target.closest('#fZnackyBox')) $('fZnackyBox').open = false; });
 $('fCena').oninput = e => { S.f.cena = Number(e.target.value) || null; vykresliObsah(); };
 $('fOver').onchange = e => { S.f.skrytOver = e.target.checked; vykresliObsah(); };
 
