@@ -428,9 +428,38 @@ function naplanujOvereni(vin) {
   overTimer = setTimeout(function () { overVin(vin); }, 700);
 }
 
+// ── Dotaz na GAS s časovým limitem a opakováním ─────────────
+// Bez limitu se při zaváhání GAS točilo „Ověřuji / Načítám…“ donekonečna.
+// Limit 20 s na pokus, nejvýš 3 pokusy; když nevyjde ani jeden, zapíše se
+// to do errors_log (akce web_chyba) a ukáže se „Zkusit znovu“.
+function fetchSLimitem(url, dotaz, vin) {
+  var t0 = Date.now();
+  function pokus(n) {
+    var ctrl = (typeof AbortController === 'function') ? new AbortController() : null;
+    var casovac = ctrl ? setTimeout(function () { ctrl.abort(); }, 20000) : null;
+    return fetch(url, { redirect: 'follow', signal: ctrl ? ctrl.signal : undefined })
+      .then(function (r) { clearTimeout(casovac); return r; })
+      .catch(function (e) {
+        clearTimeout(casovac);
+        if (n < 3) return new Promise(function (res) { setTimeout(res, 1500); }).then(function () { return pokus(n + 1); });
+        try {
+          var data = JSON.stringify({ akce: 'web_chyba', stranka: 'vin', dotaz: dotaz, vin: vin || '',
+            chyba: (e && e.name === 'AbortError') ? 'casovy limit 20 s' : String((e && e.message) || e),
+            ms: Date.now() - t0, pokusu: n, ua: navigator.userAgent });
+          if (!(navigator.sendBeacon && navigator.sendBeacon(GAS_URL, data)))
+            fetch(GAS_URL, { method: 'POST', mode: 'no-cors', keepalive: true, body: data }).catch(function () {});
+        } catch (x) {}
+        throw (e && e.name === 'AbortError') ? new Error('Server neodpověděl ani na 3. pokus.') : e;
+      });
+  }
+  return pokus(1);
+}
+
+var znovuZdroj = function () {};   // nastaví nactiZdroje pro aktuální VIN
+
 function overVin(vin) {
   var muj = ++overToken;
-  fetch(GAS_URL + '?vin=' + encodeURIComponent(vin), { redirect: 'follow' })
+  fetchSLimitem(GAS_URL + '?vin=' + encodeURIComponent(vin), 'registr', vin)
     .then(function (r) {
       return r.text().then(function (t) { return { status: r.status, text: t }; });
     })
@@ -521,35 +550,49 @@ function nactiZdroje(vin, registr) {
 
   var muj = overToken;                         // výsledky starého VINu nový nepřepíšou
   function dotaz(id, parametry, zobraz) {
-    fetch(GAS_URL + '?vin=' + encodeURIComponent(vin) + parametry, { redirect: 'follow' })
+    fetchSLimitem(GAS_URL + '?vin=' + encodeURIComponent(vin) + parametry, id, vin)
       .then(function (r) { return r.json(); })
       .then(function (data) { if (muj === overToken) zobraz(data || {}); })
-      .catch(function () { if (muj === overToken) zdrojRadek(id, 'fail', 'Nepodařilo se načíst'); });
+      .catch(function () {
+        if (muj !== overToken) return;
+        zdrojRadek(id, 'fail', 'Nepodařilo se načíst. <a href="#" style="color:inherit;font-weight:700;" ' +
+          'onclick="znovuZdroj(\'' + id + '\');return false;">Zkusit znovu</a>');
+      });
   }
+  // „Zkusit znovu“ u jednoho zdroje — zopakuje jen ten dotaz
+  znovuZdroj = function (id) {
+    zdrojRadek(id, 'load', 'Načítám…');
+    if (id === 'db') dotaz('db', '&action=naceneni', zobrazDb); else dotaz('castrol', castrol, zobrazCastrol);
+  };
 
-  dotaz('db', '&action=naceneni', function (n) {
+  function zobrazDb(n) {
     var ROK_ZDROJ = { vin: 'z VIN', registrace: 'z registrace' };
     if (n.uspech && n.vozidlo) zdrojRadek('db', 'ok', '<b>' + esc(n.vozidlo) + '</b>' +
       (n.kodMotoru ? '<br>Kód motoru: <b>' + esc(n.kodMotoru) + '</b>' : '') +
       (n.rokPouzity ? '<br>Rok pro párování: ' + esc(n.rokPouzity) +
         (ROK_ZDROJ[n.rokZdroj] ? ' (' + ROK_ZDROJ[n.rokZdroj] + ')' : '') : ''));
     else zdrojRadek('db', 'none', esc(n.duvod || 'Nenalezeno'));
-  });
+  }
+  dotaz('db', '&action=naceneni', zobrazDb);
 
   // Rok a značka z registru zpřesní výběr varianty u Castrolu (stejně jako v oleje.html).
   var castrol = '&action=olej' +
     (registr && registr.rok ? '&rok=' + encodeURIComponent(registr.rok) : '') +
     (registr && registr.znacka ? '&znacka=' + encodeURIComponent(registr.znacka) : '');
-  dotaz('castrol', castrol, function (c) {
+  function zobrazCastrol(c) {
     var v = c.vehicle;
     if (c.ok && v) {
       var roky = v.yearFrom ? ' (' + v.yearFrom + '–' + (v.yearTo || '') + ')' : '';
       zdrojRadek('castrol', 'ok', '<b>' + esc([v.make, v.model].filter(Boolean).join(' ')) + '</b><br>' +
-        esc((v.type || '') + roky) + (c.kodMotoru ? '<br>Kód motoru: <b>' + esc(c.kodMotoru) + '</b>' : ''));
+        esc((v.type || '') + roky) + (c.kodMotoru ? '<br>Kód motoru: <b>' + esc(c.kodMotoru) + '</b>' : '') +
+        // Castrol po VINu nabídl jen motor s jiným kódem, než je v registru (VAG)
+        (c.kodMotoruSedi === false ? '<br><b>Pozor: kód z registru ' + esc(c.kodMotoruRegistr || '') +
+          ' Castrol u tohoto vozu nenabízí — ověř olej podle motoru.</b>' : ''));
     } else {
       zdrojRadek('castrol', 'none', esc(c.message || (c.error === 'not_found' ? 'Nenalezeno' : c.error) || 'Nenalezeno'));
     }
-  });
+  }
+  dotaz('castrol', castrol, zobrazCastrol);
 
 }
 

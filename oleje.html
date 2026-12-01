@@ -435,6 +435,7 @@ window.GAS_NACTENO.then(odesliMereniOleje);
       <div class="kategorie-popis" id="katLLPopis">Varianta vhodná pro vozy s vysokým ročním nájezdem, které se pohybují převážně na dlouhých dálničních trasách. Umožňuje prodloužit interval návštěvy servisu při zachování předepsaných norem výrobce.</div>
     </div>
     <div class="info-box" id="infoNaceneni">Pro vaše vozidlo nemáme olej v ceníku. Odešlete poptávku a my vás kontaktujeme.</div>
+    <button class="back-btn-cal" id="btnZnovuCeny" onclick="znovuNacistCeny()" style="display:none;width:100%;justify-content:center;min-height:44px;margin:0 0 14px;">Zkusit načíst ceny znovu</button>
     <div class="naceneni-section" id="naceneniSection">
       <div class="naceneni-title">Odeslat k nacenění</div>
       <div class="naceneni-sub">Zadejte email a my vám pošleme cenovou nabídku přímo pro vaše vozidlo.</div>
@@ -619,6 +620,43 @@ window.GAS_NACTENO.then(odesliMereniOleje);
 // ── Konfigurace ──────────────────────────────────────────────
 var VIN_PROXY  = window.GAS_URL;
 var OLEJE_API  = window.GAS_URL;
+
+// ── Dotaz na GAS s časovým limitem a opakováním ──────────────
+// Dřív se na registr, olej a nacenění čekalo bez limitu: když GAS nebo
+// spojení zaváhalo, točilo se kolečko „Načítá se databáze Castrol“ donekonečna.
+// Teď: limit 20 s na pokus, nejvýš 3 pokusy. Vrátí JSON, nebo null (selhalo).
+// Selhání se zapíše do errors_log (akce web_chyba) — je vidět, který dotaz
+// a na jakém zařízení visel.
+var GAS_DOTAZ_LIMIT_MS = 20000, GAS_DOTAZ_POKUSU = 3;
+function gasJson(url, dotaz, vin) {
+  var t0 = Date.now();
+  function pokus(n) {
+    var ctrl = (typeof AbortController === 'function') ? new AbortController() : null;
+    var casovac = ctrl ? setTimeout(function() { ctrl.abort(); }, GAS_DOTAZ_LIMIT_MS) : null;
+    return fetch(url, { redirect: 'follow', signal: ctrl ? ctrl.signal : undefined })
+      .then(function(r) { return r.json(); })
+      .then(function(data) { clearTimeout(casovac); return data; })
+      .catch(function(e) {
+        clearTimeout(casovac);
+        if (n < GAS_DOTAZ_POKUSU) {
+          return new Promise(function(res) { setTimeout(res, 1500); })
+            .then(function() { return pokus(n + 1); });
+        }
+        hlasWebChybu(dotaz, vin, (e && e.name === 'AbortError') ? 'casovy limit ' + (GAS_DOTAZ_LIMIT_MS / 1000) + ' s' : String((e && e.message) || e), Date.now() - t0, n);
+        return null;
+      });
+  }
+  return pokus(1);
+}
+function hlasWebChybu(dotaz, vin, chyba, ms, pokusu) {
+  try {
+    var data = JSON.stringify({ akce: 'web_chyba', stranka: 'oleje', dotaz: dotaz, vin: vin || '',
+      chyba: chyba, ms: ms, pokusu: pokusu, ua: navigator.userAgent });
+    if (!(navigator.sendBeacon && navigator.sendBeacon(window.GAS_URL, data))) {
+      fetch(window.GAS_URL, { method: 'POST', mode: 'no-cors', keepalive: true, body: data }).catch(function(){});
+    }
+  } catch (x) {}
+}
 // Rozpoznání VIN z fotky jde přes GAS (akce vin_ocr) — klíč k Vision je ve Vlastnostech skriptu.
 var FOTO_MAX_PX = 1600;   // delší strana fotky před odesláním
 
@@ -790,9 +828,9 @@ function nactiVin() {
   btn.innerHTML = 'Načítám… ' + svgSpinW;
   btn.disabled = true;
 
-  fetch(VIN_PROXY + '?vin=' + vin)
-    .then(function(r) { return r.json(); })
+  gasJson(VIN_PROXY + '?vin=' + vin, 'registr', vin)
     .then(function(data) {
+      if (!data) throw new Error('spojeni');   // ani po opakování nic → hláška o spojení dole
       btn.innerHTML = 'Načíst ' + svgArrow;
       btn.disabled = false;
       if (data.error) { merOlej('olej_vin_nenalezen'); err.textContent = data.error; err.classList.add('visible'); return; }
@@ -814,18 +852,12 @@ function nactiVin() {
       stav.vykon        = data.vykon ? data.vykon.split('/')[0].trim() : '';
 
       // ── Preload Castrol na pozadí — výsledek je již JSON (ne Response) ──
-      stav.castrolPreloadPromise = fetch(VIN_PROXY + '?vin=' + vin + '&action=olej'
+      stav.castrolPreloadPromise = gasJson(VIN_PROXY + '?vin=' + vin + '&action=olej'
             + (data.rok ? '&rok=' + encodeURIComponent(data.rok) : '')
-            + (data.znacka ? '&znacka=' + encodeURIComponent(data.znacka) : ''),
-            { redirect: 'follow' })
-        .then(function(r) { return r.json(); })
-        .catch(function() { return null; });
+            + (data.znacka ? '&znacka=' + encodeURIComponent(data.znacka) : ''), 'olej', vin);
 
       // ── Preload nacenění filtrů na pozadí ──
-      stav.naceneniPromise = fetch(VIN_PROXY + '?vin=' + vin + '&action=naceneni',
-            { redirect: 'follow' })
-        .then(function(r) { return r.json(); })
-        .catch(function() { return null; });
+      stav.naceneniPromise = gasJson(VIN_PROXY + '?vin=' + vin + '&action=naceneni', 'naceneni', vin);
 
       zobrazAuto();
     })
@@ -885,7 +917,16 @@ function resetVin() {
   updateSteps(1);
 }
 
+/** Ceny se nenačetly (spojení / přetížení) — zkusit oba dotazy znovu. */
+function znovuNacistCeny() {
+  stav.castrolPreloadPromise = null;
+  stav.naceneniPromise = null;
+  pokracujNaSluzby();
+}
+
 function pokracujNaSluzby() {
+  var znovu = document.getElementById('btnZnovuCeny');
+  if (znovu) znovu.style.display = 'none';
   zobrazKartu('cardOlej');
   updateSteps(2);
   // Reset UI stavu
@@ -913,12 +954,9 @@ function nactiCenik() {
     olejePromise = stav.castrolPreloadPromise;
   } else {
     // Fallback: fetchni teď a parsuj JSON
-    olejePromise = fetch(VIN_PROXY + '?vin=' + stav.vin + '&action=olej'
+    olejePromise = gasJson(VIN_PROXY + '?vin=' + stav.vin + '&action=olej'
           + (stav.rokRegistrace ? '&rok=' + encodeURIComponent(stav.rokRegistrace) : '')
-          + (stav.znacka ? '&znacka=' + encodeURIComponent(stav.znacka) : ''),
-          { redirect: 'follow' })
-      .then(function(r) { return r.json(); })
-      .catch(function() { return null; });
+          + (stav.znacka ? '&znacka=' + encodeURIComponent(stav.znacka) : ''), 'olej', stav.vin);
   }
 
   olejePromise
@@ -926,20 +964,22 @@ function nactiCenik() {
       // Castrol vůz znát nemusí — pak může výměnu nabídnout olej Total/Elf,
       // který přijde s naceněním (n.total). Proto se na nacenění čeká vždy.
       var castrolOk = !!(data && !data.error && data.oleje && data.oleje.length);
-      var duvodBezCastrolu = (!data || data.error) ? 'olej_chyba' : 'olej_chybi';
+      // zadny_olej / not_found = Castrol odpověděl, jen olej nemáme v ceníku
+      // nebo vůz nezná → „nemáme olej v ceníku“, ne „nepodařilo se načíst“.
+      var duvodBezCastrolu = (!data || (data.error && data.error !== 'zadny_olej' && data.error !== 'not_found'))
+        ? 'olej_chyba' : 'olej_chybi';
 
       // Bez nacenění se objednat nedá — fixní ceny už stránka nemá.
       var naceneniPromise = stav.naceneniPromise ||
-        fetch(VIN_PROXY + '?vin=' + stav.vin + '&action=naceneni', { redirect: 'follow' })
-          .then(function(r) { return r.json(); })
-          .catch(function() { return null; });
+        gasJson(VIN_PROXY + '?vin=' + stav.vin + '&action=naceneni', 'naceneni', stav.vin);
 
       return naceneniPromise.then(function(n) {
         var nOk = !!(n && !n.error && n.uspech);
         var t = (nOk && n.total && n.total.cena1l > 0) ? n.total : null;
 
         if (!castrolOk && !t) return selhalo(duvodBezCastrolu);
-        if (!nOk) return selhalo(n && n.preteceno ? 'zahlceno' : 'naceneni_selhalo');
+        // n === null = nacenění neodpovědělo ani po opakování → dá se zkusit znovu
+        if (!nOk) return selhalo(!n ? 'olej_chyba' : (n.preteceno ? 'zahlceno' : 'naceneni_selhalo'));
 
         // Jen Total: objem je kapacita z LubAdvisoru + 10 % (spočítá GAS),
         // cena práce a minimální předstih rezervace přijdou s olejem.
@@ -1472,6 +1512,9 @@ var NACENENI_DUVODY = {
 
 function zobrazNaceneni(duvod) {
   stav.naceneniDuvod = NACENENI_DUVODY[duvod] ? duvod : 'olej_chybi';
+  // Výpadek spojení nebo přetížení se dá zkusit znovu, chybějící olej ne.
+  var znovu = document.getElementById('btnZnovuCeny');
+  if (znovu) znovu.style.display = (stav.naceneniDuvod === 'olej_chyba' || stav.naceneniDuvod === 'zahlceno') ? 'flex' : 'none';
   merOlej('olej_naceneni_' + stav.naceneniDuvod);
   var d = NACENENI_DUVODY[stav.naceneniDuvod];
   var info = document.getElementById('infoNaceneni');
