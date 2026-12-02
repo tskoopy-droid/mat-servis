@@ -802,7 +802,7 @@ function ukazKontrolu() {
 }
 async function ulozKontrolu(k, druh) {
   const d = new Date(), dv = x => String(x).padStart(2, "0");
-  const nazev = (k.simulace ? "SIM-" : "") + (k.vin || "BEZ-VIN") + "_" + d.getFullYear() + "-" + dv(d.getMonth() + 1) + "-" + dv(d.getDate()) + "_" + dv(d.getHours()) + "-" + dv(d.getMinutes()) + "-" + dv(d.getSeconds()) + "_" + druh + ".json";
+  const nazev = (k.simulace ? "SIM-" : "") + (k.vin || "BEZ-VIN") + "_" + d.getFullYear() + "-" + dv(d.getMonth() + 1) + "-" + dv(d.getDate()) + "_" + dv(d.getHours()) + "-" + dv(d.getMinutes()) + "-" + dv(d.getSeconds()) + "_" + druh.toUpperCase() + ".json";   // Apps Script bere jen velká písmena
   try {
     const r = await gasPost({ akce: "obd_kontrola", token: adminToken(), nazev, json: JSON.stringify(k, null, 2) });
     if (r && r.error === "bad_token") { ukazBranu("Přihlášení vypršelo, přihlas se znovu."); return; }
@@ -811,7 +811,10 @@ async function ulozKontrolu(k, druh) {
     const a = document.createElement("span"), b = document.createElement("small");
     a.textContent = (druh === "smazani" ? "✓ Smazání zapsáno na Disk" : "✓ Kontrola uložena na Disk") + " ↗"; b.textContent = r.soubor.nazev; $("kSoubor").append(a, b);
     log("Na Disku: " + r.soubor.nazev);
-  } catch (e) { log("Kontrola se na Disk neuložila: " + e.message); }
+  } catch (e) {
+    log("Kontrola se na Disk neuložila: " + e.message);
+    $("kStav").className = "stav chyba"; $("kStav").textContent = "Na Disk se neuložilo: " + e.message;
+  }
 }
 // Mazání chyb: jen s potvrzením, motor stojí (zapalování zapnuté); před i po se uloží na Disk a do záznamu.
 async function smazatChyby(zdroj = "tlačítko") {
