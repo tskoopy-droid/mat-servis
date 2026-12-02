@@ -44,10 +44,40 @@
   pre{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:11.5px;line-height:1.45;background:#0f172a;color:#e2e8f0;
     border-radius:12px;padding:10px;max-height:340px;overflow:auto;white-space:pre-wrap;word-break:break-all;}
   .muted{font-size:13px;color:var(--text-muted);line-height:1.5;}
+  .vinRadek{display:flex;gap:8px;align-items:stretch;}
+  .vinRadek input{flex:1;min-width:0;min-height:48px;border:1.5px solid var(--border);border-radius:12px;padding:0 12px;
+    font-family:ui-monospace,Menlo,Consolas,monospace;font-size:16px;letter-spacing:.5px;text-transform:uppercase;color:var(--text);}
+  .vinRadek input:focus{outline:none;border-color:var(--acc);}
+  .vinRadek .btn{width:auto;margin-top:0;padding:0 14px;}
+  .auto{font-size:16px;font-weight:700;margin-top:12px;line-height:1.35;}
+  .udaje{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:14px;margin-top:8px;}
+  .udaje dt{color:var(--text-muted);} .udaje dd{font-weight:600;word-break:break-word;}
+  a.btn{text-decoration:none;}
+  .brana{max-width:360px;margin:60px auto 0;text-align:center;}
+  .brana input{width:100%;min-height:48px;border:1.5px solid var(--border);border-radius:12px;padding:0 12px;font-family:inherit;font-size:16px;margin-top:4px;}
+  .brana input:focus{outline:none;border-color:var(--acc);}
+  .horni{display:flex;justify-content:space-between;align-items:center;font-size:13px;margin-bottom:4px;}
+  .horni a,.horni button{color:var(--acc);font-weight:600;text-decoration:none;background:none;border:0;font-family:inherit;font-size:13px;cursor:pointer;min-height:44px;padding:0 4px;}
+  .ulozeno{display:block;margin-top:10px;padding:10px 12px;border-radius:12px;background:var(--green-light);color:var(--green);
+    font-size:14px;font-weight:600;text-decoration:none;}
+  .ulozeno small{display:block;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;font-weight:500;margin-top:2px;}
+  details{margin-top:10px;font-size:13px;color:var(--text-muted);} summary{cursor:pointer;min-height:44px;display:flex;align-items:center;}
 </style>
 </head>
 <body>
-<div class="wrap">
+<div class="wrap" id="brana" hidden>
+  <div class="karta brana">
+    <div style="font-size:44px;margin-bottom:8px">🩺</div>
+    <h1>OBD diagnostika</h1><div class="linka"></div>
+    <p class="muted" style="margin-bottom:12px">Stejné heslo jako administrace.</p>
+    <input type="password" id="heslo" placeholder="Heslo" autocomplete="current-password">
+    <button class="btn" id="bPrihlasit">Přihlásit se</button>
+    <div class="stav chyba" id="branaChyba" hidden style="margin-top:10px"></div>
+  </div>
+</div>
+
+<div class="wrap" id="aplikace" hidden>
+  <div class="horni"><a href="admin.html">← Administrace</a><button id="bOdhlasit">Odhlásit</button></div>
   <h1>OBD test – Bluetooth</h1><div class="linka"></div>
 
   <div class="karta">
@@ -73,6 +103,23 @@
       <div class="dl"><div class="n">napětí (adaptér)</div><div class="h" id="vVolt">–<small>V</small></div></div>
     </div>
     <div class="info" id="info"></div>
+  </div>
+
+  <div class="karta">
+    <h2>Vůz podle VIN</h2>
+    <div class="vinRadek">
+      <input id="vin" maxlength="17" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="VIN (17 znaků)">
+      <button class="btn druhy" id="bVinFoto" title="Vyfotit VIN" aria-label="Vyfotit VIN">📷</button>
+    </div>
+    <button class="btn" id="bVinNacti">Načíst údaje</button>
+    <input type="file" id="vinSoubor" accept="image/*" capture="environment" hidden>
+    <div class="stav" id="vinStav" hidden></div>
+    <div id="vinVysledek" hidden>
+      <div class="auto" id="vinAuto"></div>
+      <dl class="udaje" id="vinUdaje"></dl>
+      <a class="ulozeno" id="tpSoubor" target="_blank" rel="noopener" hidden></a>
+    </div>
+    <p class="muted" style="margin-top:8px">VIN se doplní sám po připojení k autu. Jinak ho napiš nebo vyfoť štítek / velký TP. Platný VIN = celý TP se uloží na Disk jako podklad pro AI (složka „OBD diagnostika – TP“, soubor podle VINu).</p>
   </div>
 
   <div class="karta">
@@ -225,6 +272,8 @@ async function pripoj(typ) {
     const vinOdp = await p.dotaz("0902", 6000); log("> 0902   < " + vinOdp.replace(/\n/g, " | "));
     $("info").innerHTML = "<b>VIN:</b> " + (vin(vinOdp) || "–") + "<br><b>Protokol:</b> " + proto + "<br><b>Adaptér:</b> " +
                           (p.zarizeni ? (p.zarizeni.name || "") + " (BLE)" : "klasický Bluetooth");
+    const vinAuto = vin(vinOdp);
+    if (platnyVin(vinAuto) && !platnyVin($("vin").value)) { $("vin").value = vinAuto; vinNacti(vinAuto, "auto (OBD)"); }
     stav("Čtu živá data…", "ok");
     bezi = true; smycka(p);
   } catch (e) {
@@ -266,6 +315,149 @@ async function konec(zprava, druh) {
   stav(zprava || "Odpojeno", druh);
 }
 
+// ---------------------------------------------------------------- vůz podle VIN (stejný Apps Script jako VIN skener webu)
+const GAS_URL = "https://script.google.com/macros/s/AKfycbzytqpchcUuufLG6G56OhK6NtBMWwudBH4aZMDVFK8PRXt7x4dOeWFxqwP1Ab4E67c0rw/exec";
+const VIN_RE = /^[A-HJ-NPR-Z0-9]{17}$/, ROK_SEQ = "ABCDEFGHJKLMNPRSTVWXY123456789";
+function vinStav(t, druh = "") { const e = $("vinStav"); e.hidden = !t; e.textContent = t || ""; e.className = "stav " + druh; }
+function platnyVin(v) { v = String(v || "").toUpperCase().replace(/[^A-Z0-9]/g, ""); return VIN_RE.test(v) ? v : ""; }
+function najdiVin(text) {            // VIN z textu fotky – stejná pravidla jako obd_ai/vozidlo.py (I→1, O/Q→0, návěští VIN/E)
+  const tokeny = String(text || "").toUpperCase().split(/[^A-Z0-9]+/).filter(Boolean), kand = {};
+  const pridej = (t, bonus = 0) => {
+    if (t.length !== 17) return;
+    const v = t.replace(/I/g, "1").replace(/[OQ]/g, "0"); if (!VIN_RE.test(v)) return;
+    const cislic = (v.match(/[0-9]/g) || []).length; if (cislic < 4) return;
+    let sk = cislic + (ROK_SEQ.includes(v[9]) ? 8 : 0) + (/^[A-HJ-NPR-Z0-9][A-HJ-NPR-Z]/.test(v) ? 3 : 0) + bonus;
+    kand[v] = Math.max(kand[v] ?? -999, sk);
+  };
+  tokeny.forEach((t, i) => { if (i < tokeny.length - 1 && ["VIN", "E", "PODVOZKU", "CHASSIS"].includes(t)) pridej(tokeny[i + 1], 20); });
+  tokeny.forEach(t => pridej(t));
+  tokeny.forEach(t => { if (t.length > 17 && t.length <= 24) { pridej(t.slice(-17)); pridej(t.slice(0, 17)); } });
+  if (!Object.keys(kand).length) { const vse = tokeny.join(""); for (let j = 0; j + 17 <= vse.length; j++) pridej(vse.slice(j, j + 17), -5); }
+  const k = Object.keys(kand); return k.length ? k.reduce((a, b) => kand[b] > kand[a] ? b : a) : "";
+}
+async function gas(url, volby = {}, limit = 25000) {
+  const ctrl = new AbortController(), t = setTimeout(() => ctrl.abort(), limit);
+  try { const r = await fetch(url, { redirect: "follow", signal: ctrl.signal, ...volby }); return await r.json(); }
+  catch (e) { throw new Error(e.name === "AbortError" ? "web neodpověděl včas" : "bez spojení s webem"); }
+  finally { clearTimeout(t); }
+}
+// ---------------------------------------------------------------- zámek: stejné přihlášení jako admin.html (token v sessionStorage)
+function adminToken() { try { return sessionStorage.getItem("admin_token") || ""; } catch (e) { return ""; } }
+function ukazBranu(chyba) {
+  try { sessionStorage.removeItem("admin_token"); } catch (e) {}
+  if (spojeni) konec("Odhlášeno");
+  $("aplikace").hidden = true; $("brana").hidden = false;
+  $("branaChyba").hidden = !chyba; $("branaChyba").textContent = chyba || "";
+}
+function ukazAplikaci() { $("brana").hidden = true; $("aplikace").hidden = false; }
+async function gasPost(data) { return gas(GAS_URL, { method: "POST", body: JSON.stringify(data) }); }
+async function obdVuz(vin, zdroj) {  // ověří přihlášení; s VINem ověří VIN a uloží celý TP na Disk pro AI (stránka ho nezobrazuje)
+  const token = adminToken(); if (!token) { ukazBranu(); return null; }
+  try {
+    const r = await gasPost({ akce: "obd_vuz", token, vin: vin || "", zdroj: zdroj || "" });
+    if (r && r.error === "bad_token") { ukazBranu("Přihlášení vypršelo, přihlas se znovu."); return null; }
+    return r;
+  } catch (e) { return null; }      // bez spojení: stránka jede dál (čtení z auta internet nepotřebuje)
+}
+async function prihlasit() {
+  const heslo = $("heslo").value; if (!heslo) return;
+  $("bPrihlasit").disabled = true; $("bPrihlasit").textContent = "Přihlašuji…"; $("branaChyba").hidden = true;
+  try {
+    const r = await gasPost({ akce: "admin_login", heslo });
+    if (r && r.ok && r.token) { sessionStorage.setItem("admin_token", r.token); $("heslo").value = ""; ukazAplikaci(); }
+    else { $("branaChyba").hidden = false; $("branaChyba").textContent = r && r.error === "rate_limit" ? (r.message || "Moc pokusů, zkus za 15 minut.") : "Špatné heslo."; }
+  } catch (e) { $("branaChyba").hidden = false; $("branaChyba").textContent = "Chyba připojení: " + e.message; }
+  finally { $("bPrihlasit").disabled = false; $("bPrihlasit").textContent = "Přihlásit se"; }
+}
+$("bPrihlasit").onclick = prihlasit;
+$("heslo").onkeydown = e => { if (e.key === "Enter") prihlasit(); };
+$("bOdhlasit").onclick = async () => {
+  const token = adminToken();
+  if (token) { try { await gasPost({ akce: "admin_logout", token }); } catch (e) {} }
+  ukazBranu();
+};
+function popisAuta(v) {
+  const motor = [];
+  const objem = parseFloat(String(v.obsah || "").replace(",", ".")); if (objem > 0) motor.push((objem / 1000).toFixed(1).replace(".", ",") + " l");
+  if (v.palivo) motor.push(v.palivo);
+  const kw = String(v.vykon || "").split("/")[0].trim(); if (kw) motor.push(kw + " kW");
+  return [[v.znacka, v.model].filter(Boolean).join(" "), motor.join(" ")].filter(Boolean).join(", ");
+}
+let vinPosledni = "";
+function vypisUdaje(el, pary) {
+  el.innerHTML = "";
+  for (const [n, h] of pary) if (h) { const dt = document.createElement("dt"), dd = document.createElement("dd"); dt.textContent = n; dd.textContent = h; el.append(dt, dd); }
+}
+// VIN → kontrola → registr (souhrn) + Apps Script (ověří VIN, uloží celý TP na Disk jako <VIN>.json)
+async function vinNacti(vinText, zdroj = "ručně") {
+  const surovy = String(vinText ?? $("vin").value).toUpperCase().replace(/[^A-Z0-9]/g, "");
+  const v = platnyVin(surovy);
+  $("vinVysledek").hidden = true;
+  if (!v) {
+    log("VIN neplatný (" + zdroj + "): " + surovy);
+    return vinStav("⚠ Neplatný VIN" + (surovy ? " „" + surovy + "“" : "") + " – musí mít 17 znaků bez I, O, Q. Nic se neukládá.", "chyba");
+  }
+  $("vin").value = v; vinPosledni = v; vinStav("Ověřuji VIN v registru a ukládám TP…");
+  const [reg, vuz] = await Promise.all([
+    gas(GAS_URL + "?vin=" + encodeURIComponent(v)).catch(e => ({ error: e.message })),
+    obdVuz(v, zdroj)
+  ]);
+  if (vinPosledni !== v) return;                       // mezitím zadán jiný VIN
+  if (!vuz) return vinStav("Apps Script neodpověděl – zkus znovu.", "chyba");
+  if (!vuz.ok) {
+    log("VIN " + v + " (" + zdroj + "): " + vuz.chyba);
+    return vinStav(vuz.neplatny ? "⚠ VIN " + v + " není platný (registr vozidel ho nezná). Zkontroluj ho – nic se neukládá."
+                                : "Registr: " + (vuz.chyba || "chyba") + " – zkus znovu.", "chyba");
+  }
+  const d = reg && !reg.error ? reg : {};
+  $("vinAuto").textContent = popisAuta(d) || v;
+  vypisUdaje($("vinUdaje"), [["Typ", d.typ], ["Varianta", d.varianta], ["Karoserie", d.karoserie], ["Kód motoru", d.kodMotoru],
+    ["Objem", d.obsah && d.obsah + " cm³"], ["Výkon", d.vykon && d.vykon + " kW"], ["Palivo", d.palivo],
+    ["Rok", d.rok], ["Emise", d.emisniUroven], ["Pohon", d.pohon], ["Barva", d.barva]]);
+  $("vinVysledek").hidden = false;
+  if (vuz.soubor) {
+    vinStav("");
+    $("tpSoubor").hidden = false; $("tpSoubor").href = vuz.soubor.url;
+    $("tpSoubor").innerHTML = "";
+    const b1 = document.createElement("span"), b2 = document.createElement("small");
+    b1.textContent = "✓ TP pro AI uložen (" + (vuz.pocet || 0) + " údajů) ↗"; b2.textContent = vuz.soubor.nazev;
+    $("tpSoubor").append(b1, b2);
+  } else {
+    $("tpSoubor").hidden = true;
+    vinStav(vuz.chyba_ulozeni || "TP se na Disk neuložil.", "chyba");
+  }
+  log("VIN " + v + " (" + zdroj + "): " + $("vinAuto").textContent + " · TP " + (vuz.pocet || 0) + " údajů · " + (vuz.soubor ? vuz.soubor.nazev : "neuloženo"));
+}
+function zmensiFoto(soubor, max = 1600) {
+  return new Promise((hotovo, chyba) => {
+    const img = new Image(), url = URL.createObjectURL(soubor);
+    img.onerror = () => chyba(new Error("fotku se nepodařilo otevřít"));
+    img.onload = () => {
+      const k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement("canvas");
+      c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+      hotovo(c.toDataURL("image/jpeg", 0.92).split(",")[1]);
+    };
+    img.src = url;
+  });
+}
+async function vinZFotky(soubor) {
+  vinStav("Čtu VIN z fotky…"); $("vinVysledek").hidden = true;
+  try {
+    const d = await gas(GAS_URL, { method: "POST", body: JSON.stringify({ akce: "vin_ocr", obrazek: await zmensiFoto(soubor) }) }, 40000);
+    if (d && d.error) throw new Error(typeof d.error === "string" ? d.error : (d.error.message || "chyba rozpoznání"));
+    const text = (((d || {}).responses || [])[0] || {}).fullTextAnnotation?.text || "";
+    if (!text.trim()) throw new Error("na fotce není žádný text – zkus ostřejší záběr");
+    const v = najdiVin(text);
+    if (!v) throw new Error("⚠ na fotce není platný VIN – vyfoť jen štítek, nic se neukládá");
+    vinNacti(v, "fotka");
+  } catch (e) { vinStav("Fotka: " + e.message, "chyba"); }
+}
+$("bVinNacti").onclick = () => vinNacti();
+$("vin").onkeydown = e => { if (e.key === "Enter") vinNacti(); };
+$("bVinFoto").onclick = () => $("vinSoubor").click();
+$("vinSoubor").onchange = e => { const f = e.target.files[0]; e.target.value = ""; if (f) vinZFotky(f); };
+
 $("bBle").onclick = () => pripoj("ble");
 $("bSerial").onclick = () => pripoj("serial");
 $("bOdpojit").onclick = () => { log("Odpojeno ručně."); konec("Odpojeno"); };
@@ -275,6 +467,7 @@ $("bKopie").onclick = async () => {
   setTimeout(() => { $("bKopie").textContent = "Zkopírovat log"; }, 2500);
 };
 if (!navigator.serial) $("bSerial").hidden = true;
+if (adminToken()) { ukazAplikaci(); obdVuz(""); } else ukazBranu();
 log("Připraveno. Bluetooth v prohlížeči: " + (navigator.bluetooth ? "ano" : "NE") + ", sériový port: " + (navigator.serial ? "ano" : "ne"));
 </script>
 </body>
