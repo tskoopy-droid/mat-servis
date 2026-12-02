@@ -202,7 +202,7 @@
     <button class="btn druhy" id="bObnovit" hidden>Uložit nedokončený záznam na Disk</button>
     <a class="ulozeno" id="zSoubor" target="_blank" rel="noopener" hidden></a>
     <a class="ulozeno" id="uSoubor" target="_blank" rel="noopener" hidden></a>
-    <p class="muted" style="margin-top:8px">Celá návštěva se nahrává sama od připojení: každý řádek s časem, AI, meze, poznámky. Na Disk („OBD diagnostika – jízdy“) a do karty vozu se ukládá průběžně každé 2 minuty a při odpojení. <b>● Úsek zvlášť</b> = vybraný kousek (např. jedna zkouška) navíc do vlastního souboru. <b>📍 Značka</b> = poznamenat okamžik (cuknutí, zvuk…). <b>Telefon nezamykat</b> a stránku nechat vepředu – zamčený telefon čtení zastaví (displej se sám nezhasne). Po odemčení se k adaptéru připojí sám a v záznamu bude vidět mezera.</p>
+    <p class="muted" style="margin-top:8px">Celá návštěva se nahrává sama od připojení: všechny měřené hodnoty s časem, AI, řeč, meze, poznámky. Ukládá se do karty vozu (JSON podle VINu, „OBD diagnostika – karty vozů“) průběžně každé 2 minuty a při odpojení. <b>● Úsek zvlášť</b> = vybraný kousek (např. jedna zkouška) navíc jako CSV („OBD diagnostika – jízdy“). <b>📍 Značka</b> = poznamenat okamžik (cuknutí, zvuk…). <b>Telefon nezamykat</b> a stránku nechat vepředu – zamčený telefon čtení zastaví (displej se sám nezhasne). Po odemčení se k adaptéru připojí sám a v záznamu bude vidět mezera.</p>
   </div>
 
   <div class="karta">
@@ -622,17 +622,39 @@ function zalohaTelefon() {
 }
 function kartaUdalost(z, soubor) {
   const posl = z.ai.filter(a => a.kdo === "AI").pop();
-  return { typ: z.druh === "usek" ? "usek" : "jizda", id: soubor.nazev, soubor: soubor.nazev, url: soubor.url, zacatek: z.start.toISOString(),
+  return { typ: z.druh === "usek" ? "usek" : "jizda", id: soubor.nazev, soubor: z.druh === "usek" ? soubor.nazev : null, url: soubor.url || null, zacatek: z.start.toISOString(),
     minut: Math.round((Date.now() - z.start) / 6000) / 10, radku: z.radky.length, probiha: !z.hotovo, rezim,
     znacky: z.radky.filter(r => /^značka \d/.test(r[r.length - 1])).length,
     chyby_na_zacatku: kontrola ? [...kontrola.ulozene, ...kontrola.cekajici] : [], ai: z.ai,
-    ai_posledni: posl ? posl.veta + (posl.pokyn && posl.pokyn !== "nic" ? " | " + posl.pokyn : "") : "" };
+    ai_posledni: posl ? posl.veta + (posl.pokyn && posl.pokyn !== "nic" ? " | " + posl.pokyn : "") : "",
+    data: kartaData(z) };
+}
+// Všechna měřená data do karty vozu: stejné sloupce jako CSV, čísla jako čísla, prázdné = null (v tom kole se nečetlo).
+function kartaData(z) {
+  if (!z.pidy) z.pidy = PORADI.filter(k => podporovane.has(k));
+  const h = hlavicka(z), posl = h.length - 1;
+  return { sloupce: h, radky: z.radky.map(r => r.map((x, i) => {
+    if (i === 0 || i === posl) return x === "" && i === posl ? null : x;          // čas a značka jako text
+    if (x === "" || x === undefined) return null;
+    const n = Number(String(x).replace(",", ".")); return isFinite(n) ? n : x;
+  })) };
 }
 // Uloží CSV na Disk a zapíše / přepíše událost v kartě vozu (stejné id = stejný záznam, karta se jen aktualizuje).
 async function ulozNaDisk(z, konecny) {
   const token = adminToken(); if (!token) { ukazBranu(); return false; }
   if (!z.vin) z.vin = platnyVin($("vin").value);
   const cil = z.druh === "usek" ? "uSoubor" : "zSoubor", radku = z.radky.length;
+  if (z.druh === "navsteva") {                        // celá návštěva jen do karty vozu (JSON podle VINu), CSV se nedělá
+    const id = zaznamNazev(z).replace(/\.csv$/, "");
+    const k = await ulozDoKarty(z.vin, z.sim, kartaUdalost(z, { nazev: id, url: "" }), null);
+    if (!k) { $("zStav").className = "stav chyba"; $("zStav").textContent = "Do karty vozu se nepovedlo uložit – zkusím znovu, data jsou v telefonu."; return false; }
+    z.ulozeno = radku; if (z.vin) z.nazev = id + ".csv";
+    $(cil).hidden = false; $(cil).href = k.url; $(cil).innerHTML = "";
+    const a = document.createElement("span"), b = document.createElement("small");
+    a.textContent = (konecny ? "✓ Návštěva uložena do karty vozu" : "✓ Průběžně uloženo do karty " + new Date().toLocaleTimeString("cs-CZ").slice(0, 5)) + " (" + radku + " řádků) ↗";
+    b.textContent = k.nazev; $(cil).append(a, b);
+    return k;
+  }
   try {
     const r = await gasPost({ akce: "obd_zaznam", token, nazev: zaznamNazev(z), csv: zaznamCsv(z) });
     if (r && r.error === "bad_token") { ukazBranu("Přihlášení vypršelo – záznam je v telefonu, po přihlášení ho ulož."); return false; }
@@ -740,7 +762,7 @@ async function konec(zprava, druh) {
   $("bKznovu").hidden = $("bSmazat").hidden = true;
   $("stavAuta").hidden = true; stavAuta = ""; stavKandidat = "";
   if (zaznam && !zaznam.hotovo && !rucneOdpojeno) { zapisRadek({}, "adaptér odpojen"); zalohaTelefon(); planujZnovu(); }
-  if (rucneOdpojeno) { zapisRadek({}, "odpojeno ručně – konec návštěvy"); await dokonci(usek); await dokonci(zaznam); $("zStav").className = "stav ok"; $("zStav").textContent = "Návštěva uložena na Disk a do karty vozu."; }
+  if (rucneOdpojeno) { zapisRadek({}, "odpojeno ručně – konec návštěvy"); await dokonci(usek); await dokonci(zaznam); $("zStav").className = "stav ok"; $("zStav").textContent = "Návštěva uložena do karty vozu."; }
 }
 
 // ---------------------------------------------------------------- VIN z auta: doplnit, nebo porovnat se zadaným
@@ -1011,8 +1033,20 @@ function aiInterval() { return Math.max(30, Number($("aiInterval").value) || 30)
 function casJizdy() {                 // čas od začátku záznamu (stejný jako sloupec t), jinak od otevření stránky
   const s = zaznam && !zaznam.hotovo ? Math.max(0, Math.round((Date.now() - zaznam.start) / 1000)) : Math.max(0, Math.round(performance.now() / 1000 - aiStart)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); }
 let mluviPosledni = "";
+// Celá čísla slovy (do 9999) – Gemini pak čísla nepoplete („1650“ → „tisíc šest set padesát“).
+function cisloSlovy(n) {
+  const j = ["nula", "jedna", "dva", "tři", "čtyři", "pět", "šest", "sedm", "osm", "devět", "deset", "jedenáct", "dvanáct", "třináct", "čtrnáct", "patnáct", "šestnáct", "sedmnáct", "osmnáct", "devatenáct"];
+  const d = ["", "", "dvacet", "třicet", "čtyřicet", "padesát", "šedesát", "sedmdesát", "osmdesát", "devadesát"];
+  const s = ["", "sto", "dvě stě", "tři sta", "čtyři sta", "pět set", "šest set", "sedm set", "osm set", "devět set"];
+  const t = ["", "tisíc", "dva tisíce", "tři tisíce", "čtyři tisíce", "pět tisíc", "šest tisíc", "sedm tisíc", "osm tisíc", "devět tisíc"];
+  if (n < 20) return j[n];
+  const r = [t[Math.floor(n / 1000)], s[Math.floor(n / 100) % 10]], z = n % 100;
+  if (z) r.push(z < 20 ? j[z] : d[Math.floor(z / 10)] + (z % 10 ? " " + j[z % 10] : ""));
+  return r.filter(Boolean).join(" ");
+}
+function slovy(text) { return String(text).replace(/(?<![\p{L}\d,.])(\d{1,4})(?!\d|[,.]\d)/gu, (m, c) => cisloSlovy(Number(c)) + " (" + c + ")"); }   // kódy (P0300) a desetinná čísla nechá
 function rekni(text, vzdy) {
-  if (gem && gem.pripraven) { if (text && (vzdy || text !== mluviPosledni)) { mluviPosledni = text; gemPosli({ realtimeInput: { text: "[HLÁŠENÍ] " + text } }); } return; }
+  if (gem && gem.pripraven) { if (text && (vzdy || text !== mluviPosledni)) { mluviPosledni = text; gemPosli({ realtimeInput: { text: "[HLÁŠENÍ] " + slovy(text) } }); } return; }
   if (!$("aiNahlas").checked || !window.speechSynthesis || !text) return;
   if (!vzdy && text === mluviPosledni) return;
   mluviPosledni = text;
@@ -1138,7 +1172,8 @@ function gemZadani() {
     + "- Auto: " + (auto || "zatím neznámé") + ". " + ($("aiPopis").value.trim() ? "Popis závady: " + $("aiPopis").value.trim() + ". " : "") + "\n"
     + "- Kontrola chyb na začátku: " + (kontrolaText ? kontrolaText.replace(/\n/g, "; ") : "zatím neproběhla") + "\n"
     + "- Data průběžně vyhodnocuje druhá AI. Její výsledky a hlášení pevných mezí dostaneš jako zprávu [HLÁŠENÍ] – řekni je mechanikovi hned, "
-    + "vlastními slovy a krátce, ale pokyn, čísla, kódy a důvod zachovej přesně. Hlášení o přehřátí, nedobíjení a podobných mezích řekni jako první.\n"
+    + "vlastními slovy a krátce, ale pokyn, kódy a důvod zachovej přesně. Čísla jsou v hlášení napsaná slovy i číslicí – řekni je přesně tak (nezaokrouhluj, neměň). "
+    + "Hlášení o přehřátí, nedobíjení a podobných mezích řekni jako první.\n"
     + "- Zprávy [STAV] jen ber na vědomí a nic neříkej (nové informace o autě, kontrole chyb, stavu a režimu). Když se mechanik zeptá, použij je.\n"
     + "- Když se ptá, kolik co má (otáčky, teplota, napětí…), zavolej hodnoty a odpověz z nich. Na složitější otázky k průběhu dat nebo závadě "
     + "zavolej otazka_pro_ai, řekni jen 'moment, podívám se' a odpověď řekni, až přijde [HLÁŠENÍ].\n"
@@ -1363,7 +1398,12 @@ async function gemNastroj(g, nazev, a) {
   return "neznámý nástroj";
 }
 $("bGem").onclick = () => {
-  if (gem || gemPrenos) { gemPrenos = null; gemObnovitPoNavratu = false; geminiStop(); return; }
+  if (gem || gemPrenos) {
+    gemPrenos = null; gemObnovitPoNavratu = false; geminiStop();
+    $("aiNahlas").checked = false;                      // po ukončení hovoru ticho: AI dál jen píše na obrazovku
+    if (aiZap) gemStav("Hovor ukončen. AI dál hodnotí jen na obrazovce (vypnout: ⏸ Vypnout AI).");
+    return;
+  }
   if (!window.AudioWorkletNode || !navigator.mediaDevices) { gemStav("Tenhle prohlížeč hlas neumí – použij Chrome."); return; }
   geminiStart();
 };
