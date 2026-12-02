@@ -109,6 +109,20 @@
       <div class="dl"><div class="n">napětí (adaptér)</div><div class="h" id="vVolt">–<small>V</small></div></div>
     </div>
     <div class="info" id="info"></div>
+    <dl class="udaje" id="dalsi"></dl>
+  </div>
+
+  <div class="karta">
+    <h2>Záznam jízdy</h2>
+    <div class="stav" id="zStav">Záznam neběží</div>
+    <button class="btn" id="bZaznam">● Začít záznam</button>
+    <div class="radek">
+      <button class="btn druhy" id="bZnacka" hidden>📍 Značka</button>
+      <button class="btn druhy" id="bStahnout" hidden>Stáhnout CSV</button>
+    </div>
+    <button class="btn druhy" id="bObnovit" hidden>Uložit nedokončený záznam na Disk</button>
+    <a class="ulozeno" id="zSoubor" target="_blank" rel="noopener" hidden></a>
+    <p class="muted" style="margin-top:8px">Zapisuje vše, co se čte z auta, každý řádek s časem. Na Disk („OBD diagnostika – jízdy“) se ukládá průběžně každé 2 minuty a po ukončení. <b>📍 Značka</b> = poznamenat okamžik (cuknutí, zvuk…). Displej nechat rozsvícený a stránku vepředu – na pozadí Chrome čtení zpomalí.</p>
   </div>
 
   <div class="karta">
@@ -235,6 +249,37 @@ class SerialPrenos extends Prenos {
   }
 }
 
+// ---------------------------------------------------------------- OBD: čtené hodnoty
+// n = název (sloupec záznamu), j = jednotka, b = počet bajtů, f = převod bajtů. Rychlé se čtou každé kolo, ostatní po jedné na střídačku.
+const PIDY = {
+  "0C": { n: "otáčky", j: "ot/min", b: 2, f: b => (b[0] * 256 + b[1]) / 4, d: 0 },
+  "0D": { n: "rychlost", j: "km/h", f: b => b[0], d: 0 },
+  "11": { n: "plyn", j: "%", f: b => b[0] * 100 / 255, d: 1 },
+  "04": { n: "zatížení", j: "%", f: b => b[0] * 100 / 255, d: 1 },
+  "05": { n: "chladivo", j: "°C", f: b => b[0] - 40, d: 0 },
+  "0F": { n: "nasávání", j: "°C", f: b => b[0] - 40, d: 0 },
+  "0B": { n: "tlak sání", j: "kPa", f: b => b[0], d: 0 },
+  "10": { n: "MAF", j: "g/s", b: 2, f: b => (b[0] * 256 + b[1]) / 100, d: 2 },
+  "06": { n: "STFT", j: "%", f: b => (b[0] - 128) * 100 / 128, d: 1 },
+  "07": { n: "LTFT", j: "%", f: b => (b[0] - 128) * 100 / 128, d: 1 },
+  "0E": { n: "předstih", j: "°", f: b => b[0] / 2 - 64, d: 1 },
+  "23": { n: "tlak paliva", j: "kPa", b: 2, f: b => (b[0] * 256 + b[1]) * 10, d: 0 },
+  "33": { n: "atm. tlak", j: "kPa", f: b => b[0], d: 0 },
+  "2F": { n: "palivo v nádrži", j: "%", f: b => b[0] * 100 / 255, d: 0 },
+};
+const RYCHLE = ["0C", "0D", "11", "04"];
+// pořadí sloupců (Object.keys by čísla jako „10“ dal dopředu)
+const PORADI = ["0C", "0D", "11", "04", "05", "0F", "0B", "10", "06", "07", "0E", "23", "33", "2F"];
+let podporovane = new Set(PORADI);     // dokud auto neřekne jinak, zkusí se všechny
+function podpora(odp, od) {                       // „41 00 BE 3F A8 13“ → PID od+1 … od+32
+  const b = bajty(odp, "41", od.toString(16).toUpperCase().padStart(2, "0")); if (!b || b.length < 4) return [];
+  const vys = [];
+  for (let i = 0; i < 32; i++) if (b[i >> 3] & (0x80 >> (i & 7))) vys.push((od + i + 1).toString(16).toUpperCase().padStart(2, "0"));
+  return vys;
+}
+const hodnoty = {};                               // poslední hodnoty pro obrazovku
+function cislo(x, d) { return x === undefined || x === "" ? "" : Number(x).toFixed(d).replace(".", ","); }
+
 // ---------------------------------------------------------------- OBD: rozbor odpovědí
 function bajty(odp, mode, pid) {     // „41 0C 0F A0“ → [0x0F, 0xA0]
   const hex = odp.toUpperCase().split("\n").map(r => r.replace(/[^0-9A-F]/g, "")).join("");
@@ -273,6 +318,12 @@ async function pripoj(typ) {
     const prvni = await p.dotaz("0100", 12000);
     log("> 0100   < " + prvni.replace(/\n/g, " | "));
     if (!bajty(prvni, "41", "00")) { stav("Adaptér odpovídá, ale auto ne. Zapnuté zapalování? (viz log)", "chyba"); }
+    else {
+      const druha = await p.dotaz("0120", 4000); log("> 0120   < " + druha.replace(/\n/g, " | "));
+      const umi = new Set([...podpora(prvni, 0), ...podpora(druha, 0x20)]);
+      podporovane = new Set(PORADI.filter(k => umi.has(k)));
+      log("Auto podporuje: " + [...podporovane].map(k => PIDY[k].n).join(", "));
+    }
     const proto = await p.dotaz("ATDPN"); log("> ATDPN   < " + proto);
     const napeti = await p.dotaz("ATRV"); log("> ATRV   < " + napeti);
     const vinOdp = await p.dotaz("0902", 6000); log("> 0902   < " + vinOdp.replace(/\n/g, " | "));
@@ -289,23 +340,30 @@ async function pripoj(typ) {
   }
 }
 async function smycka(p) {
-  let n = 0, od = performance.now(), posledniNapeti = 0;
+  let n = 0, od = performance.now(), posledniNapeti = 0, kolo = 0;
   while (bezi && spojeni === p) {
    try {
-    const rpm = bajty(await p.dotaz("010C"), "41", "0C");
-    const spd = bajty(await p.dotaz("010D"), "41", "0D");
-    const tep = bajty(await p.dotaz("0105"), "41", "05");
-    if (rpm && rpm.length >= 2) $("vRpm").firstChild.textContent = Math.round((rpm[0] * 256 + rpm[1]) / 4);
-    if (spd && spd.length >= 1) $("vSpeed").firstChild.textContent = spd[0];
-    if (tep && tep.length >= 1) $("vTemp").firstChild.textContent = tep[0] - 40;
-    n += 3;
+    const rychle = RYCHLE.filter(k => podporovane.has(k));
+    const pomale = PORADI.filter(k => !RYCHLE.includes(k) && podporovane.has(k));
+    const kolo_pidy = pomale.length ? [...rychle, pomale[kolo++ % pomale.length]] : rychle;
+    const radek = {};
+    for (const pid of kolo_pidy) {
+      const b = bajty(await p.dotaz("01" + pid), "41", pid); n++;
+      const def = PIDY[pid];
+      if (b && b.length >= (def.b || 1)) {
+        const h = def.f(b); hodnoty[pid] = h; radek[pid] = h;
+      }
+    }
     if (performance.now() - posledniNapeti > 5000) {
       posledniNapeti = performance.now();
-      const v = (await p.dotaz("ATRV")).replace(/[^0-9.]/g, ""); if (v) $("vVolt").firstChild.textContent = v.replace(".", ",");
+      const v = parseFloat((await p.dotaz("ATRV")).replace(/[^0-9.]/g, "")); n++;
+      if (v) { hodnoty.V = v; radek.V = v; }
       const s = (performance.now() - od) / 1000;
-      log("živě: " + (n / s).toFixed(1).replace(".", ",") + " dotazů/s · otáčky " + $("vRpm").firstChild.textContent);
+      log("živě: " + (n / s).toFixed(1).replace(".", ",") + " dotazů/s · otáčky " + cislo(hodnoty["0C"], 0) + (zaznam ? " · záznam " + zaznam.radky.length + " ř." : ""));
       n = 0; od = performance.now();
     }
+    if (zaznam && Object.keys(radek).length) zapisRadek(radek);
+    ukazHodnoty();
    } catch (e) {
     log("CHYBA při čtení: " + e.name + ": " + e.message);
     if (spojeni === p) konec("Spojení se přerušilo: " + e.message, "chyba");
@@ -313,6 +371,102 @@ async function smycka(p) {
    }
   }
 }
+function ukazHodnoty() {
+  const dl = (id, pid) => { if (hodnoty[pid] !== undefined) $(id).firstChild.textContent = cislo(hodnoty[pid], PIDY[pid] ? PIDY[pid].d : 1); };
+  dl("vRpm", "0C"); dl("vSpeed", "0D"); dl("vTemp", "05");
+  if (hodnoty.V !== undefined) $("vVolt").firstChild.textContent = cislo(hodnoty.V, 1);
+  vypisUdaje($("dalsi"), PORADI.filter(k => !["0C", "0D", "05"].includes(k) && hodnoty[k] !== undefined)
+    .map(k => [PIDY[k].n, cislo(hodnoty[k], PIDY[k].d) + " " + PIDY[k].j]));
+}
+
+// ---------------------------------------------------------------- záznam jízdy
+// Řádek = jedno kolo čtení; prázdné pole = v tom kole se nečetlo. Záloha v telefonu (localStorage), na Disk každé 2 min.
+let zaznam = null, zaznamCasovac = null;
+const hlavicka = z => ["čas", "t [s]", ...z.pidy.map(k => PIDY[k].n + " [" + PIDY[k].j + "]"), "napětí [V]", "značka"];
+function casText(d) { return d.toLocaleTimeString("cs-CZ", { hour12: false }) + "." + String(d.getMilliseconds()).padStart(3, "0"); }
+function zapisRadek(r, znacka = "") {
+  const ted = new Date(), t = (ted - zaznam.start) / 1000;
+  if (!zaznam.pidy) zaznam.pidy = PORADI.filter(k => podporovane.has(k));   // sloupce jen pro hodnoty, které auto umí
+  zaznam.radky.push([casText(ted), cislo(t, 1), ...zaznam.pidy.map(k => cislo(r[k], PIDY[k].d)), cislo(r.V, 1), znacka]);
+}
+function zaznamCsv(z) { if (!z.pidy) z.pidy = PORADI.filter(k => podporovane.has(k)); return "\ufeff" + [hlavicka(z), ...z.radky].map(r => r.join(";")).join("\r\n") + "\r\n"; }
+function zaznamNazev(z) {
+  const d = z.start, dv = x => String(x).padStart(2, "0");
+  return (z.vin || "BEZ-VIN") + "_" + d.getFullYear() + "-" + dv(d.getMonth() + 1) + "-" + dv(d.getDate()) + "_" + dv(d.getHours()) + "-" + dv(d.getMinutes()) + ".csv";
+}
+function zalohaTelefon() {
+  if (!zaznam) return;
+  try { localStorage.setItem("obd_zaznam", JSON.stringify({ start: zaznam.start.getTime(), vin: zaznam.vin, pidy: zaznam.pidy, radky: zaznam.radky, hotovo: zaznam.hotovo })); } catch (e) {}
+}
+async function ulozNaDisk(z, konecny) {
+  const token = adminToken(); if (!token) { ukazBranu(); return false; }
+  try {
+    const r = await gasPost({ akce: "obd_zaznam", token, nazev: zaznamNazev(z), csv: zaznamCsv(z) });
+    if (r && r.error === "bad_token") { ukazBranu("Přihlášení vypršelo – záznam je v telefonu, po přihlášení ho ulož."); return false; }
+    if (!r || !r.ok) throw new Error((r && r.chyba) || "Apps Script neodpověděl");
+    z.ulozeno = z.radky.length;
+    $("zSoubor").hidden = false; $("zSoubor").href = r.soubor.url; $("zSoubor").innerHTML = "";
+    const a = document.createElement("span"), b = document.createElement("small");
+    a.textContent = (konecny ? "✓ Záznam uložen na Disk" : "✓ Průběžně uloženo " + new Date().toLocaleTimeString("cs-CZ").slice(0, 5)) + " (" + z.radky.length + " řádků) ↗";
+    b.textContent = r.soubor.nazev; $("zSoubor").append(a, b);
+    log("Záznam na Disku: " + r.soubor.nazev + " (" + z.radky.length + " řádků)");
+    return true;
+  } catch (e) { log("Záznam se na Disk neuložil: " + e.message); $("zStav").className = "stav chyba"; $("zStav").textContent = "Na Disk se nepovedlo uložit (" + e.message + ") – zkusím znovu, data jsou v telefonu."; return false; }
+}
+function ukazZaznam() {
+  const bezi = !!zaznam && !zaznam.hotovo;
+  $("bZaznam").textContent = bezi ? "■ Ukončit a uložit" : "● Začít záznam";
+  $("bZnacka").hidden = !bezi; $("bStahnout").hidden = !zaznam;
+  if (bezi) {
+    const s = Math.round((Date.now() - zaznam.start) / 1000);
+    $("zStav").className = "stav ok";
+    $("zStav").textContent = "● Nahrávám " + Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0") + " · " + zaznam.radky.length + " řádků" + (spojeni ? "" : " · čeká na adaptér");
+  }
+}
+$("bZaznam").onclick = async () => {
+  if (zaznam && !zaznam.hotovo) {                     // ukončit
+    zaznam.hotovo = true; clearInterval(zaznamCasovac); zalohaTelefon();
+    $("zStav").className = "stav"; $("zStav").textContent = "Ukládám na Disk…"; ukazZaznam();
+    if (await ulozNaDisk(zaznam, true)) { $("zStav").className = "stav ok"; $("zStav").textContent = "Záznam ukončen a uložen."; try { localStorage.removeItem("obd_zaznam"); } catch (e) {} }
+    return;
+  }
+  zaznam = { start: new Date(), vin: platnyVin($("vin").value), pidy: null, radky: [], ulozeno: 0, hotovo: false };
+  $("zSoubor").hidden = true; $("bObnovit").hidden = true;
+  log("Záznam začal" + (zaznam.vin ? " (VIN " + zaznam.vin + ")" : " (bez VINu)"));
+  let tik = 0;
+  zaznamCasovac = setInterval(() => {
+    ukazZaznam(); tik++;
+    if (tik % 15 === 0) zalohaTelefon();
+    if (tik % 120 === 0 && zaznam.radky.length > zaznam.ulozeno) ulozNaDisk(zaznam, false);
+  }, 1000);
+  ukazZaznam();
+};
+$("bZnacka").onclick = () => {
+  if (!zaznam || zaznam.hotovo) return;
+  const c = zaznam.radky.filter(r => r[r.length - 1]).length + 1;
+  zapisRadek({}, "značka " + c); log("📍 Značka " + c); zalohaTelefon();
+  $("bZnacka").textContent = "📍 Značka " + c + " ✓"; setTimeout(() => { $("bZnacka").textContent = "📍 Značka"; }, 1500);
+};
+$("bStahnout").onclick = () => {
+  if (!zaznam) return;
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([zaznamCsv(zaznam)], { type: "text/csv" })); a.download = zaznamNazev(zaznam); a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+};
+$("bObnovit").onclick = async () => {
+  let z; try { z = JSON.parse(localStorage.getItem("obd_zaznam")); } catch (e) {}
+  if (!z) { $("bObnovit").hidden = true; return; }
+  z.start = new Date(z.start); z.hotovo = true;
+  $("bObnovit").disabled = true;
+  if (await ulozNaDisk(z, true)) { try { localStorage.removeItem("obd_zaznam"); } catch (e) {} $("bObnovit").hidden = true; }
+  $("bObnovit").disabled = false;
+};
+document.addEventListener("visibilitychange", () => { if (document.hidden) zalohaTelefon(); });
+try {                                                  // nedokončený záznam z minula (zavřená stránka, vybitý telefon)
+  const z = JSON.parse(localStorage.getItem("obd_zaznam") || "null");
+  if (z && z.radky && z.radky.length) { $("bObnovit").hidden = false; $("bObnovit").textContent = "Uložit nedokončený záznam na Disk (" + z.radky.length + " řádků, " + new Date(z.start).toLocaleString("cs-CZ") + ")"; }
+} catch (e) {}
+
 async function konec(zprava, druh) {
   bezi = false;
   const p = spojeni; spojeni = null; viditelne(false);
