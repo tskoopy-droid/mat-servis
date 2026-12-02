@@ -1,0 +1,25 @@
+{
+  "id": "mtservis-obd",
+  "name": "OBD diagnostika — M&T Servis",
+  "short_name": "OBD",
+  "start_url": "obd-test.html",
+  "scope": "obd-test.html",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f8fafc",
+  "theme_color": "#1e4e7c",
+  "icons": [
+    {
+      "src": "icon-obd-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-obd-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
