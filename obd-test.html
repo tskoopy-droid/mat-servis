@@ -62,6 +62,12 @@
   .brana input:focus{outline:none;border-color:var(--acc);}
   .horni{display:flex;justify-content:space-between;align-items:center;font-size:13px;margin-bottom:4px;}
   .horni a,.horni button{color:var(--acc);font-weight:600;text-decoration:none;background:none;border:0;font-family:inherit;font-size:13px;cursor:pointer;min-height:44px;padding:0 4px;}
+  .rezim{display:flex;gap:0;margin-bottom:10px;border:1.5px solid var(--acc-mid);border-radius:14px;overflow:hidden;}
+  .rez{flex:1;min-height:46px;border:0;background:var(--white);color:var(--acc);font-family:inherit;font-weight:700;font-size:15px;cursor:pointer;}
+  .rez.akt{background:var(--acc);color:#fff;}
+  .chipy{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;}
+  .chip{min-height:40px;padding:0 12px;border-radius:20px;border:1.5px solid var(--acc-mid);background:var(--white);color:var(--acc);font-family:inherit;font-size:14px;font-weight:600;cursor:pointer;}
+  .chip.zap{background:var(--acc);color:#fff;border-color:var(--acc);}
   .aiBox{border-radius:14px;padding:14px;background:var(--acc-light);}
   .aiBox.v_poradku{background:var(--green-light);} .aiBox.podezrele{background:#fffbeb;} .aiBox.stop{background:var(--red-light);}
   .aiVeta{font-size:17px;font-weight:700;line-height:1.35;}
@@ -155,17 +161,26 @@
   </div>
 
   <div class="karta">
-    <h2>AI za jízdy</h2>
+    <h2>AI</h2>
+    <div class="rezim" role="group" aria-label="Režim">
+      <button class="rez akt" id="rJizda">🚗 Jízda</button><button class="rez" id="rDilna">🔧 Dílna</button>
+    </div>
+    <div id="dilnaBox" hidden>
+      <div class="lbl" style="margin-top:10px">Sledovat v dílně (méně = rychleji)</div>
+      <div class="chipy" id="dilnaHodnoty"></div>
+    </div>
     <div class="aiBox" id="aiBox"><div class="aiVeta" id="aiVeta">AI je vypnutá</div><div class="aiPokyn" id="aiPokyn"></div><div class="aiProc" id="aiProc"></div></div>
     <div class="mez" id="aiMez" hidden></div>
     <div class="radek" style="margin-top:8px">
       <button class="btn" id="bAi">▶ Zapnout AI</button>
       <select id="aiInterval" class="vyber" aria-label="Jak často AI posuzuje">
-        <option value="30" selected>každých 30 s</option><option value="45">každých 45 s</option>
-        <option value="60">každou minutu</option><option value="90">každých 90 s</option><option value="120">každé 2 minuty</option>
+        <option value="30" selected>každých 30 s</option>
       </select>
     </div>
-    <label class="zaskrt"><input type="checkbox" id="aiNahlas" checked> Číst nahlas (jen když se něco změní)</label>
+    <button class="btn druhy" id="bGem">🎧 Mluvit s AI (Gemini)</button>
+    <div class="stav" id="gemStav" hidden style="margin-top:8px"></div>
+    <select id="gemMic" class="vyber" hidden aria-label="Mikrofon"></select>
+    <label class="zaskrt"><input type="checkbox" id="aiNahlas" checked> Číst nahlas (bez Gemini, jen když se něco změní)</label>
     <div class="vinRadek" style="margin-top:8px">
       <input id="aiPozn" class="text" placeholder="Poznámka / otázka?" autocomplete="off">
       <button class="btn druhy" id="bAiPozn" aria-label="Poslat">➤</button>
@@ -494,6 +509,7 @@ async function pripoj(typ, znovu) {
       const umi = new Set([...podpora(prvni, 0), ...podpora(druha, 0x20)]); umiVse = umi;
       podporovane = new Set(PORADI.filter(k => umi.has(k)));
       log("Auto podporuje: " + [...podporovane].map(k => PIDY[k].n).join(", "));
+      ukazDilnaHodnoty();
     }
     const proto = await p.dotaz("ATDPN"); log("> ATDPN   < " + proto); protokolText = proto;
     const napeti = await p.dotaz("ATRV"); log("> ATRV   < " + napeti);
@@ -537,7 +553,8 @@ async function smycka(p) {
     if (kontrolaBezi) { await new Promise(r => setTimeout(r, 200)); continue; }
     const rychle = RYCHLE.filter(k => podporovane.has(k));
     const pomale = PORADI.filter(k => !RYCHLE.includes(k) && podporovane.has(k));
-    const kolo_pidy = pomale.length ? [...rychle, pomale[kolo++ % pomale.length]] : rychle;
+    const vyber = rezim === "dilna" ? PORADI.filter(k => (dilnaVyber.has(k) || k === "0C") && podporovane.has(k)) : [];
+    const kolo_pidy = vyber.length > 1 ? vyber : pomale.length ? [...rychle, pomale[kolo++ % pomale.length]] : rychle;
     const radek = {};
     for (const pid of kolo_pidy) {
       const b = bajty(await p.dotaz("01" + pid), "41", pid); n++;
@@ -580,8 +597,8 @@ let zaznam = null, usek = null, zaznamCasovac = null;
 const hlavicka = z => ["čas", "t [s]", ...z.pidy.map(k => PIDY[k].n + " [" + PIDY[k].j + "]"), "napětí [V]", "značka"];
 const aktivni = () => [zaznam, usek].filter(z => z && !z.hotovo);
 function casText(d) { return d.toLocaleTimeString("cs-CZ", { hour12: false }) + "." + String(d.getMilliseconds()).padStart(3, "0"); }
-function zapisRadek(r, znacka = "") {
-  const ted = new Date();
+function zapisRadek(r, znacka = "", kdy) {
+  const ted = kdy || new Date();
   for (const z of aktivni()) {
     if (!z.pidy) z.pidy = PORADI.filter(k => podporovane.has(k));   // sloupce jen pro hodnoty, které auto umí
     z.radky.push([casText(ted), cislo((ted - z.start) / 1000, 1), ...z.pidy.map(k => cislo(r[k], PIDY[k].d)), cislo(r.V, 1),
@@ -606,7 +623,7 @@ function zalohaTelefon() {
 function kartaUdalost(z, soubor) {
   const posl = z.ai.filter(a => a.kdo === "AI").pop();
   return { typ: z.druh === "usek" ? "usek" : "jizda", id: soubor.nazev, soubor: soubor.nazev, url: soubor.url, zacatek: z.start.toISOString(),
-    minut: Math.round((Date.now() - z.start) / 6000) / 10, radku: z.radky.length, probiha: !z.hotovo,
+    minut: Math.round((Date.now() - z.start) / 6000) / 10, radku: z.radky.length, probiha: !z.hotovo, rezim,
     znacky: z.radky.filter(r => /^značka \d/.test(r[r.length - 1])).length,
     chyby_na_zacatku: kontrola ? [...kontrola.ulozene, ...kontrola.cekajici] : [], ai: z.ai,
     ai_posledni: posl ? posl.veta + (posl.pokyn && posl.pokyn !== "nic" ? " | " + posl.pokyn : "") : "" };
@@ -873,12 +890,12 @@ async function ulozKontrolu(k, druh) {
   return ulozDoKarty(k.vin || (k.pred && k.pred.vin), k.simulace, Object.assign({ typ: druh }, k), "kSoubor");
 }
 // Mazání chyb: jen s potvrzením, motor stojí (zapalování zapnuté); před i po se uloží na Disk a do záznamu.
-async function smazatChyby(zdroj = "tlačítko") {
-  const p = spojeni; if (!p || !kontrola) return;
-  if (hodnoty["0C"] > 300) { alert("Vypni motor a nech jen zapnuté zapalování – za chodu většina jednotek mazání odmítne."); return; }
+async function smazatChyby(zdroj = "tlačítko", potvrzenoHlasem = false) {
+  const p = spojeni; if (!p) return "adaptér není připojený";
+  if (hodnoty["0C"] > 300) { if (!potvrzenoHlasem) alert("Vypni motor a nech jen zapnuté zapalování – za chodu většina jednotek mazání odmítne."); return "motor běží"; }
   const pred = await kontrolaAuta(p, false);
   const co = [...pred.ulozene, ...pred.cekajici].join(", ") || "žádné uložené kódy";
-  if (!confirm("Smazat chyby z řídicí jednotky motoru?\n\n" + co + "\n\nSmaže se i zmrazený snímek a vynuluje připravenost testů (pozor před STK). Trvalé chyby zůstanou. Záznam o smazání se uloží na Disk.")) { log("Mazání zrušeno."); return; }
+  if (!potvrzenoHlasem && !confirm("Smazat chyby z řídicí jednotky motoru?\n\n" + co + "\n\nSmaže se i zmrazený snímek a vynuluje připravenost testů (pozor před STK). Trvalé chyby zůstanou. Záznam o smazání se uloží na Disk.")) { log("Mazání zrušeno."); return; }
   stav("Mažu chyby…");
   const odp = await p.dotaz("04", 8000); log("> 04   < " + odp.replace(/\n/g, " | "));
   const ok = /44/.test(odp.replace(/\s/g, ""));
@@ -892,6 +909,7 @@ async function smazatChyby(zdroj = "tlačítko") {
   aiPoznamky.push(casJizdy() + " Mechanik smazal chyby: " + veta);
   stav(ok ? "Chyby smazány – čtu živá data…" : "Mazání odmítnuto – čtu živá data…", ok ? "ok" : "chyba");
   rekni(veta, true);
+  return veta;
 }
 $("bKznovu").onclick = () => { if (spojeni) kontrolaAuta(spojeni); };
 $("bSmazat").onclick = () => smazatChyby("tlačítko");
@@ -921,13 +939,15 @@ function urciStavAuta(t, r) {
   $("stavAuta").hidden = false; $("stavAuta").textContent = STAVY_AUTA[novy]; $("stavAuta").className = "stavAuta " + novy;
   log("Stav auta: " + STAVY_AUTA[novy]);
   if (zaznam && !zaznam.hotovo) zapisRadek({}, "STAV AUTA: " + STAVY_AUTA[novy].slice(3));
+  if (typeof gemInfo === "function") gemInfo("Stav auta: " + STAVY_AUTA[novy].slice(3));
   if (!prvni && typeof aiPoznamky !== "undefined") { aiPoznamky.push(casJizdy() + " STAV AUTA se změnil: " + STAVY_AUTA[novy].slice(3)); if (aiZap) aiHned = true; }
 }
 function rada(k, od) { return okno.filter(o => o.t >= od && o.r[k] !== undefined).map(o => o.r[k]); }
 function souhrnText(delka) {
   if (!okno.length) return "(zatím žádná data)";
   const konec = okno[okno.length - 1].t, od = konec - delka, usek = okno.filter(o => o.t >= od);
-  const r = ["Stav auta teď: " + (stavAuta ? STAVY_AUTA[stavAuta].slice(3) : "neznámý") + ".",
+  const r = ["Režim: " + (rezim === "dilna" ? "DÍLNA – auto stojí v dílně, mechanik zkouší u motoru" : "JÍZDA – zkušební jízda") + ".",
+    "Stav auta teď: " + (stavAuta ? STAVY_AUTA[stavAuta].slice(3) : "neznámý") + ".",
     "Úsek " + Math.round(konec - usek[0].t) + " s, " + usek.length + " kol čtení, AI posuzuje každých " + aiInterval() + " s."];
   for (const k of [...PORADI, "V"]) {
     const h = rada(k, od); if (!h.length) continue;
@@ -935,14 +955,15 @@ function souhrnText(delka) {
     r.push("- " + n + ": teď " + cislo(h[h.length - 1], d) + ", min " + cislo(Math.min(...h), d) + ", max " + cislo(Math.max(...h), d)
       + ", prům " + cislo(h.reduce((a, b) => a + b, 0) / h.length, d) + ", " + cislo(h[0], d) + " → " + cislo(h[h.length - 1], d));
   }
-  // průběh po sekundách (poslední hodnota v každé sekundě)
+  // průběh: poslední hodnota v každém kroku (jízda 1 s, dílna 0,5 s – rychlé změny při zkoušení)
+  const krok = rezim === "dilna" ? 0.5 : 1;
   const klice = [...PORADI, "V"].filter(k => usek.some(o => o.r[k] !== undefined));
   const sek = new Map();
-  for (const o of usek) { const b = Math.floor(o.t - usek[0].t); sek.set(b, Object.assign(sek.get(b) || {}, o.r)); }
-  r.push("", "Průběh po sekundách (t od začátku úseku):",
+  for (const o of usek) { const b = Math.floor((o.t - usek[0].t) / krok); sek.set(b, Object.assign(sek.get(b) || {}, o.r)); }
+  r.push("", "Průběh po " + (krok === 1 ? "sekundách" : "půl sekundách") + " (t v sekundách od začátku úseku):",
     ["t", ...klice.map(k => PIDY[k] ? PIDY[k].n : "napětí")].join(" | "));
   for (const [b, h] of [...sek].sort((a, c) => a[0] - c[0]))
-    r.push([b, ...klice.map(k => h[k] === undefined ? "–" : cislo(h[k], PIDY[k] ? PIDY[k].d : 1))].join(" | "));
+    r.push([cislo(b * krok, krok === 1 ? 0 : 1), ...klice.map(k => h[k] === undefined ? "–" : cislo(h[k], PIDY[k] ? PIDY[k].d : 1))].join(" | "));
   return r.join("\n");
 }
 
@@ -982,11 +1003,15 @@ function hlidejMeze(t, r) {
 
 let aiZap = false, aiBezi = false, aiPosledni = 0, aiHned = false, aiMinule = [], aiCelkem = 0, aiPocet = 0, aiStart = 0;
 const aiPoznamky = [];
-function aiInterval() { return Math.max(30, Number($("aiInterval").value) || 30); }   // za jízdy nejméně 30 s
+// Zadání pro DeepSeek (posílá se do Apps Scriptu; pojistka 80 km/h je v Apps Scriptu vždy).
+const ZADANI_JIZDA = "Jsi zkušený automechanik-diagnostik v malém autoservisu. Živě sleduješ data z OBD (adaptér ELM327) během měření. Pravidelně (podle nastavení mechanika každých 5 až 60 sekund) dostaneš shrnutí posledního úseku dat a krátce ho posoudíš. Délku úseku a interval najdeš na začátku dat.\n\nCo víš o datech:\n- Je to jen standardní emisní OBD (hlavně motor), čte se z telefonu. Celé kolo hodnot trvá zhruba sekundu, pomalejší hodnoty (teploty, tlaky, MAF, korekce) se čtou na střídačku po několika sekundách. Rychlé děje nemusí být vidět.\n- Okamžité meze (teplota, napětí, korekce, volnoběh) hlídá program sám a jeho hlášení dostaneš. Neopakuj je doslova, ale zohledni je.\n- Některé hodnoty u starších aut neznamenají to, co název říká (např. „plyn“ u dieselu může stát na jedné hodnotě). Hodnotu, která se vůbec nemění, neber jako závadu.\n- Normální hodnoty se liší podle motoru. Přednostně porovnávej auto samo se sebou: volnoběh proti zátěži, trend v čase, chování při změně zátěže. Konkrétní hodnoty výrobce si nevymýšlej.\n- „Moje databáze“ je párování vozu v katalogu dílů; karoserie, výbava a některé údaje se od TP mohou lišit, pro tento konkrétní vůz platí TP.\n\nPravidla:\n- Nedělej závěry ani jistou diagnózu. Když něco nesedí, dej stav „podezrele“ a řekni, co sledovat nebo udělat dál.\n- Měření probíhá při ZKUŠEBNÍ JÍZDĚ, mechanik řídí. Pokyn smí být jen to, co jde bezpečně udělat za volantem: drž rychlost / otáčky, zrychli plynule, plný plyn na třetí stupeň od 1500 do 3000 otáček (jen kde je to bezpečné), podřaď, brzdi motorem, pusť plyn a nech dojet, zapni nebo vypni klimatizaci či světla, zastav na bezpečném místě a nech běžet volnoběh, nebo „nic“. Nikdy nepiš, ať se dívá na obrazovku nebo čte hodnoty.\n- Na začátku dat je „Stav auta teď“. Když motor STOJÍ a je jen zapnuté zapalování, nejde o jízdu: nulové otáčky a rychlost nejsou závada a pokyn smí být jen u stojícího auta (nastartuj, sešlápni pomalu plyn až na doraz a pusť, vypni zapalování na deset sekund a zapni, zapni spotřebiče, nic). Hlídej napětí baterie (pod 12 voltů řekni). Když motor běží a auto stojí, pokyny pro stání (nech volnoběh, zvyš otáčky na 2000 a drž, zapni klimatizaci, rozjeď se).\n- RYCHLOST NEJVÝŠ 80 KM/H: nikdy nechtěj jet rychleji než 80 km/h, ani nepřímo (vytočit stupeň, dálnice, „rozjeď se naplno“). Zrychlení a zátěž dělej na nižších stupních do 80 km/h; když auto jede přes 80, pokyn je zpomalit nebo „nic“.\n- Ke každému pokynu (kromě „nic“) napiš do „proc“ krátce, proč to má mechanik udělat – co tím ověříš nebo co hledáš (např. „při zátěži se ukáže, jestli turbo dodá plnicí tlak“). Nejvýš 15 slov, čte se nahlas hned po pokynu.\n- Nikdy za jízdy nepiš pokyn sahat pod kapotu, na hadice, konektory nebo díly. Když je potřeba taková kontrola, dej ji do „poznamka“ jako „po zastavení: …“ a v pokynu nech jízdní krok nebo „nic“.\n- Řízení a provoz mají vždy přednost. Pokyny krátké. Nikdy nenavrhuj mazání chyb ani zásahy do řídicích jednotek.\n- Když se od minula nic podstatného nezměnilo, vrať přesně stejný stav i pokyn jako minule (program pak mlčí).\n- Když je v poznámce mechanika „OTÁZKA:“, odpověz na ni ve „veta“ stručně podle dat (stav nastav jako jindy).\n- „veta“ se čte nahlas: česky, nejvýš 15 slov, čísla slovy nebo číslicí, bez zkratek a značek jednotek (piš „stupňů“, „voltu“, „otáček“).\n\nStavy: \"v_poradku\" | \"sleduji\" | \"podezrele\" | \"stop\" (stop = něco vážného – pokyn: zastav na bezpečném místě).\n\nOdpověz jen jedním json objektem v tomto tvaru:\n{\"stav\": \"sleduji\", \"veta\": \"Motor se zahřívá, korekce zatím v normě.\", \"pokyn\": \"na zastávce nech volnoběh\", \"proc\": \"na teplém volnoběhu uvidím, jestli otáčky drží a korekce se ustálí\", \"poznamka\": \"Volnoběh 810 ot/min stabilní, zatížení 15 %, MAF 12 g/s.\"}\n- \"pokyn\": krátce a jen za volantem, např. \"drž 2500 otáček 10 sekund\", \"na trojku plný plyn od 1500 do 3000 otáček\", \"pusť plyn a brzdi motorem\", \"na zastávce nech volnoběh\", \"nic\".\n- \"poznamka\": jedna technická věta do protokolu.";
+const ZADANI_DILNA = "\n\nREŽIM DÍLNA – má přednost před pravidly o jízdě výše:\n- Auto stojí v dílně, nejede. Motor běží, nebo je jen zapnuté zapalování. Mechanik je u auta a zkouší věci rukama.\n- Pokyn smí být i pod kapotou: zmáčkni nebo uvolni hadici, hýbej konektorem nebo kabelem, odpoj a připoj konektor (jen při vypnutém zapalování), zapni a vypni spotřebiče (světla, ventilátor topení, klimatizace), sešlápni plyn, zvyš otáčky na 2000 a drž, nastartuj, vypni motor, vypni zapalování na deset sekund. Nic o jízdě.\n- Bezpečnost: nikdy nesahat na točící se díly (řemen, ventilátor) ani na horké části výfuku a turba; u běžícího motoru to v pokynu připomeň, když je to blízko.\n- Čtou se jen vybrané hodnoty a rychleji, průběh je po půl sekundě. Když mechanik napíše, co právě dělá („teď mačkám hadici“, „hýbu konektorem MAP“), hledej v průběhu kolem toho času skok nebo změnu a řekni, jestli se něco stalo.\n- Postupuj krok za krokem: jeden úkon, vyhodnoť, další. Ke každému pokynu „proc“.\n";
+function aiInterval() { return Math.max(30, Number($("aiInterval").value) || 30); }   // jízda i dílna nejméně 30 s (otázka a úkon v dílně hned)
 function casJizdy() {                 // čas od začátku záznamu (stejný jako sloupec t), jinak od otevření stránky
   const s = zaznam && !zaznam.hotovo ? Math.max(0, Math.round((Date.now() - zaznam.start) / 1000)) : Math.max(0, Math.round(performance.now() / 1000 - aiStart)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); }
 let mluviPosledni = "";
 function rekni(text, vzdy) {
+  if (gem && gem.pripraven) { if (text && (vzdy || text !== mluviPosledni)) { mluviPosledni = text; gemPosli({ realtimeInput: { text: "[HLÁŠENÍ] " + text } }); } return; }
   if (!$("aiNahlas").checked || !window.speechSynthesis || !text) return;
   if (!vzdy && text === mluviPosledni) return;
   mluviPosledni = text;
@@ -1002,7 +1027,8 @@ async function aiPosud() {
   try {
     const r = await gasPost({ akce: "obd_ai", token: adminToken(), vin: platnyVin($("vin").value), data: souhrnText(delka),
       hlaseni: hl, poznamky: pozn, minule: aiMinule.slice(-4),
-      info: { protokol: protokolText, popis: $("aiPopis").value.trim(), kontrola: kontrolaText, hodnoty: [...podporovane].map(k => PIDY[k].n).join(", ") + ", napětí" } });
+      system: ZADANI_JIZDA + (rezim === "dilna" ? ZADANI_DILNA : ""),
+      info: { rezim, protokol: protokolText, popis: $("aiPopis").value.trim(), kontrola: kontrolaText, hodnoty: [...podporovane].map(k => PIDY[k].n).join(", ") + ", napětí" } });
     if (r && r.error === "bad_token") { ukazBranu("Přihlášení vypršelo, přihlas se znovu."); return; }
     if (!r || !r.ok) throw new Error((r && r.chyba) || "Apps Script neodpověděl");
     aiPocet++; aiCelkem += r.cena_usd || 0;
@@ -1021,7 +1047,7 @@ async function aiPosud() {
     if (zaznam && !zaznam.hotovo) zaznamAI({ kdo: "AI", stav: r.stav, veta: r.veta, pokyn: r.pokyn, proc: r.proc || "", poznamka: r.poznamka });
     if (zaznam && !zaznam.hotovo) zapisRadek({}, "AI " + STAV_CZ[r.stav] + ": " + r.veta + (r.pokyn ? " | pokyn: " + r.pokyn + (r.proc ? " – proč: " + r.proc : "") : "") + (r.poznamka ? " | " + r.poznamka : ""));
     log("AI [" + r.stav + "] " + r.veta + " | " + r.pokyn);
-    if (zmena || otazka || r.stav === "stop") rekni([r.veta, maPokyn ? r.pokyn : "", maPokyn && r.proc ? r.proc : ""].filter(Boolean).join(". "), otazka || r.stav === "stop");
+    if (zmena || otazka || r.stav === "stop") rekni([r.veta, maPokyn ? r.pokyn : "", maPokyn && r.proc ? "Proč: " + r.proc : ""].filter(Boolean).map(x => x.replace(/[.!?\s]+$/, "")).join(". ") + ".", otazka || r.stav === "stop");
   } catch (e) {
     aiPoznamky.unshift(...pozn); mezeCekaji.unshift(...hl);       // nic se neztratí, půjde s dalším posouzením
     $("aiCena").textContent = "AI: " + e.message; log("AI chyba: " + e.message);
@@ -1029,6 +1055,7 @@ async function aiPosud() {
 }
 setInterval(() => {
   if (!aiZap || !spojeni || aiBezi || document.hidden) return;
+  if (aiHnedOd && performance.now() >= aiHnedOd) { aiHnedOd = 0; aiHned = true; }
   if (aiHned || performance.now() - aiPosledni >= aiInterval() * 1000) aiPosud();
 }, 500);
 $("bAi").onclick = () => {
@@ -1058,7 +1085,327 @@ function aiPoslatPoznamku() {
   log((otazka ? "Otázka: " : "Poznámka: ") + t);
   $("aiPozn").value = "";
   if (otazka && aiZap) aiHned = true;
+  else if (rezim === "dilna" && aiZap) aiHnedOd = performance.now() + 4000;   // v dílně: úkon → za 4 s je vidět v datech
 }
+
+// ---------------------------------------------------------------- hlas: Gemini Live (rozhovor přes handsfree / sluchátka)
+// Apps Script vydá krátkodobý klíč (obd_gemini), zvuk jde z telefonu přímo ke Googlu přes WebSocket.
+// Gemini je kolega na telefonu: mluví s tebou, hlášení AI (DeepSeek) a mezí řekne vlastními slovy, na hodnoty se
+// podívá sám (nástroj hodnoty), složitější otázky předá AI. Co řekneš, se zapíše s časem začátku řeči.
+// Posílá se jen řeč (hluk motoru ne) – neplatí se ticho; když Gemini mluví, mikrofon se pošle jen při hlasitější řeči
+// (skočení do řeči), jinak by se handsfree v autě samo přerušovalo.
+const GEM_MODEL = "models/gemini-3.8-live", GEM_HLAS = "Kore", GEM_KURZ = 23, GEM_CENA = { vstup: 0.005, vystup: 0.018 };
+const GEM_WS = "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained";
+const NAHRAVAC = `class Nahravac extends AudioWorkletProcessor {
+  constructor() { super(); this.pomer = sampleRate / 16000; this.t = 0; this.suma = 0; this.n = 0; this.out = []; }
+  process(vstupy) {
+    const x = vstupy[0] && vstupy[0][0]; if (!x) return true;
+    for (let i = 0; i < x.length; i++) {
+      this.suma += x[i]; this.n++; this.t += 1;
+      if (this.t >= this.pomer) {
+        this.t -= this.pomer;
+        const s = Math.max(-1, Math.min(1, this.suma / this.n)); this.suma = 0; this.n = 0;
+        this.out.push(s < 0 ? s * 32768 : s * 32767);
+        if (this.out.length >= 1600) { const b = Int16Array.from(this.out); this.port.postMessage(b.buffer, [b.buffer]); this.out = []; }
+      }
+    }
+    return true;
+  }
+}
+registerProcessor("nahravac", Nahravac);`;
+const GEM_NASTROJE = [
+  { name: "hodnoty", description: "Aktuální hodnoty z OBD (posledních 20 s), stav auta, režim a výsledek kontroly chyb. Volej, když se mechanik ptá, kolik co má, nebo potřebuješ data.",
+    parameters: { type: "OBJECT", properties: {} } },
+  { name: "otazka_pro_ai", description: "Předá otázku AI, která vyhodnocuje průběh dat (DeepSeek). Volej u otázek na průběh, závadu nebo co dál zkusit. Odpověď přijde jako [HLÁŠENÍ].",
+    parameters: { type: "OBJECT", properties: { otazka: { type: "STRING", description: "Otázka mechanika česky." } }, required: ["otazka"] } },
+  { name: "znacka", description: "Označí v záznamu důležitý okamžik (cuknutí, zvuk, úkon), když ho mechanik ohlásí.",
+    parameters: { type: "OBJECT", properties: { popis: { type: "STRING", description: "Krátce co se stalo." } }, required: ["popis"] } },
+  { name: "prepni_rezim", description: "Přepne režim diagnostiky.",
+    parameters: { type: "OBJECT", properties: { rezim: { type: "STRING", enum: ["jizda", "dilna"] } }, required: ["rezim"] } },
+  { name: "kontrola_chyb", description: "Znovu přečte chyby, kontrolku a připravenost z řídicí jednotky motoru a vrátí výsledek.",
+    parameters: { type: "OBJECT", properties: {} } },
+  { name: "smaz_chyby", description: "Smaže chyby v řídicí jednotce motoru. Volej JEN když o to mechanik výslovně požádal a na tvou otázku 'Opravdu smazat…?' jasně odpověděl ano. Motor musí stát (jen zapalování).",
+    parameters: { type: "OBJECT", properties: { potvrzeno: { type: "BOOLEAN", description: "true jen po výslovném ano mechanika." } }, required: ["potvrzeno"] } },
+];
+function gemZadani() {
+  const auto = [$("vinAuto").textContent, platnyVin($("vin").value) ? "VIN " + platnyVin($("vin").value).slice(0, 11) + "******" : ""].filter(Boolean).join(", ");
+  return "Jsi zkušený automechanik-diagnostik a kolega mechanika z malého autoservisu M&T Servis. Mluvíte spolu přes handsfree nebo sluchátka "
+    + "během diagnostiky auta přes OBD (" + (rezim === "dilna" ? "teď v DÍLNĚ, auto stojí a mechanik zkouší věci u motoru" : "teď ZKUŠEBNÍ JÍZDA, mechanik řídí") + "). "
+    + "Mluv výhradně česky, tykej, přirozeně jako v rozhovoru, krátce (jedna až tři věty). Ptej se, když něčemu nerozumíš.\n\n"
+    + "Co víš a umíš:\n"
+    + "- Auto: " + (auto || "zatím neznámé") + ". " + ($("aiPopis").value.trim() ? "Popis závady: " + $("aiPopis").value.trim() + ". " : "") + "\n"
+    + "- Kontrola chyb na začátku: " + (kontrolaText ? kontrolaText.replace(/\n/g, "; ") : "zatím neproběhla") + "\n"
+    + "- Data průběžně vyhodnocuje druhá AI. Její výsledky a hlášení pevných mezí dostaneš jako zprávu [HLÁŠENÍ] – řekni je mechanikovi hned, "
+    + "vlastními slovy a krátce, ale pokyn, čísla, kódy a důvod zachovej přesně. Hlášení o přehřátí, nedobíjení a podobných mezích řekni jako první.\n"
+    + "- Zprávy [STAV] jen ber na vědomí a nic neříkej.\n"
+    + "- Když se ptá, kolik co má (otáčky, teplota, napětí…), zavolej hodnoty a odpověz z nich. Na složitější otázky k průběhu dat nebo závadě "
+    + "zavolej otazka_pro_ai, řekni jen 'moment, podívám se' a odpověď řekni, až přijde [HLÁŠENÍ].\n"
+    + "- Co mechanik říká, se zapisuje s časem samo. Když jen komentuje, co dělá, stačí krátce potvrdit ('jo', 'dobře') nebo mlčet; "
+    + "důležitý okamžik ('teď to cuklo', 'teď mačkám hadici') označ nástrojem znacka.\n"
+    + "- Režim přepneš nástrojem prepni_rezim, chyby přečteš znovu nástrojem kontrola_chyb.\n"
+    + "- Mazání chyb: jen když o něj mechanik výslovně požádá. Nejdřív se zeptej 'Opravdu smazat chyby (vyjmenuj kódy)? Smaže se i připravenost testů.' "
+    + "a teprve po jasném 'ano' zavolej smaz_chyby s potvrzeno true. Výsledek oznam.\n\n"
+    + "Bezpečnost: při jízdě nikdy nechtěj rychlost nad 80 km/h, nic pod kapotou za jízdy a neposílej mechanika dívat se na telefon. "
+    + "V dílně nesahat na točící se díly a horký výfuk. Nevymýšlej si data ani jistou diagnózu; když nevíš, řekni to.";
+}
+let gem = null, gemPrenos = null;
+function b64zBufferu(buf) { const b = new Uint8Array(buf); let s = ""; for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000)); return btoa(s); }
+function gemPosli(o) { if (gem && gem.ws && gem.ws.readyState === 1) gem.ws.send(JSON.stringify(o)); }
+function gemMluvi() { return !!gem && (gem.zdroje.size > 0 || performance.now() < gem.tichoDo); }
+function gemKc(g) { return (g.micS / 60 * GEM_CENA.vstup + g.outS / 60 * GEM_CENA.vystup) * GEM_KURZ + g.kcPred; }
+function gemStav(text) {
+  const g = gem;
+  if (!text && g) {
+    const kc = gemKc(g), cena = kc >= 0.01 ? " · ≈ " + kc.toFixed(2).replace(".", ",") + " Kč" : "";
+    text = (!g.pripraven ? (g.znovu ? "🎧 Navazuji hovor…" : "🎧 Připojuji Gemini…") : gemMluvi() ? "🎧 Gemini mluví…" : g.posilam ? "🎧 Poslouchám…" : "🎧 Mluv – Gemini poslouchá") + cena;
+  }
+  $("gemStav").hidden = !text; $("gemStav").textContent = text || ""; $("gemStav").className = "stav" + (g && g.pripraven ? " ok" : "");
+  $("bGem").textContent = gem ? "⏹ Ukončit hovor" : "🎧 Mluvit s AI (Gemini)";
+}
+function gemZastavPrehravani() { if (!gem) return; for (const s of gem.zdroje) { try { s.stop(); } catch (e) {} } gem.zdroje.clear(); gem.casDalsi = 0; gem.tichoDo = 0; }
+function gemPrehraj(b64) {
+  const g = gem; if (!g || !g.ctxOut) return;
+  const bin = atob(b64), n = bin.length >> 1; if (!n) return;
+  const f = new Float32Array(n);
+  for (let i = 0; i < n; i++) { let v = bin.charCodeAt(2 * i) | (bin.charCodeAt(2 * i + 1) << 8); if (v >= 32768) v -= 65536; f[i] = v / 32768; }
+  const buf = g.ctxOut.createBuffer(1, n, 24000); buf.copyToChannel(f, 0);
+  const src = g.ctxOut.createBufferSource(); src.buffer = buf; src.connect(g.ctxOut.destination);
+  const zacatek = Math.max(g.ctxOut.currentTime + 0.05, g.casDalsi);
+  src.start(zacatek); g.casDalsi = zacatek + buf.duration; g.outS += buf.duration;
+  g.zdroje.add(src);
+  src.onended = () => { g.zdroje.delete(src); if (!g.zdroje.size) { g.tichoDo = performance.now() + 400; setTimeout(() => { if (gem === g) gemStav(); }, 450); } };
+  gemStav();
+}
+async function gemMikrofony() {                       // po povolení mikrofonu: výběr (handsfree / sluchátka / telefon)
+  try {
+    const z = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === "audioinput");
+    const vyb = $("gemMic"), byl = vyb.value || (localStorage.getItem("obd_mic") || "");
+    vyb.innerHTML = ""; const o0 = document.createElement("option"); o0.value = ""; o0.textContent = "Mikrofon: výchozí (handsfree, když je připojené)"; vyb.append(o0);
+    for (const d of z) { if (!d.deviceId || d.deviceId === "default") continue; const o = document.createElement("option"); o.value = d.deviceId; o.textContent = "Mikrofon: " + (d.label || "zařízení"); vyb.append(o); }
+    vyb.value = [...vyb.options].some(o => o.value === byl) ? byl : ""; vyb.hidden = z.length < 2;
+  } catch (e) {}
+}
+$("gemMic").onchange = () => { try { localStorage.setItem("obd_mic", $("gemMic").value); } catch (e) {} if (gem) { gemZnovu(gem, " (změna mikrofonu)"); } };
+async function geminiStart(znovu = false, bezDoplnku = false) {
+  if (gem) return;
+  const g = gem = { zdroje: new Set(), casDalsi: 0, tichoDo: 0, micS: 0, outS: 0, pripraven: false, startCas: Date.now(),
+                    mluviOd: 0, vyrok: null, predzvuk: [], rmsHist: [], posilam: false, posledniHlas: 0, kcPred: 0, chyby: 0,
+                    znovu, handle: null, bezDoplnku, gemText: "" };
+  if (gemPrenos) { Object.assign(g, { kcPred: gemPrenos.kc, chyby: gemPrenos.chyby, handle: gemPrenos.handle }); gemPrenos = null; }
+  gemStav();
+  try {
+    const j = await gasPost({ akce: "obd_gemini", token: adminToken() });
+    if (j && j.error === "bad_token") { geminiStop(); ukazBranu("Přihlášení vypršelo, přihlas se znovu."); return; }
+    if (!j || !j.ok) throw new Error((j && j.chyba) || "Apps Script neodpověděl");
+    if (gem !== g) return;
+    g.ctxOut = new AudioContext({ sampleRate: 24000 });
+    const mic = $("gemMic").value;
+    g.stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true, ...(mic ? { deviceId: { exact: mic } } : {}) } });
+    if (gem !== g) { g.stream.getTracks().forEach(t => t.stop()); return; }
+    gemMikrofony();
+    g.ctxIn = new AudioContext();
+    await g.ctxIn.audioWorklet.addModule(URL.createObjectURL(new Blob([NAHRAVAC], { type: "text/javascript" })));
+    g.ws = new WebSocket(GEM_WS + "?access_token=" + encodeURIComponent(j.token));
+    g.ws.onopen = () => {
+      g.otevreno = true;
+      const setup = { model: GEM_MODEL,
+        generationConfig: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: GEM_HLAS } } } },
+        systemInstruction: { parts: [{ text: gemZadani() }] }, tools: [{ functionDeclarations: GEM_NASTROJE }],
+        inputAudioTranscription: {}, outputAudioTranscription: {} };
+      if (!g.bezDoplnku) { setup.sessionResumption = g.handle ? { handle: g.handle } : {}; setup.contextWindowCompression = { slidingWindow: {} }; }
+      gemPosli({ setup });
+    };
+    g.ws.onmessage = async e => {
+      if (gem !== g) return;
+      let z; try { z = JSON.parse(typeof e.data === "string" ? e.data : await e.data.text()); } catch (err) { return; }
+      if (z.setupComplete) {
+        g.pripraven = true;
+        const src = g.ctxIn.createMediaStreamSource(g.stream), uzel = new AudioWorkletNode(g.ctxIn, "nahravac");
+        uzel.port.onmessage = m => { if (gem === g) gemMikrofon(g, m.data); };
+        src.connect(uzel); g.src = src; g.uzel = uzel;
+        if (!g.znovu) { gemPosli({ realtimeInput: { text: "(Hovor právě začal. Pozdrav jednou krátkou větou a řekni, co víš o autě a kontrole chyb.)" } }); log("Gemini: hovor začal."); }
+        if (zaznam && !zaznam.hotovo && !g.znovu) zapisRadek({}, "HLAS: hovor s Gemini začal");
+        gemStav();
+      }
+      if (z.sessionResumptionUpdate && z.sessionResumptionUpdate.resumable && z.sessionResumptionUpdate.newHandle) g.handle = z.sessionResumptionUpdate.newHandle;
+      const sc = z.serverContent;
+      if (sc) {
+        if (sc.interrupted) gemZastavPrehravani();
+        if (sc.inputTranscription && sc.inputTranscription.text) gemZaznam(g, sc.inputTranscription.text);
+        if (sc.outputTranscription && sc.outputTranscription.text) g.gemText += sc.outputTranscription.text;
+        for (const p of (sc.modelTurn && sc.modelTurn.parts) || []) if (p.inlineData && p.inlineData.data) gemPrehraj(p.inlineData.data);
+        if (sc.turnComplete || sc.interrupted) gemRekl(g);
+      }
+      if (z.toolCall && z.toolCall.functionCalls) {
+        const odpovedi = [];
+        for (const fc of z.toolCall.functionCalls) odpovedi.push({ id: fc.id, name: fc.name, response: { result: await gemNastroj(g, fc.name, fc.args || {}) } });
+        gemPosli({ toolResponse: { functionResponses: odpovedi } });
+      }
+      if (z.goAway) gemNaplanujObnovu(g);
+    };
+    g.ws.onclose = e => {
+      if (gem !== g) return;
+      const duvod = e.reason ? ": " + e.reason : " (kód " + e.code + ")";
+      log("Gemini: spojení skončilo" + duvod);
+      if (!g.pripraven && !g.bezDoplnku) { gemPrenos = { kc: gemKc(g), chyby: g.chyby, handle: null }; geminiStop("", true); geminiStart(false, true); return; }   // bez obnovy relace
+      if (g.pripraven) { gemZnovu(g, duvod); return; }
+      geminiStop("Gemini nejde spustit" + duvod + ". Zkus to znovu, nebo piš.");
+    };
+  } catch (err) {
+    if (gem === g) geminiStop("Gemini nejde spustit: " + (err.message || err));
+  }
+}
+function geminiStop(zprava = "", tise = false) {
+  const g = gem; if (!g) return;
+  gem = null;
+  clearInterval(g.obnova); clearTimeout(g.vyrokTimer); gemVyrokHotov(g); gemRekl(g);
+  try { if (g.ws && g.ws.readyState <= 1) g.ws.close(1000); } catch (e) {}
+  for (const s of g.zdroje) { try { s.stop(); } catch (e) {} }
+  if (g.stream) g.stream.getTracks().forEach(t => t.stop());
+  try { if (g.src) g.src.disconnect(); if (g.uzel) g.uzel.disconnect(); } catch (e) {}
+  if (g.ctxIn) g.ctxIn.close().catch(() => {});
+  if (g.ctxOut) g.ctxOut.close().catch(() => {});
+  if (tise) return;
+  const kc = gemKc(g);
+  if (zaznam && !zaznam.hotovo) zapisRadek({}, "HLAS: hovor s Gemini skončil");
+  gemStav(zprava || (kc >= 0.01 ? "Hovor skončil (≈ " + kc.toFixed(2).replace(".", ",") + " Kč)." : ""));
+}
+function gemZnovu(g, duvod) {                         // výpadek / limit délky hovoru → navázat (s pamětí hovoru, když jde)
+  const kratky = Date.now() - g.startCas < 20000;
+  gemPrenos = { kc: gemKc(g), chyby: kratky ? g.chyby + 1 : 0, handle: g.handle };
+  geminiStop("", true);
+  if (gemPrenos.chyby >= 3) { gemPrenos = null; gemStav("Hlas se opakovaně odpojuje" + duvod + ". Piš poznámky, nebo to zkus znovu."); return; }
+  gemStav("🎧 Navazuji hovor…");
+  setTimeout(() => { if (!gem && gemPrenos) geminiStart(true); }, 300);
+}
+function gemNaplanujObnovu(g) {
+  if (g.obnova) return;
+  g.obnova = setInterval(() => { if (gem !== g) return clearInterval(g.obnova); if (!gemMluvi() && !g.posilam && !g.vyrok) { clearInterval(g.obnova); gemZnovu(g, ""); } }, 300);
+}
+// Posílá se jen řeč: 2,5× nad hlukem (nejtišší místo za 8 s), 0,4 s předzvuku a 1,2 s dozvuku. Když Gemini mluví,
+// pošle se jen výrazně hlasitější řeč (skočení do řeči) – jinak by se z handsfree slyšela sama.
+const PREDZVUK = 4, DOZVUK_MS = 1200;
+function gemAudio(g, buf) { g.micS += 0.1; gemPosli({ realtimeInput: { audio: { data: b64zBufferu(buf), mimeType: "audio/pcm;rate=16000" } } }); }
+function gemMikrofon(g, buf) {
+  const a = new Int16Array(buf); let e = 0, n = 0;
+  for (let i = 0; i < a.length; i += 4) { e += a[i] * a[i]; n++; }
+  const rms = Math.sqrt(e / Math.max(1, n)), ted = Date.now();
+  g.rmsHist.push(rms); if (g.rmsHist.length > 80) g.rmsHist.shift();
+  const prah = Math.max(900, Math.min(...g.rmsHist) * 2.5) * (gemMluvi() ? 2 : 1);
+  if (rms > prah) {
+    g.posledniHlas = ted;
+    if (!g.posilam) { g.posilam = true; if (!g.vyrok) g.mluviOd = ted - 100; for (const b of g.predzvuk) gemAudio(g, b); g.predzvuk = []; gemStav(); }
+  }
+  if (g.posilam) {
+    gemAudio(g, buf);
+    if (ted - g.posledniHlas > DOZVUK_MS) { g.posilam = false; gemPosli({ realtimeInput: { audioStreamEnd: true } }); gemStav(); }
+    return;
+  }
+  g.predzvuk.push(buf); if (g.predzvuk.length > PREDZVUK) g.predzvuk.shift();
+}
+// Řeč mechanika: přepis přijde o 1–2 s později, zapíše se s časem začátku věty (do záznamu, pro AI i do karty).
+function casOd(ms) { const z = zaznam && !zaznam.hotovo ? zaznam.start.getTime() : aiStart * 1000 + performance.timeOrigin; const s = Math.max(0, Math.round((ms - z) / 1000)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); }
+function gemZaznam(g, text) {
+  const ted = Date.now();
+  if (!g.vyrok) g.vyrok = { text: "", od: g.mluviOd && ted - g.mluviOd < 8000 ? g.mluviOd : ted - 1000 };
+  g.vyrok.text += text;
+  clearTimeout(g.vyrokTimer); g.vyrokTimer = setTimeout(() => gemVyrokHotov(g), 1800);
+  gemStav("🎧 Ty: " + g.vyrok.text.replace(/\s+/g, " ").trim());
+}
+function gemVyrokHotov(g) {
+  const v = g.vyrok; g.vyrok = null; g.mluviOd = 0;
+  const text = v ? v.text.replace(/\s+/g, " ").trim() : "";
+  if (!text) return;
+  const kdy = new Date(v.od);
+  log("🎙 " + casText(kdy) + " Ty: " + text);
+  aiPoznamky.push(casOd(v.od) + " Mechanik řekl: " + text);
+  if (zaznam && !zaznam.hotovo) { zapisRadek({}, "ŘEČ: " + text, kdy); zaznamAI({ kdo: "mechanik (hlas)", rec: text, cas: casText(kdy) }); }
+  if (rezim === "dilna" && aiZap) aiHnedOd = performance.now() + 4000;
+  setTimeout(() => { if (gem === g) gemStav(); }, 1500);
+}
+function gemRekl(g) {                                 // co řekla Gemini → do záznamu a karty
+  const t = (g.gemText || "").replace(/\s+/g, " ").trim(); g.gemText = "";
+  if (!t) return;
+  log("🎧 Gemini: " + t);
+  if (zaznam && !zaznam.hotovo) { zapisRadek({}, "GEMINI: " + t); zaznamAI({ kdo: "Gemini", veta: t }); }
+}
+async function gemNastroj(g, nazev, a) {
+  try {
+    if (nazev === "hodnoty") {
+      const s = souhrnText(20), i = s.indexOf("\n\nPrůběh");
+      return (i > 0 ? s.slice(0, i) : s) + "\nKontrola chyb: " + (kontrolaText || "neproběhla").replace(/\n/g, "; ");
+    }
+    if (nazev === "otazka_pro_ai") {
+      const t = String(a.otazka || "").trim(); if (!t) return "prázdná otázka";
+      aiPoznamky.push(casJizdy() + " OTÁZKA: " + t);
+      if (zaznam && !zaznam.hotovo) { zapisRadek({}, "OTÁZKA (hlas): " + t); zaznamAI({ kdo: "mechanik", otazka: t }); }
+      if (!aiZap) $("bAi").click();
+      aiHned = true; return "otázka předána, odpověď přijde jako [HLÁŠENÍ]";
+    }
+    if (nazev === "znacka") {
+      if (!zaznam || zaznam.hotovo) return "záznam neběží";
+      const c = zaznam.radky.filter(r => /^značka \d/.test(r[r.length - 1])).length + 1;
+      zapisRadek({}, "značka " + c + (a.popis ? " – " + a.popis : "")); log("📍 Značka " + c + " (hlas): " + (a.popis || ""));
+      return "značka " + c + " zapsána";
+    }
+    if (nazev === "prepni_rezim") { nastavRezim(a.rezim === "dilna" ? "dilna" : "jizda"); return "režim: " + (rezim === "dilna" ? "dílna" : "jízda"); }
+    if (nazev === "kontrola_chyb") { if (!spojeni) return "adaptér není připojený"; const k = await kontrolaAuta(spojeni); return kontrolaProAI(k); }
+    if (nazev === "smaz_chyby") {
+      if (a.potvrzeno !== true) return "nesmazáno – chybí výslovné potvrzení mechanika";
+      if (!spojeni) return "adaptér není připojený";
+      if (hodnoty["0C"] > 300) return "nesmazáno – motor běží; ať vypne motor a nechá zapnuté zapalování";
+      const v = await smazatChyby("hlas", true);
+      return v || "hotovo";
+    }
+  } catch (e) { return "chyba: " + e.message; }
+  return "neznámý nástroj";
+}
+$("bGem").onclick = () => {
+  if (gem || gemPrenos) { gemPrenos = null; geminiStop(); return; }
+  if (!window.AudioWorkletNode || !navigator.mediaDevices) { gemStav("Tenhle prohlížeč hlas neumí – použij Chrome."); return; }
+  geminiStart();
+};
+document.addEventListener("visibilitychange", () => { if (document.hidden && gem) { gemPrenos = null; geminiStop("Hovor skončil – stránka šla na pozadí (zamčený telefon). Spusť ho znovu."); } });
+// Změna stavu auta / režimu → Gemini ví (nic neříká)
+function gemInfo(text) { if (gem && gem.pripraven) gemPosli({ realtimeInput: { text: "[STAV] " + text } }); }
+
+// ---------------------------------------------------------------- režim Jízda / Dílna
+// Jízda: AI jen pokyny za volantem, nejvýš 80 km/h, interval 30 s a víc, čtou se všechny hodnoty (pomalé na střídačku).
+// Dílna: auto stojí (motor běží, nebo jen zapalování), pokyny i pod kapotou, interval 30 s a víc,
+//        čtou se jen vybrané hodnoty + otáčky (rychleji), průběh pro AI po 0,5 s, po poznámce posouzení za 4 s.
+let rezim = "jizda", aiHnedOd = 0;
+const dilnaVyber = new Set(["04", "05", "0B", "10"]);
+const INTERVALY = {
+  jizda: [[30, "každých 30 s"], [45, "každých 45 s"], [60, "každou minutu"], [90, "každých 90 s"], [120, "každé 2 minuty"]],
+  dilna: [[30, "každých 30 s"], [45, "každých 45 s"], [60, "každou minutu"]],
+};
+function nastavRezim(r, tise) {
+  rezim = r;
+  $("rJizda").classList.toggle("akt", r === "jizda"); $("rDilna").classList.toggle("akt", r === "dilna");
+  $("dilnaBox").hidden = r !== "dilna";
+  $("aiInterval").innerHTML = "";
+  for (const [v, t] of INTERVALY[r]) { const o = document.createElement("option"); o.value = v; o.textContent = t; $("aiInterval").append(o); }
+  $("aiInterval").value = "30";
+  ukazDilnaHodnoty();
+  try { localStorage.setItem("obd_rezim", r); } catch (e) {}
+  if (tise) return;
+  log("Režim: " + (r === "dilna" ? "Dílna" : "Jízda"));
+  if (typeof gemInfo === "function") gemInfo("Režim přepnut na " + (r === "dilna" ? "DÍLNA – auto stojí, mechanik zkouší u motoru, pokyny i pod kapotou" : "JÍZDA – mechanik řídí, nejvýš 80 km/h, nic pod kapotou"));
+  if (zaznam && !zaznam.hotovo) zapisRadek({}, "REŽIM: " + (r === "dilna" ? "dílna" : "jízda"));
+  if (typeof aiPoznamky !== "undefined") { aiPoznamky.push(casJizdy() + " Mechanik přepnul režim na " + (r === "dilna" ? "DÍLNA" : "JÍZDA") + "."); if (aiZap) aiHned = true; }
+}
+function ukazDilnaHodnoty() {
+  const box = $("dilnaHodnoty"); box.innerHTML = "";
+  for (const k of PORADI.filter(k => k !== "0C" && podporovane.has(k))) {
+    const b = document.createElement("button"); b.className = "chip" + (dilnaVyber.has(k) ? " zap" : ""); b.textContent = PIDY[k].n;
+    b.onclick = () => { dilnaVyber.has(k) ? dilnaVyber.delete(k) : dilnaVyber.add(k); b.classList.toggle("zap"); };
+    box.append(b);
+  }
+}
+$("rJizda").onclick = () => { if (rezim !== "jizda") nastavRezim("jizda"); };
+$("rDilna").onclick = () => { if (rezim !== "dilna") nastavRezim("dilna"); };
+let ulozenyRezim = "jizda"; try { if (localStorage.getItem("obd_rezim") === "dilna") ulozenyRezim = "dilna"; } catch (e) {}
+nastavRezim(ulozenyRezim, true);
 $("bAiPozn").onclick = aiPoslatPoznamku;
 $("aiPozn").onkeydown = e => { if (e.key === "Enter") aiPoslatPoznamku(); };
 if (!aiStart) aiStart = performance.now() / 1000;
