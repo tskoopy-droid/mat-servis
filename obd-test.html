@@ -62,6 +62,21 @@
   .brana input:focus{outline:none;border-color:var(--acc);}
   .horni{display:flex;justify-content:space-between;align-items:center;font-size:13px;margin-bottom:4px;}
   .horni a,.horni button{color:var(--acc);font-weight:600;text-decoration:none;background:none;border:0;font-family:inherit;font-size:13px;cursor:pointer;min-height:44px;padding:0 4px;}
+  .aiBox{border-radius:14px;padding:14px;background:var(--acc-light);}
+  .aiBox.v_poradku{background:var(--green-light);} .aiBox.podezrele{background:#fffbeb;} .aiBox.stop{background:var(--red-light);}
+  .aiVeta{font-size:17px;font-weight:700;line-height:1.35;}
+  .aiBox.stop .aiVeta{color:var(--red);} .aiBox.podezrele .aiVeta{color:#92400e;} .aiBox.v_poradku .aiVeta{color:var(--green);}
+  .aiPokyn{font-size:15px;font-weight:600;margin-top:6px;color:var(--acc);}
+  .aiPokyn:empty{display:none;}
+  .mez{margin-top:8px;padding:10px 12px;border-radius:12px;background:var(--red-light);color:var(--red);font-weight:700;font-size:14px;}
+  .vyber{flex:1;min-height:48px;border:1.5px solid var(--acc-mid);border-radius:14px;padding:0 8px;font-family:inherit;font-size:15px;background:var(--white);color:var(--text);margin-top:8px;}
+  .text{min-height:48px;border:1.5px solid var(--border);border-radius:12px;padding:0 12px;font-family:inherit;font-size:16px;color:var(--text);}
+  .vinRadek input.text{text-transform:none;letter-spacing:0;font-family:inherit;}
+  .zaskrt{display:flex;align-items:center;gap:8px;min-height:44px;font-size:14px;}
+  .zaskrt input{width:20px;height:20px;}
+  .aiH{border-top:1px solid var(--border);padding:8px 0;font-size:13px;line-height:1.45;}
+  .aiH b{font-weight:700;} .aiH small{color:var(--text-muted);display:block;}
+  .sim{margin-top:10px;} .sim p{margin:4px 0;}
   .lbl{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--text-muted);margin-top:12px;}
   .lbl+.udaje{margin-top:4px;}
   .ulozeno{display:block;margin-top:10px;padding:10px 12px;border-radius:12px;background:var(--green-light);color:var(--green);
@@ -102,6 +117,19 @@
     <button class="btn" id="bBle">Připojit (BLE)</button>
     <button class="btn druhy" id="bSerial">Připojit (klasický Bluetooth)</button>
     <button class="btn druhy" id="bOdpojit" hidden>Odpojit</button>
+    <details class="sim" id="simBox">
+      <summary><span>🧪 Simulace bez auta (zkoušení z domu)</span></summary>
+      <p class="muted">Vymyšlená jízda: studený start, volnoběh, rozjezdy, stálá rychlost, brzdění motorem, zastávky. Záznam, meze i AI fungují jako s autem; soubory mají na začátku <b>SIM-</b>.</p>
+      <select id="simZavada" class="vyber" aria-label="Závada v simulaci">
+        <option value="">Bez závady</option>
+        <option value="prehrivani">Přehřívání (teplota poleze přes 110 °C)</option>
+        <option value="nedobiji">Nedobíjí (napětí klesá)</option>
+        <option value="chuda">Chudá směs (korekce plus)</option>
+        <option value="cukani">Cukání při zátěži</option>
+        <option value="volnobeh">Padá volnoběh</option>
+      </select>
+      <button class="btn" id="bSim">Spustit simulaci</button>
+    </details>
     <div class="dlazdice">
       <div class="dl"><div class="n">otáčky</div><div class="h" id="vRpm">–<small>ot/min</small></div></div>
       <div class="dl"><div class="n">rychlost</div><div class="h" id="vSpeed">–<small>km/h</small></div></div>
@@ -110,6 +138,27 @@
     </div>
     <div class="info" id="info"></div>
     <dl class="udaje" id="dalsi"></dl>
+  </div>
+
+  <div class="karta">
+    <h2>AI za jízdy</h2>
+    <div class="aiBox" id="aiBox"><div class="aiVeta" id="aiVeta">AI je vypnutá</div><div class="aiPokyn" id="aiPokyn"></div></div>
+    <div class="mez" id="aiMez" hidden></div>
+    <div class="radek" style="margin-top:8px">
+      <button class="btn" id="bAi">▶ Zapnout AI</button>
+      <select id="aiInterval" class="vyber" aria-label="Jak často AI posuzuje">
+        <option value="5">každých 5 s</option><option value="10" selected>každých 10 s</option>
+        <option value="15">každých 15 s</option><option value="30">každých 30 s</option><option value="60">každou minutu</option>
+      </select>
+    </div>
+    <label class="zaskrt"><input type="checkbox" id="aiNahlas" checked> Číst nahlas (jen když se něco změní)</label>
+    <div class="vinRadek" style="margin-top:8px">
+      <input id="aiPozn" class="text" placeholder="Poznámka / otázka?" autocomplete="off">
+      <button class="btn druhy" id="bAiPozn" aria-label="Poslat">➤</button>
+    </div>
+    <input id="aiPopis" class="text" style="width:100%;margin-top:8px" placeholder="Popis závady (nepovinné)" autocomplete="off">
+    <div class="muted" id="aiCena" style="margin-top:8px"></div>
+    <div id="aiHist"></div>
   </div>
 
   <div class="karta">
@@ -167,7 +216,10 @@ function log(t) {
   $("log").textContent = radky.join("\n"); $("log").scrollTop = $("log").scrollHeight;
 }
 function stav(t, druh = "") { $("stav").textContent = t; $("stav").className = "stav " + druh; }
-function viditelne(pripojeno) { $("bBle").hidden = $("bSerial").hidden = pripojeno; $("bOdpojit").hidden = !pripojeno; }
+function viditelne(pripojeno) {
+  $("bBle").hidden = pripojeno; $("bSerial").hidden = pripojeno || !navigator.serial; $("bOdpojit").hidden = !pripojeno;
+  $("bSim").hidden = pripojeno;
+}
 
 // ---------------------------------------------------------------- přenos: společné „pošli příkaz, čekej na >“
 class Prenos {
@@ -254,6 +306,67 @@ class SerialPrenos extends Prenos {
   }
 }
 
+// ---------------------------------------------------------------- simulace: vymyšlený adaptér ELM327 (zkoušení bez auta)
+// Odpovídá na stejné příkazy jako iCar, s prodlevou jako skutečný adaptér (~4–5 dotazů/s).
+// Jízda dokola: volnoběh → rozjezd → 50 km/h → zrychlení na 80 → brzdění motorem → zastávka; motor startuje studený.
+class SimPrenos extends Prenos {
+  async otevri() {
+    this.sim = true; this.t0 = performance.now() / 1000; this.chlad = 4; this.u = 14.2; this.ltft = 1.6;
+    this.otac = 850; this.rych = 0; this.zat = 15; this.posl = this.t0;
+    log("SIMULACE: vymyšlený adaptér, nic se do auta neposílá.");
+  }
+  krok() {                                                   // posun stavu podle času
+    const ted = performance.now() / 1000, dt = Math.min(2, ted - this.posl); this.posl = ted;
+    const t = ted - this.t0, z = $("simZavada").value, f = (t % 150);
+    let cil, cilOt = 850, zat;
+    if (f < 20) { cil = 0; cilOt = 850; zat = 15; }                                         // volnoběh
+    else if (f < 35) { cil = 50; zat = 70; }                                                // rozjezd
+    else if (f < 55) { cil = 50; zat = 28; }                                                // 50 km/h
+    else if (f < 70) { cil = 80; zat = 75; }                                                // zrychlení
+    else if (f < 100) { cil = 80; zat = 32; }                                               // 80 km/h
+    else if (f < 120) { cil = 0; zat = 0; }                                                 // brzdění motorem
+    else { cil = 0; cilOt = 850; zat = 15; }                                                // zastávka
+    this.rych += Math.max(-4 * dt, Math.min(3 * dt, cil - this.rych)); if (this.rych < 0.5 && cil === 0) this.rych = 0;
+    const stupen = this.rych < 15 ? 1 : this.rych < 30 ? 2 : this.rych < 48 ? 3 : this.rych < 68 ? 4 : 5;
+    if (cil > 0 || this.rych > 2) cilOt = Math.max(1000, this.rych * [0, 110, 62, 44, 33, 24][stupen]);   // ot/min na 1 km/h podle stupně
+    if (z === "volnobeh" && this.rych === 0 && (t % 20) > 14) cilOt = 560;
+    this.otac += (cilOt - this.otac) * Math.min(1, dt * 2.5);
+    if (z === "cukani" && zat > 60 && Math.random() < 0.35) { this.otac -= 250; zat = 20; }
+    this.zat = zat === 0 && this.rych > 5 ? 0 : zat + (Math.random() - 0.5) * 6;
+    const strop = z === "prehrivani" ? 118 : 89;
+    this.chlad += (strop - this.chlad) * dt * (this.chlad < 80 ? 0.012 : 0.02);
+    const cilU = z === "nedobiji" ? Math.max(11.6, 14.2 - t / 60) : this.otac > 400 ? 14.2 : 12.6;
+    this.u += (cilU - this.u) * Math.min(1, dt);
+    if (z === "chuda") this.ltft += (14 - this.ltft) * dt * 0.05;
+  }
+  odpoved(c) {
+    c = c.trim().toUpperCase(); const z = $("simZavada").value; this.krok();
+    const h = x => Math.max(0, Math.min(255, Math.round(x))).toString(16).toUpperCase().padStart(2, "0");
+    const h2 = x => { x = Math.max(0, Math.min(65535, Math.round(x))); return h(x >> 8) + " " + h(x & 255); };
+    if (c === "ATZ") return "ELM327 v1.5";
+    if (c === "ATRV") return this.u.toFixed(1) + "V";
+    if (c === "ATDPN") return "A6";
+    if (c.startsWith("AT")) return "OK";
+    if (c === "0100") return "41 00 1E 3B 80 00";             // 04 05 06 07 0B 0C 0D 0F 10 11
+    if (c === "0120") return "41 20 00 00 00 00";
+    if (c === "0902") return "NO DATA";
+    const stft = (z === "chuda" ? 8 : 0) + (Math.random() - 0.5) * 6;
+    const maf = this.otac / 60 * (0.25 + this.zat / 100 * 1.6);
+    const m = {
+      "010C": "41 0C " + h2(this.otac * 4), "010D": "41 0D " + h(this.rych), "0111": "41 11 " + h(this.zat * 2.55 * 0.9),
+      "0104": "41 04 " + h(this.zat * 2.55), "0105": "41 05 " + h(this.chlad + 40), "010F": "41 0F " + h(46),
+      "010B": "41 0B " + h(101 + this.zat * 1.1), "0110": "41 10 " + h2(maf * 100),
+      "0106": "41 06 " + h(stft * 1.28 + 128), "0107": "41 07 " + h(this.ltft * 1.28 + 128),
+    };
+    return m[c] || "NO DATA";
+  }
+  async zapis(text) {
+    const c = text.replace(/\r/g, "");
+    setTimeout(() => this.prijato(this.odpoved(c) + "\r\r>"), 180 + Math.random() * 60);
+  }
+  async zavri() {}
+}
+
 // ---------------------------------------------------------------- OBD: čtené hodnoty
 // n = název (sloupec záznamu), j = jednotka, b = počet bajtů, f = převod bajtů. Rychlé se čtou každé kolo, ostatní po jedné na střídačku.
 const PIDY = {
@@ -312,12 +425,13 @@ async function pripoj(typ, znovu) {
   if (!znovu) rucneOdpojeno = false;
   if (typ === "ble" && !navigator.bluetooth) return stav("Tenhle prohlížeč neumí Bluetooth – otevři stránku v Chrome na Androidu.", "chyba");
   if (typ === "serial" && !navigator.serial) return stav("Klasický Bluetooth tu nejde (Chrome je moc starý?) – zkus BLE.", "chyba");
-  const p = typ === "ble" ? new BlePrenos() : new SerialPrenos();
+  const p = typ === "ble" ? new BlePrenos() : typ === "sim" ? new SimPrenos() : new SerialPrenos();
   try {
-    stav("Připojuji…"); log("=== Připojení: " + (typ === "ble" ? "BLE" : "klasický Bluetooth (Serial)") + " · " + navigator.userAgent);
+    stav("Připojuji…"); log("=== Připojení: " + ({ ble: "BLE", sim: "SIMULACE (vymyšlená data)" }[typ] || "klasický Bluetooth (Serial)") + " · " + navigator.userAgent);
     pripojuji = true;
     try { await p.otevri(znovu); } finally { pripojuji = false; }
-    posledni = { typ, adapter: p.zarizeni || p.port };
+    posledni = { typ, adapter: p.zarizeni || p.port || true };
+    if (zaznam && !zaznam.hotovo && p.sim) zaznam.sim = true;
     spojeni = p; viditelne(true);
     await drzDisplej();
     stav("Adaptér připojen, zkouším auto…");
@@ -333,11 +447,11 @@ async function pripoj(typ, znovu) {
       podporovane = new Set(PORADI.filter(k => umi.has(k)));
       log("Auto podporuje: " + [...podporovane].map(k => PIDY[k].n).join(", "));
     }
-    const proto = await p.dotaz("ATDPN"); log("> ATDPN   < " + proto);
+    const proto = await p.dotaz("ATDPN"); log("> ATDPN   < " + proto); protokolText = proto;
     const napeti = await p.dotaz("ATRV"); log("> ATRV   < " + napeti);
     const vinOdp = await p.dotaz("0902", 6000); log("> 0902   < " + vinOdp.replace(/\n/g, " | "));
     $("info").innerHTML = "<b>VIN:</b> " + (vin(vinOdp) || "–") + "<br><b>Protokol:</b> " + proto + "<br><b>Adaptér:</b> " +
-                          (p.zarizeni ? (p.zarizeni.name || "") + " (BLE)" : "klasický Bluetooth");
+                          (p.sim ? "SIMULACE – vymyšlená data" : p.zarizeni ? (p.zarizeni.name || "") + " (BLE)" : "klasický Bluetooth");
     const vinAuto = vin(vinOdp);
     if (platnyVin(vinAuto) && !platnyVin($("vin").value)) { $("vin").value = vinAuto; vinNacti(vinAuto, "auto (OBD)"); }
     stav("Čtu živá data…", "ok");
@@ -391,6 +505,7 @@ async function smycka(p) {
       n = 0; od = performance.now();
     }
     if (zaznam && Object.keys(radek).length) zapisRadek(radek);
+    if (Object.keys(radek).length) poKole(radek);
     ukazHodnoty();
    } catch (e) {
     log("CHYBA při čtení: " + e.name + ": " + e.message);
@@ -415,12 +530,13 @@ function casText(d) { return d.toLocaleTimeString("cs-CZ", { hour12: false }) + 
 function zapisRadek(r, znacka = "") {
   const ted = new Date(), t = (ted - zaznam.start) / 1000;
   if (!zaznam.pidy) zaznam.pidy = PORADI.filter(k => podporovane.has(k));   // sloupce jen pro hodnoty, které auto umí
-  zaznam.radky.push([casText(ted), cislo(t, 1), ...zaznam.pidy.map(k => cislo(r[k], PIDY[k].d)), cislo(r.V, 1), znacka]);
+  zaznam.radky.push([casText(ted), cislo(t, 1), ...zaznam.pidy.map(k => cislo(r[k], PIDY[k].d)), cislo(r.V, 1),
+    String(znacka).replace(/[;\r\n]+/g, ", ")]);
 }
 function zaznamCsv(z) { if (!z.pidy) z.pidy = PORADI.filter(k => podporovane.has(k)); return "\ufeff" + [hlavicka(z), ...z.radky].map(r => r.join(";")).join("\r\n") + "\r\n"; }
 function zaznamNazev(z) {
   const d = z.start, dv = x => String(x).padStart(2, "0");
-  return (z.vin || "BEZ-VIN") + "_" + d.getFullYear() + "-" + dv(d.getMonth() + 1) + "-" + dv(d.getDate()) + "_" + dv(d.getHours()) + "-" + dv(d.getMinutes()) + ".csv";
+  return (z.sim ? "SIM-" : "") + (z.vin || "BEZ-VIN") + "_" + d.getFullYear() + "-" + dv(d.getMonth() + 1) + "-" + dv(d.getDate()) + "_" + dv(d.getHours()) + "-" + dv(d.getMinutes()) + ".csv";
 }
 function zalohaTelefon() {
   if (!zaznam) return;
@@ -458,7 +574,7 @@ $("bZaznam").onclick = async () => {
     if (await ulozNaDisk(zaznam, true)) { $("zStav").className = "stav ok"; $("zStav").textContent = "Záznam ukončen a uložen."; try { localStorage.removeItem("obd_zaznam"); } catch (e) {} }
     return;
   }
-  zaznam = { start: new Date(), vin: platnyVin($("vin").value), pidy: null, radky: [], ulozeno: 0, hotovo: false };
+  zaznam = { start: new Date(), vin: platnyVin($("vin").value), pidy: null, radky: [], ulozeno: 0, hotovo: false, sim: !!(spojeni && spojeni.sim) };
   $("zSoubor").hidden = true; $("bObnovit").hidden = true;
   log("Záznam začal" + (zaznam.vin ? " (VIN " + zaznam.vin + ")" : " (bez VINu)"));
   let tik = 0;
@@ -516,6 +632,142 @@ async function konec(zprava, druh) {
   stav(zprava || "Odpojeno", druh);
   if (zaznam && !zaznam.hotovo && !rucneOdpojeno) { zapisRadek({}, "adaptér odpojen"); zalohaTelefon(); planujZnovu(); }
 }
+
+// ---------------------------------------------------------------- AI za jízdy (DeepSeek přes Apps Script) + pevné meze
+// Okno posledních až 130 s dat; AI dostane shrnutí (teď/min/max/průměr) a průběh po sekundách jako na notebooku.
+let protokolText = "", okno = [];
+const OKNO_MAX = 130;
+function poKole(r) {
+  const t = performance.now() / 1000;
+  okno.push({ t, r }); while (okno.length && okno[0].t < t - OKNO_MAX) okno.shift();
+  hlidejMeze(t, r);
+}
+function rada(k, od) { return okno.filter(o => o.t >= od && o.r[k] !== undefined).map(o => o.r[k]); }
+function souhrnText(delka) {
+  if (!okno.length) return "(zatím žádná data)";
+  const konec = okno[okno.length - 1].t, od = konec - delka, usek = okno.filter(o => o.t >= od);
+  const r = ["Úsek " + Math.round(konec - usek[0].t) + " s, " + usek.length + " kol čtení, AI posuzuje každých " + aiInterval() + " s."];
+  for (const k of [...PORADI, "V"]) {
+    const h = rada(k, od); if (!h.length) continue;
+    const d = PIDY[k] ? PIDY[k].d : 1, n = PIDY[k] ? PIDY[k].n + " [" + PIDY[k].j + "]" : "napětí [V]";
+    r.push("- " + n + ": teď " + cislo(h[h.length - 1], d) + ", min " + cislo(Math.min(...h), d) + ", max " + cislo(Math.max(...h), d)
+      + ", prům " + cislo(h.reduce((a, b) => a + b, 0) / h.length, d) + ", " + cislo(h[0], d) + " → " + cislo(h[h.length - 1], d));
+  }
+  // průběh po sekundách (poslední hodnota v každé sekundě)
+  const klice = [...PORADI, "V"].filter(k => usek.some(o => o.r[k] !== undefined));
+  const sek = new Map();
+  for (const o of usek) { const b = Math.floor(o.t - usek[0].t); sek.set(b, Object.assign(sek.get(b) || {}, o.r)); }
+  r.push("", "Průběh po sekundách (t od začátku úseku):",
+    ["t", ...klice.map(k => PIDY[k] ? PIDY[k].n : "napětí")].join(" | "));
+  for (const [b, h] of [...sek].sort((a, c) => a[0] - c[0]))
+    r.push([b, ...klice.map(k => h[k] === undefined ? "–" : cislo(h[k], PIDY[k] ? PIDY[k].d : 1))].join(" | "));
+  return r.join("\n");
+}
+
+// Vrstva 1: pevné meze (bez AI, hned). Hlásí jednou při náběhu, znovu až po návratu do normálu.
+const pravidla = {}, mezeCekaji = [];
+let volnobehVzorky = [], volnobeh = null;
+function pravidlo(klic, t, plati, doba, uvolneno) {
+  const p = pravidla[klic] || (pravidla[klic] = { od: null, hlaseno: false });
+  if (plati) { if (p.od === null) p.od = t; if (!p.hlaseno && t - p.od >= doba) { p.hlaseno = true; return true; } return false; }
+  p.od = null; if (uvolneno === undefined || uvolneno) p.hlaseno = false; return false;
+}
+function hlidejMeze(t, r) {
+  const h = [], posl = k => { for (let i = okno.length - 1; i >= 0; i--) if (okno[i].r[k] !== undefined) return okno[i].r[k]; };
+  const ot = posl("0C"), bezi = ot > 400, rych = posl("0D"), tep = posl("05"), zahraty = tep >= 70, u = r.V;
+  if (r["05"] !== undefined && pravidlo("teplota", t, r["05"] > 110, 0, r["05"] < 105)) h.push("Teplota chladiva " + cislo(r["05"], 0) + " stupňů, přehřívá.");
+  if (u !== undefined) {
+    if (pravidlo("nedobiji", t, bezi && u < 13, 5)) h.push("Napětí " + cislo(u, 1) + " voltu za chodu, nedobíjí.");
+    if (pravidlo("prebiji", t, bezi && u > 15, 5)) h.push("Napětí " + cislo(u, 1) + " voltu za chodu, přebíjí.");
+    if (pravidlo("baterie", t, ot !== undefined && ot < 100 && u < 12.2, 3)) h.push("Napětí " + cislo(u, 1) + " voltu při stojícím motoru, slabá baterie.");
+  }
+  if (r["07"] !== undefined && pravidlo("ltft", t, bezi && Math.abs(r["07"]) > 10, 3, Math.abs(r["07"]) < 8))
+    h.push("Dlouhodobá korekce " + (r["07"] > 0 ? "plus " : "minus ") + cislo(Math.abs(r["07"]), 0) + " procent, směs se dorovnává.");
+  if (r["06"] !== undefined && pravidlo("stft", t, bezi && Math.abs(r["06"]) >= 20, 5))
+    h.push("Krátkodobá korekce drží " + (r["06"] > 0 ? "plus " : "minus ") + cislo(Math.abs(r["06"]), 0) + " procent, jednotka nestíhá.");
+  if (r["0C"] !== undefined) {
+    const klid = bezi && !(rych >= 1) && zahraty;
+    if (klid && ot < 1300 && volnobeh === null) { volnobehVzorky.push(ot); if (volnobehVzorky.length >= 15) volnobeh = volnobehVzorky.sort((a, b) => a - b)[7]; }
+    if (volnobeh !== null && pravidlo("volnobeh", t, !(rych >= 1) && ot > 300 && ot < volnobeh - 150, 3)) h.push("Volnoběh spadl na " + cislo(ot, 0) + " otáček.");
+  }
+  for (const x of h) {
+    log("MEZ: " + x); mezeCekaji.push(casJizdy() + " " + x);
+    $("aiMez").hidden = false; $("aiMez").textContent = "⚠ " + x;
+    if (zaznam && !zaznam.hotovo) zapisRadek({}, "MEZ: " + x);
+    rekni(x, true);
+  }
+}
+
+let aiZap = false, aiBezi = false, aiPosledni = 0, aiHned = false, aiMinule = [], aiCelkem = 0, aiPocet = 0, aiStart = 0;
+const aiPoznamky = [];
+function aiInterval() { return Number($("aiInterval").value) || 10; }
+function casJizdy() {                 // čas od začátku záznamu (stejný jako sloupec t), jinak od otevření stránky
+  const s = zaznam && !zaznam.hotovo ? Math.max(0, Math.round((Date.now() - zaznam.start) / 1000)) : Math.max(0, Math.round(performance.now() / 1000 - aiStart)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); }
+let mluviPosledni = "";
+function rekni(text, vzdy) {
+  if (!$("aiNahlas").checked || !window.speechSynthesis || !text) return;
+  if (!vzdy && text === mluviPosledni) return;
+  mluviPosledni = text;
+  const u = new SpeechSynthesisUtterance(text); u.lang = "cs-CZ"; u.rate = 1.05;
+  speechSynthesis.speak(u);
+}
+const STAV_CZ = { v_poradku: "v pořádku", sleduji: "sleduji", podezrele: "podezřelé", stop: "STOP" };
+async function aiPosud() {
+  if (aiBezi || !okno.length) return;
+  aiBezi = true; aiPosledni = performance.now(); const otazka = aiHned; aiHned = false;
+  const delka = Math.min(OKNO_MAX, Math.max(20, 2 * aiInterval()));
+  const pozn = aiPoznamky.splice(0), hl = mezeCekaji.splice(0);
+  try {
+    const r = await gasPost({ akce: "obd_ai", token: adminToken(), vin: platnyVin($("vin").value), data: souhrnText(delka),
+      hlaseni: hl, poznamky: pozn, minule: aiMinule.slice(-4),
+      info: { protokol: protokolText, popis: $("aiPopis").value.trim(), hodnoty: [...podporovane].map(k => PIDY[k].n).join(", ") + ", napětí" } });
+    if (r && r.error === "bad_token") { ukazBranu("Přihlášení vypršelo, přihlas se znovu."); return; }
+    if (!r || !r.ok) throw new Error((r && r.chyba) || "Apps Script neodpověděl");
+    aiPocet++; aiCelkem += r.cena_usd || 0;
+    $("aiCena").textContent = "AI: " + aiPocet + " posouzení · cca " + (aiCelkem * 23).toFixed(2).replace(".", ",") + " Kč";
+    const minule = aiMinule[aiMinule.length - 1], zmena = !minule || minule.stav !== r.stav || minule.pokyn !== r.pokyn;
+    aiMinule.push({ stav: r.stav, pokyn: r.pokyn, veta: r.veta }); if (aiMinule.length > 8) aiMinule.shift();
+    $("aiBox").className = "aiBox " + r.stav; $("aiVeta").textContent = r.veta || STAV_CZ[r.stav];
+    $("aiPokyn").textContent = r.pokyn && r.pokyn !== "nic" ? "➜ " + r.pokyn : "";
+    const div = document.createElement("div"); div.className = "aiH";
+    const b = document.createElement("b"); b.textContent = casJizdy() + " · " + STAV_CZ[r.stav] + ": ";
+    const sp = document.createElement("span"); sp.textContent = r.veta + (r.pokyn && r.pokyn !== "nic" ? " ➜ " + r.pokyn : "");
+    const sm = document.createElement("small"); sm.textContent = r.poznamka || "";
+    div.append(b, sp, sm); $("aiHist").prepend(div); while ($("aiHist").children.length > 15) $("aiHist").lastChild.remove();
+    if (zaznam && !zaznam.hotovo) zapisRadek({}, "AI " + STAV_CZ[r.stav] + ": " + r.veta + (r.pokyn ? " | pokyn: " + r.pokyn : "") + (r.poznamka ? " | " + r.poznamka : ""));
+    log("AI [" + r.stav + "] " + r.veta + " | " + r.pokyn);
+    if (zmena || otazka || r.stav === "stop") rekni([r.veta, r.pokyn && r.pokyn !== "nic" ? r.pokyn : ""].filter(Boolean).join(". "), otazka || r.stav === "stop");
+  } catch (e) {
+    aiPoznamky.unshift(...pozn); mezeCekaji.unshift(...hl);       // nic se neztratí, půjde s dalším posouzením
+    $("aiCena").textContent = "AI: " + e.message; log("AI chyba: " + e.message);
+  } finally { aiBezi = false; }
+}
+setInterval(() => {
+  if (!aiZap || !spojeni || aiBezi || document.hidden) return;
+  if (aiHned || performance.now() - aiPosledni >= aiInterval() * 1000) aiPosud();
+}, 500);
+$("bAi").onclick = () => {
+  aiZap = !aiZap;
+  $("bAi").textContent = aiZap ? "⏸ Vypnout AI" : "▶ Zapnout AI";
+  if (aiZap) {
+    if (!aiStart) aiStart = performance.now() / 1000;
+    if (window.speechSynthesis) speechSynthesis.speak(new SpeechSynthesisUtterance(""));   // odemkne hlas po kliknutí
+    $("aiVeta").textContent = spojeni ? "AI posuzuje…" : "AI čeká na připojení adaptéru";
+    aiPosledni = performance.now() - (aiInterval() - 3) * 1000;                             // první posouzení za ~3 s
+  } else { $("aiVeta").textContent = "AI je vypnutá"; $("aiPokyn").textContent = ""; $("aiBox").className = "aiBox"; }
+};
+function aiPoslatPoznamku() {
+  const t = $("aiPozn").value.trim(); if (!t) return;
+  const otazka = /\?\s*$/.test(t);
+  aiPoznamky.push(casJizdy() + " " + (otazka ? "OTÁZKA: " : "") + t);
+  if (zaznam && !zaznam.hotovo) zapisRadek({}, (otazka ? "OTÁZKA: " : "POZNÁMKA: ") + t);
+  log((otazka ? "Otázka: " : "Poznámka: ") + t);
+  $("aiPozn").value = "";
+  if (otazka && aiZap) aiHned = true;
+}
+$("bAiPozn").onclick = aiPoslatPoznamku;
+$("aiPozn").onkeydown = e => { if (e.key === "Enter") aiPoslatPoznamku(); };
+if (!aiStart) aiStart = performance.now() / 1000;
 
 // ---------------------------------------------------------------- vůz podle VIN (stejný Apps Script jako VIN skener webu)
 const GAS_URL = "https://script.google.com/macros/s/AKfycbzytqpchcUuufLG6G56OhK6NtBMWwudBH4aZMDVFK8PRXt7x4dOeWFxqwP1Ab4E67c0rw/exec";
@@ -653,6 +905,7 @@ $("vinSoubor").onchange = e => { const f = e.target.files[0]; e.target.value = "
 
 $("bBle").onclick = () => pripoj("ble");
 $("bSerial").onclick = () => pripoj("serial");
+$("bSim").onclick = () => pripoj("sim");
 $("bOdpojit").onclick = () => { rucneOdpojeno = true; clearTimeout(znovuCasovac); log("Odpojeno ručně."); konec("Odpojeno"); };
 $("bKopie").onclick = async () => {
   try { await navigator.clipboard.writeText(radky.join("\n")); $("bKopie").textContent = "Zkopírováno ✓"; }
