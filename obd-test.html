@@ -122,7 +122,7 @@
     </div>
     <button class="btn druhy" id="bObnovit" hidden>Uložit nedokončený záznam na Disk</button>
     <a class="ulozeno" id="zSoubor" target="_blank" rel="noopener" hidden></a>
-    <p class="muted" style="margin-top:8px">Zapisuje vše, co se čte z auta, každý řádek s časem. Na Disk („OBD diagnostika – jízdy“) se ukládá průběžně každé 2 minuty a po ukončení. <b>📍 Značka</b> = poznamenat okamžik (cuknutí, zvuk…). Displej nechat rozsvícený a stránku vepředu – na pozadí Chrome čtení zpomalí.</p>
+    <p class="muted" style="margin-top:8px">Zapisuje vše, co se čte z auta, každý řádek s časem. Na Disk („OBD diagnostika – jízdy“) se ukládá průběžně každé 2 minuty a po ukončení. <b>📍 Značka</b> = poznamenat okamžik (cuknutí, zvuk…). <b>Telefon nezamykat</b> a stránku nechat vepředu – zamčený telefon čtení zastaví (displej se sám nezhasne). Po odemčení se k adaptéru připojí sám a v záznamu bude vidět mezera.</p>
   </div>
 
   <div class="karta">
@@ -190,11 +190,16 @@ class Prenos {
 }
 
 class BlePrenos extends Prenos {
-  async otevri() {
-    const zarizeni = await navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: SLUZBY });
+  async otevri(znovu) {             // znovu = stejný adaptér bez výběru (po zamčení telefonu, výpadku)
+    const zarizeni = znovu || await navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: SLUZBY });
     this.zarizeni = zarizeni;
-    log("Vybráno zařízení: " + (zarizeni.name || "(bez jména)") + " id " + zarizeni.id);
-    zarizeni.addEventListener("gattserverdisconnected", () => { log("BLE: adaptér se odpojil."); konec("Adaptér se odpojil.", "chyba"); });
+    log((znovu ? "Znovu připojuji: " : "Vybráno zařízení: ") + (zarizeni.name || "(bez jména)") + " id " + zarizeni.id);
+    if (!zarizeni._obdPosluchac) {
+      zarizeni._obdPosluchac = true;
+      zarizeni.addEventListener("gattserverdisconnected", () => {
+        if (spojeni && spojeni.zarizeni === zarizeni) { log("BLE: adaptér se odpojil."); konec("Adaptér se odpojil.", "chyba"); }
+      });
+    }
     const gatt = await zarizeni.gatt.connect();
     log("BLE: připojeno ke GATT, hledám služby…");
     let sluzby = [];
@@ -230,8 +235,8 @@ class BlePrenos extends Prenos {
 }
 
 class SerialPrenos extends Prenos {
-  async otevri() {
-    this.port = await navigator.serial.requestPort({ allowedBluetoothServiceClassIds: [SPP], filters: [{ bluetoothServiceClassId: SPP }] });
+  async otevri(znovu) {
+    this.port = znovu || await navigator.serial.requestPort({ allowedBluetoothServiceClassIds: [SPP], filters: [{ bluetoothServiceClassId: SPP }] });
     log("Sériový port vybrán: " + JSON.stringify(this.port.getInfo()));
     await this.port.open({ baudRate: 38400 });
     this.writer = this.port.writable.getWriter();
@@ -301,16 +306,20 @@ function vin(odp) {
 }
 
 // ---------------------------------------------------------------- průběh testu
-async function pripoj(typ) {
-  if (spojeni) return;
+let posledni = null, rucneOdpojeno = false, pripojuji = false, znovuCasovac = null;
+async function pripoj(typ, znovu) {
+  if (spojeni || pripojuji) return;
+  if (!znovu) rucneOdpojeno = false;
   if (typ === "ble" && !navigator.bluetooth) return stav("Tenhle prohlížeč neumí Bluetooth – otevři stránku v Chrome na Androidu.", "chyba");
   if (typ === "serial" && !navigator.serial) return stav("Klasický Bluetooth tu nejde (Chrome je moc starý?) – zkus BLE.", "chyba");
   const p = typ === "ble" ? new BlePrenos() : new SerialPrenos();
   try {
     stav("Připojuji…"); log("=== Připojení: " + (typ === "ble" ? "BLE" : "klasický Bluetooth (Serial)") + " · " + navigator.userAgent);
-    await p.otevri();
+    pripojuji = true;
+    try { await p.otevri(znovu); } finally { pripojuji = false; }
+    posledni = { typ, adapter: p.zarizeni || p.port };
     spojeni = p; viditelne(true);
-    try { zamek = await navigator.wakeLock.request("screen"); } catch (e) { log("Displej nejde držet rozsvícený: " + e.message); }
+    await drzDisplej();
     stav("Adaptér připojen, zkouším auto…");
     for (const [prikaz, cas] of [["ATZ", 5000], ["ATE0", 2000], ["ATL0", 2000], ["ATH0", 2000], ["ATS1", 2000], ["ATSP0", 2000]]) {
       log("> " + prikaz + "   < " + (await p.dotaz(prikaz, cas)).replace(/\n/g, " | "));
@@ -332,12 +341,31 @@ async function pripoj(typ) {
     const vinAuto = vin(vinOdp);
     if (platnyVin(vinAuto) && !platnyVin($("vin").value)) { $("vin").value = vinAuto; vinNacti(vinAuto, "auto (OBD)"); }
     stav("Čtu živá data…", "ok");
+    if (zaznam && !zaznam.hotovo) zapisRadek({}, znovu ? "adaptér znovu připojen" : "adaptér připojen");
     bezi = true; smycka(p);
   } catch (e) {
     log("CHYBA: " + e.name + ": " + e.message);
-    konec(e.name === "NotFoundError" ? "Nic nevybráno (nebo adaptér není vidět)." : "Chyba: " + e.message, "chyba");
+    const zprava = e.name === "NotFoundError" ? "Nic nevybráno (nebo adaptér není vidět)." : "Chyba: " + e.message;
+    if (spojeni === p) konec(zprava, "chyba"); else { stav(zprava, "chyba"); planujZnovu(); }
     try { await p.zavri(); } catch (x) {}
   }
+}
+async function drzDisplej() {         // zámek displeje Chrome po skrytí stránky sám pustí – při návratu znovu
+  if (zamek || !spojeni || document.hidden || !navigator.wakeLock) return;
+  try { zamek = await navigator.wakeLock.request("screen"); zamek.addEventListener("release", () => { zamek = null; }); }
+  catch (e) { log("Displej nejde držet rozsvícený: " + e.message); }
+}
+// Během záznamu se po výpadku (zamčený telefon, adaptér) připojuje sám ke stejnému adaptéru, dokud stránka je vidět.
+function planujZnovu() {
+  clearTimeout(znovuCasovac);
+  if (!posledni || rucneOdpojeno || !zaznam || zaznam.hotovo || spojeni) return;
+  znovuCasovac = setTimeout(async () => {
+    if (spojeni || rucneOdpojeno || !zaznam || zaznam.hotovo) return;
+    if (document.hidden) return planujZnovu();
+    stav("Znovu se připojuji k adaptéru…");
+    await pripoj(posledni.typ, posledni.adapter);
+    if (!spojeni) planujZnovu();
+  }, 3000);
 }
 async function smycka(p) {
   let n = 0, od = performance.now(), posledniNapeti = 0, kolo = 0;
@@ -443,7 +471,7 @@ $("bZaznam").onclick = async () => {
 };
 $("bZnacka").onclick = () => {
   if (!zaznam || zaznam.hotovo) return;
-  const c = zaznam.radky.filter(r => r[r.length - 1]).length + 1;
+  const c = zaznam.radky.filter(r => /^značka \d/.test(r[r.length - 1])).length + 1;
   zapisRadek({}, "značka " + c); log("📍 Značka " + c); zalohaTelefon();
   $("bZnacka").textContent = "📍 Značka " + c + " ✓"; setTimeout(() => { $("bZnacka").textContent = "📍 Značka"; }, 1500);
 };
@@ -461,7 +489,20 @@ $("bObnovit").onclick = async () => {
   if (await ulozNaDisk(z, true)) { try { localStorage.removeItem("obd_zaznam"); } catch (e) {} $("bObnovit").hidden = true; }
   $("bObnovit").disabled = false;
 };
-document.addEventListener("visibilitychange", () => { if (document.hidden) zalohaTelefon(); });
+// Zamčený telefon / jiná aplikace: Chrome stránku uspí a čtení stojí. Do záznamu se zapíše, kdy a jak dlouho.
+let skrytoOd = 0;
+document.addEventListener("visibilitychange", () => {
+  const nahrava = zaznam && !zaznam.hotovo;
+  if (document.hidden) {
+    skrytoOd = Date.now();
+    if (nahrava) { zapisRadek({}, "stránka na pozadí / telefon zamčený"); log("Stránka na pozadí – čtení stojí."); zalohaTelefon(); ulozNaDisk(zaznam, false); }
+  } else {
+    if (nahrava && skrytoOd) { const s = Math.round((Date.now() - skrytoOd) / 1000); zapisRadek({}, "zpět po " + s + " s – mezitím se nečetlo"); log("Zpět po " + s + " s."); }
+    skrytoOd = 0;
+    drzDisplej();
+    if (nahrava && !spojeni) planujZnovu();
+  }
+});
 try {                                                  // nedokončený záznam z minula (zavřená stránka, vybitý telefon)
   const z = JSON.parse(localStorage.getItem("obd_zaznam") || "null");
   if (z && z.radky && z.radky.length) { $("bObnovit").hidden = false; $("bObnovit").textContent = "Uložit nedokončený záznam na Disk (" + z.radky.length + " řádků, " + new Date(z.start).toLocaleString("cs-CZ") + ")"; }
@@ -473,6 +514,7 @@ async function konec(zprava, druh) {
   if (zamek) { try { await zamek.release(); } catch (e) {} zamek = null; }
   if (p) await p.zavri();
   stav(zprava || "Odpojeno", druh);
+  if (zaznam && !zaznam.hotovo && !rucneOdpojeno) { zapisRadek({}, "adaptér odpojen"); zalohaTelefon(); planujZnovu(); }
 }
 
 // ---------------------------------------------------------------- vůz podle VIN (stejný Apps Script jako VIN skener webu)
@@ -611,7 +653,7 @@ $("vinSoubor").onchange = e => { const f = e.target.files[0]; e.target.value = "
 
 $("bBle").onclick = () => pripoj("ble");
 $("bSerial").onclick = () => pripoj("serial");
-$("bOdpojit").onclick = () => { log("Odpojeno ručně."); konec("Odpojeno"); };
+$("bOdpojit").onclick = () => { rucneOdpojeno = true; clearTimeout(znovuCasovac); log("Odpojeno ručně."); konec("Odpojeno"); };
 $("bKopie").onclick = async () => {
   try { await navigator.clipboard.writeText(radky.join("\n")); $("bKopie").textContent = "Zkopírováno ✓"; }
   catch (e) { $("bKopie").textContent = "Kopírování nejde – udělej screenshot"; }
