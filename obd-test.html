@@ -84,6 +84,8 @@
   .kod span{color:var(--text-muted);}
   .mil{font-weight:700;padding:10px 12px;border-radius:12px;margin-top:10px;}
   .mil.sviti{background:var(--red-light);color:var(--red);} .mil.ok{background:var(--green-light);color:var(--green);}
+  .stavAuta{margin-top:8px;padding:10px 12px;border-radius:12px;font-size:15px;font-weight:700;text-align:center;background:var(--acc-light);color:var(--acc-dark);}
+  .stavAuta.zapalovani{background:#fffbeb;color:#92400e;}
   .sim{margin-top:10px;} .sim p{margin:4px 0;}
   .lbl{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--text-muted);margin-top:12px;}
   .lbl+.udaje{margin-top:4px;}
@@ -122,6 +124,7 @@
 
   <div class="karta">
     <div class="stav" id="stav">Nepřipojeno</div>
+    <div class="stavAuta" id="stavAuta" hidden></div>
     <button class="btn" id="bBle">Připojit (BLE)</button>
     <button class="btn druhy" id="bSerial">Připojit (klasický Bluetooth)</button>
     <button class="btn druhy" id="bOdpojit" hidden>Odpojit</button>
@@ -583,7 +586,7 @@ function zaznamNazev(z) {
 }
 function zalohaTelefon() {
   if (!zaznam) return;
-  try { localStorage.setItem("obd_zaznam", JSON.stringify({ start: zaznam.start.getTime(), vin: zaznam.vin, pidy: zaznam.pidy, radky: zaznam.radky, hotovo: zaznam.hotovo })); } catch (e) {}
+  try { localStorage.setItem("obd_zaznam", JSON.stringify({ start: zaznam.start.getTime(), vin: zaznam.vin, pidy: zaznam.pidy, ai: zaznam.ai, radky: zaznam.radky, hotovo: zaznam.hotovo })); } catch (e) {}
 }
 async function ulozNaDisk(z, konecny) {
   const token = adminToken(); if (!token) { ukazBranu(); return false; }
@@ -621,7 +624,7 @@ $("bZaznam").onclick = async () => {
       await ulozDoKarty(z.vin, z.sim, { typ: "jizda", soubor: soubor.nazev, url: soubor.url, zacatek: z.start.toISOString(),
         minut: Math.round((Date.now() - z.start) / 6000) / 10, radku: z.radky.length,
         znacky: z.radky.filter(r => /^značka \d/.test(r[r.length - 1])).length,
-        chyby_na_zacatku: kontrola ? [...kontrola.ulozene, ...kontrola.cekajici] : [],
+        chyby_na_zacatku: kontrola ? [...kontrola.ulozene, ...kontrola.cekajici] : [], ai: z.ai || [],
         ai_posledni: posl ? posl.veta + (posl.pokyn && posl.pokyn !== "nic" ? " | " + posl.pokyn : "") : "" }, null);
     }
     return;
@@ -683,6 +686,7 @@ async function konec(zprava, druh) {
   if (p) await p.zavri();
   stav(zprava || "Odpojeno", druh);
   $("bKznovu").hidden = $("bSmazat").hidden = true;
+  $("stavAuta").hidden = true; stavAuta = ""; stavKandidat = "";
   if (zaznam && !zaznam.hotovo && !rucneOdpojeno) { zapisRadek({}, "adaptér odpojen"); zalohaTelefon(); planujZnovu(); }
 }
 
@@ -864,12 +868,31 @@ function poKole(r) {
   const t = performance.now() / 1000;
   okno.push({ t, r }); while (okno.length && okno[0].t < t - OKNO_MAX) okno.shift();
   hlidejMeze(t, r);
+  urciStavAuta(t, r);
+}
+
+// Stav auta poznaný z dat: jen zapalování (otáčky 0) / motor běží, auto stojí / jede.
+// Změna platí, až drží 3 s; zapíše se do záznamu, AI ji dostane a hned posoudí.
+const STAVY_AUTA = { zapalovani: "🔑 Motor stojí, jen zapnuté zapalování", stoji: "⚙️ Motor běží, auto stojí", jede: "🚗 Auto jede" };
+let stavAuta = "", stavKandidat = "", stavOd = 0;
+function urciStavAuta(t, r) {
+  if (r["0C"] === undefined) return;
+  const ot = r["0C"], v = hodnoty["0D"] || 0;
+  const novy = ot < 100 ? "zapalovani" : v >= 3 ? "jede" : "stoji";
+  if (novy !== stavKandidat) { stavKandidat = novy; stavOd = t; }
+  if (novy === stavAuta || t - stavOd < (stavAuta ? 3 : 0)) return;
+  const prvni = !stavAuta; stavAuta = novy;
+  $("stavAuta").hidden = false; $("stavAuta").textContent = STAVY_AUTA[novy]; $("stavAuta").className = "stavAuta " + novy;
+  log("Stav auta: " + STAVY_AUTA[novy]);
+  if (zaznam && !zaznam.hotovo) zapisRadek({}, "STAV AUTA: " + STAVY_AUTA[novy].slice(3));
+  if (!prvni && typeof aiPoznamky !== "undefined") { aiPoznamky.push(casJizdy() + " STAV AUTA se změnil: " + STAVY_AUTA[novy].slice(3)); if (aiZap) aiHned = true; }
 }
 function rada(k, od) { return okno.filter(o => o.t >= od && o.r[k] !== undefined).map(o => o.r[k]); }
 function souhrnText(delka) {
   if (!okno.length) return "(zatím žádná data)";
   const konec = okno[okno.length - 1].t, od = konec - delka, usek = okno.filter(o => o.t >= od);
-  const r = ["Úsek " + Math.round(konec - usek[0].t) + " s, " + usek.length + " kol čtení, AI posuzuje každých " + aiInterval() + " s."];
+  const r = ["Stav auta teď: " + (stavAuta ? STAVY_AUTA[stavAuta].slice(3) : "neznámý") + ".",
+    "Úsek " + Math.round(konec - usek[0].t) + " s, " + usek.length + " kol čtení, AI posuzuje každých " + aiInterval() + " s."];
   for (const k of [...PORADI, "V"]) {
     const h = rada(k, od); if (!h.length) continue;
     const d = PIDY[k] ? PIDY[k].d : 1, n = PIDY[k] ? PIDY[k].n + " [" + PIDY[k].j + "]" : "napětí [V]";
@@ -957,6 +980,7 @@ async function aiPosud() {
     const sp = document.createElement("span"); sp.textContent = r.veta + (r.pokyn && r.pokyn !== "nic" ? " ➜ " + r.pokyn : "");
     const sm = document.createElement("small"); sm.textContent = r.poznamka || "";
     div.append(b, sp, sm); $("aiHist").prepend(div); while ($("aiHist").children.length > 15) $("aiHist").lastChild.remove();
+    if (zaznam && !zaznam.hotovo) zaznamAI({ kdo: "AI", stav: r.stav, veta: r.veta, pokyn: r.pokyn, poznamka: r.poznamka });
     if (zaznam && !zaznam.hotovo) zapisRadek({}, "AI " + STAV_CZ[r.stav] + ": " + r.veta + (r.pokyn ? " | pokyn: " + r.pokyn : "") + (r.poznamka ? " | " + r.poznamka : ""));
     log("AI [" + r.stav + "] " + r.veta + " | " + r.pokyn);
     if (zmena || otazka || r.stav === "stop") rekni([r.veta, r.pokyn && r.pokyn !== "nic" ? r.pokyn : ""].filter(Boolean).join(". "), otazka || r.stav === "stop");
@@ -979,11 +1003,18 @@ $("bAi").onclick = () => {
     aiPosledni = performance.now() - (aiInterval() - 3) * 1000;                             // první posouzení za ~3 s
   } else { $("aiVeta").textContent = "AI je vypnutá"; $("aiPokyn").textContent = ""; $("aiBox").className = "aiBox"; }
 };
+// Průběh AI za jízdu do karty vozu: odpovědi AI a poznámky/otázky mechanika s časem od začátku záznamu.
+// Stejná odpověď AI za sebou se nepíše znovu, jen se u ní zvýší „opakovano“.
+function zaznamAI(u) {
+  const a = zaznam.ai || (zaznam.ai = []), posl = a[a.length - 1];
+  if (u.kdo === "AI" && posl && posl.kdo === "AI" && posl.stav === u.stav && posl.pokyn === u.pokyn && posl.veta === u.veta) { posl.opakovano = (posl.opakovano || 1) + 1; return; }
+  if (a.length < 500) a.push(Object.assign({ t: casJizdy() }, u));
+}
 function aiPoslatPoznamku() {
   const t = $("aiPozn").value.trim(); if (!t) return;
   const otazka = /\?\s*$/.test(t);
   aiPoznamky.push(casJizdy() + " " + (otazka ? "OTÁZKA: " : "") + t);
-  if (zaznam && !zaznam.hotovo) zapisRadek({}, (otazka ? "OTÁZKA: " : "POZNÁMKA: ") + t);
+  if (zaznam && !zaznam.hotovo) { zapisRadek({}, (otazka ? "OTÁZKA: " : "POZNÁMKA: ") + t); zaznamAI({ kdo: "mechanik", [otazka ? "otazka" : "poznamka"]: t }); }
   log((otazka ? "Otázka: " : "Poznámka: ") + t);
   $("aiPozn").value = "";
   if (otazka && aiZap) aiHned = true;
