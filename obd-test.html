@@ -58,6 +58,8 @@
   .brana input:focus{outline:none;border-color:var(--acc);}
   .horni{display:flex;justify-content:space-between;align-items:center;font-size:13px;margin-bottom:4px;}
   .horni a,.horni button{color:var(--acc);font-weight:600;text-decoration:none;background:none;border:0;font-family:inherit;font-size:13px;cursor:pointer;min-height:44px;padding:0 4px;}
+  .lbl{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--text-muted);margin-top:12px;}
+  .lbl+.udaje{margin-top:4px;}
   .ulozeno{display:block;margin-top:10px;padding:10px 12px;border-radius:12px;background:var(--green-light);color:var(--green);
     font-size:14px;font-weight:600;text-decoration:none;}
   .ulozeno small{display:block;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;font-weight:500;margin-top:2px;}
@@ -115,7 +117,7 @@
     <input type="file" id="vinSoubor" accept="image/*" capture="environment" hidden>
     <div class="stav" id="vinStav" hidden></div>
     <div id="vinVysledek" hidden>
-      <div class="auto" id="vinAuto"></div>
+      <div class="lbl">Moje databáze</div><div class="auto" id="vinAuto" style="margin-top:2px"></div>
       <dl class="udaje" id="vinUdaje"></dl>
       <a class="ulozeno" id="tpSoubor" target="_blank" rel="noopener" hidden></a>
     </div>
@@ -376,13 +378,6 @@ $("bOdhlasit").onclick = async () => {
   if (token) { try { await gasPost({ akce: "admin_logout", token }); } catch (e) {} }
   ukazBranu();
 };
-function popisAuta(v) {
-  const motor = [];
-  const objem = parseFloat(String(v.obsah || "").replace(",", ".")); if (objem > 0) motor.push((objem / 1000).toFixed(1).replace(".", ",") + " l");
-  if (v.palivo) motor.push(v.palivo);
-  const kw = String(v.vykon || "").split("/")[0].trim(); if (kw) motor.push(kw + " kW");
-  return [[v.znacka, v.model].filter(Boolean).join(" "), motor.join(" ")].filter(Boolean).join(", ");
-}
 let vinPosledni = "";
 function vypisUdaje(el, pary) {
   el.innerHTML = "";
@@ -398,10 +393,7 @@ async function vinNacti(vinText, zdroj = "ručně") {
     return vinStav("⚠ Neplatný VIN" + (surovy ? " „" + surovy + "“" : "") + " – musí mít 17 znaků bez I, O, Q. Nic se neukládá.", "chyba");
   }
   $("vin").value = v; vinPosledni = v; vinStav("Ověřuji VIN v registru a ukládám TP…");
-  const [reg, vuz] = await Promise.all([
-    gas(GAS_URL + "?vin=" + encodeURIComponent(v)).catch(e => ({ error: e.message })),
-    obdVuz(v, zdroj)
-  ]);
+  const vuz = await obdVuz(v, zdroj);
   if (vinPosledni !== v) return;                       // mezitím zadán jiný VIN
   if (!vuz) return vinStav("Apps Script neodpověděl – zkus znovu.", "chyba");
   if (!vuz.ok) {
@@ -409,11 +401,12 @@ async function vinNacti(vinText, zdroj = "ručně") {
     return vinStav(vuz.neplatny ? "⚠ VIN " + v + " není platný (registr vozidel ho nezná). Zkontroluj ho – nic se neukládá."
                                 : "Registr: " + (vuz.chyba || "chyba") + " – zkus znovu.", "chyba");
   }
-  const d = reg && !reg.error ? reg : {};
-  $("vinAuto").textContent = popisAuta(d) || v;
-  vypisUdaje($("vinUdaje"), [["Typ", d.typ], ["Varianta", d.varianta], ["Karoserie", d.karoserie], ["Kód motoru", d.kodMotoru],
-    ["Objem", d.obsah && d.obsah + " cm³"], ["Výkon", d.vykon && d.vykon + " kW"], ["Palivo", d.palivo],
-    ["Rok", d.rok], ["Emise", d.emisniUroven], ["Pohon", d.pohon], ["Barva", d.barva]]);
+  const m = vuz.parovani || {};      // jen moje párování (Moje databáze); TP jde jen do souboru pro AI
+  $("vinAuto").textContent = m.nalezeno ? m.vozidlo : "Moje databáze: vůz nespárován";
+  vypisUdaje($("vinUdaje"), m.nalezeno
+    ? [["Kód motoru", m.kod_motoru], ["Rok pro párování", m.rok_pro_parovani ? m.rok_pro_parovani + (m.rok_zdroj ? " (" + m.rok_zdroj + ")" : "") : ""],
+       ["Další možné", (m.kandidati || []).join(" · ")]]
+    : [["Důvod", m.duvod || "nenalezeno"]]);
   $("vinVysledek").hidden = false;
   if (vuz.soubor) {
     vinStav("");
