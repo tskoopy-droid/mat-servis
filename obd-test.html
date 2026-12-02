@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>OBD test – Bluetooth</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#1e4e7c">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --acc:#1e4e7c;--acc-dark:#163a5c;--acc-light:#f1f6fb;--acc-mid:#bcd4e8;--brand-green:#7cb94a;
+    --text:#1e293b;--text-muted:#64748b;--border:#e2e8f0;
+    --bg:#f8fafc;--white:#fff;--green:#16a34a;--green-light:#f0fdf4;--red:#ef4444;--red-light:#fef2f2;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  [hidden]{display:none!important;}
+  body{background:var(--bg);color:var(--text);font-family:"Inter",sans-serif;
+    padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);}
+  .wrap{max-width:520px;margin:0 auto;padding:16px 16px 40px;}
+  h1{font-size:21px;font-weight:700;text-align:center;margin:6px 0 4px;}
+  h1+.linka{width:44px;height:3px;background:var(--acc);border-radius:2px;margin:6px auto 16px;}
+  .karta{background:var(--white);border:1px solid var(--border);border-radius:16px;padding:16px;margin-bottom:12px;
+    box-shadow:0 1px 3px rgba(15,23,42,.06);}
+  .karta h2{font-size:15px;font-weight:700;margin-bottom:8px;}
+  ol{padding-left:20px;font-size:14px;line-height:1.5;color:var(--text-muted);}
+  ol b{color:var(--text);}
+  .btn{display:flex;align-items:center;justify-content:center;width:100%;min-height:48px;border-radius:14px;border:0;
+    background:var(--acc);color:#fff;font-family:inherit;font-weight:700;font-size:16px;cursor:pointer;margin-top:8px;}
+  .btn.druhy{background:var(--white);color:var(--acc);border:1.5px solid var(--acc-mid);}
+  .btn:disabled{opacity:.5;cursor:default;}
+  .radek{display:flex;gap:8px;}
+  .radek .btn{flex:1;}
+  .stav{font-size:14px;font-weight:600;padding:10px 12px;border-radius:12px;background:var(--acc-light);color:var(--acc);text-align:center;}
+  .stav.ok{background:var(--green-light);color:var(--green);}
+  .stav.chyba{background:var(--red-light);color:var(--red);}
+  .dlazdice{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px;}
+  .dl{background:var(--acc-light);border-radius:14px;padding:12px;}
+  .dl .n{font-size:12px;color:var(--text-muted);font-weight:600;}
+  .dl .h{font-size:30px;font-weight:700;line-height:1.15;}
+  .dl .h small{font-size:14px;color:var(--text-muted);font-weight:600;margin-left:3px;}
+  .info{font-size:14px;line-height:1.6;margin-top:10px;word-break:break-all;}
+  .info b{font-weight:600;}
+  pre{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:11.5px;line-height:1.45;background:#0f172a;color:#e2e8f0;
+    border-radius:12px;padding:10px;max-height:340px;overflow:auto;white-space:pre-wrap;word-break:break-all;}
+  .muted{font-size:13px;color:var(--text-muted);line-height:1.5;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>OBD test – Bluetooth</h1><div class="linka"></div>
+
+  <div class="karta">
+    <h2>Postup</h2>
+    <ol>
+      <li>Adaptér <b>iCar Pro 2S</b> do OBD zásuvky, <b>zapalování zapnout</b> (nebo nastartovat).</li>
+      <li>V telefonu zapnout <b>Bluetooth</b>, stránku mít otevřenou v <b>Chrome</b>.</li>
+      <li>Dát <b>Připojit (BLE)</b> a v nabídce vybrat adaptér – u Vgate se v BLE obvykle jmenuje <b>IOS-Vlink</b> (případně V-LINK). Chrome se může zeptat na „Zařízení v okolí“ – povolit.</li>
+      <li>Když BLE nepůjde, zkusit <b>Klasický Bluetooth</b> (adaptér musí být spárovaný v nastavení telefonu, PIN 1234).</li>
+      <li>Po testu dát <b>Zkopírovat log</b> a poslat ho Claudovi.</li>
+    </ol>
+  </div>
+
+  <div class="karta">
+    <div class="stav" id="stav">Nepřipojeno</div>
+    <button class="btn" id="bBle">Připojit (BLE)</button>
+    <button class="btn druhy" id="bSerial">Připojit (klasický Bluetooth)</button>
+    <button class="btn druhy" id="bOdpojit" hidden>Odpojit</button>
+    <div class="dlazdice">
+      <div class="dl"><div class="n">otáčky</div><div class="h" id="vRpm">–<small>ot/min</small></div></div>
+      <div class="dl"><div class="n">rychlost</div><div class="h" id="vSpeed">–<small>km/h</small></div></div>
+      <div class="dl"><div class="n">teplota chladiva</div><div class="h" id="vTemp">–<small>°C</small></div></div>
+      <div class="dl"><div class="n">napětí (adaptér)</div><div class="h" id="vVolt">–<small>V</small></div></div>
+    </div>
+    <div class="info" id="info"></div>
+  </div>
+
+  <div class="karta">
+    <h2>Log</h2>
+    <pre id="log"></pre>
+    <div class="radek"><button class="btn druhy" id="bKopie">Zkopírovat log</button></div>
+    <p class="muted" style="margin-top:8px">Stránka do auta nic nezapisuje, jen čte. Displej drží rozsvícený, dokud je připojeno.</p>
+  </div>
+</div>
+
+<script>
+// Testovací stránka: spojení telefonu s adaptérem ELM327 (Vgate iCar Pro 2S) přímo z Chrome.
+// Zjistí, přes jakou službu BLE adaptér mluví, přečte VIN a živě otáčky / rychlost / teplotu. Vše loguje.
+const $ = id => document.getElementById(id);
+// známé služby BLE adaptérů ELM327 (Vgate, Veepeak, klony s čipem HM-10, OBDLink/vLinker…)
+const SLUZBY = [0xfff0, 0xffe0, 0x18f0, 0xffb0, 0xae00, "e7810a71-73ae-499d-8c15-faa9aef0c3f2",
+                "0000ff00-0000-1000-8000-00805f9b34fb"];
+const SPP = "00001101-0000-1000-8000-00805f9b34fb";   // klasický Bluetooth (sériový port)
+const radky = [];
+let spojeni = null, bezi = false, zamek = null;
+
+function log(t) {
+  const c = new Date().toLocaleTimeString("cs-CZ") + "." + String(new Date().getMilliseconds()).padStart(3, "0");
+  radky.push(c + "  " + t); if (radky.length > 500) radky.shift();
+  $("log").textContent = radky.join("\n"); $("log").scrollTop = $("log").scrollHeight;
+}
+function stav(t, druh = "") { $("stav").textContent = t; $("stav").className = "stav " + druh; }
+function viditelne(pripojeno) { $("bBle").hidden = $("bSerial").hidden = pripojeno; $("bOdpojit").hidden = !pripojeno; }
+
+// ---------------------------------------------------------------- přenos: společné „pošli příkaz, čekej na >“
+class Prenos {
+  constructor() { this.buf = ""; this.cekani = null; }
+  prijato(text) {
+    this.buf += text;
+    if (this.cekani && this.buf.includes(">")) { const c = this.cekani; this.cekani = null; c(this.buf); }
+  }
+  async dotaz(prikaz, cas = 3000) {
+    this.buf = "";
+    const odpoved = new Promise(hotovo => {
+      this.cekani = hotovo;
+      setTimeout(() => { if (this.cekani === hotovo) { this.cekani = null; hotovo(this.buf + "<ČAS VYPRŠEL>"); } }, cas);
+    });
+    await this.zapis(prikaz + "\r");
+    const r = await odpoved;
+    return r.replace(/>/g, "").replace(/\r/g, "\n").split("\n").map(s => s.trim())
+            .filter(s => s && s.toUpperCase() !== prikaz.toUpperCase()).join("\n");
+  }
+}
+
+class BlePrenos extends Prenos {
+  async otevri() {
+    const zarizeni = await navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: SLUZBY });
+    this.zarizeni = zarizeni;
+    log("Vybráno zařízení: " + (zarizeni.name || "(bez jména)") + " id " + zarizeni.id);
+    zarizeni.addEventListener("gattserverdisconnected", () => { log("BLE: adaptér se odpojil."); konec("Adaptér se odpojil.", "chyba"); });
+    const gatt = await zarizeni.gatt.connect();
+    log("BLE: připojeno ke GATT, hledám služby…");
+    let sluzby = [];
+    try { sluzby = await gatt.getPrimaryServices(); } catch (e) { log("BLE: getPrimaryServices: " + e.message); }
+    let zapisCh = null, cteniCh = null;
+    for (const s of sluzby) {
+      log("  služba " + s.uuid);
+      let ch = [];
+      try { ch = await s.getCharacteristics(); } catch (e) { log("    (charakteristiky nejdou: " + e.message + ")"); }
+      for (const c of ch) {
+        const p = c.properties, vl = ["read", "write", "writeWithoutResponse", "notify", "indicate"].filter(k => p[k]);
+        log("    charakteristika " + c.uuid + " [" + vl.join(", ") + "]");
+        if (!cteniCh && (p.notify || p.indicate)) cteniCh = c;
+        if (!zapisCh && (p.write || p.writeWithoutResponse) && (!cteniCh || c.service.uuid === cteniCh.service.uuid)) zapisCh = c;
+      }
+      if (zapisCh && cteniCh) break;
+    }
+    if (!zapisCh || !cteniCh) throw new Error("Adaptér nemá známou službu pro ELM327 (viz log). Pošli log Claudovi.");
+    log("BLE: zápis " + zapisCh.uuid + ", čtení " + cteniCh.uuid);
+    this.zapisCh = zapisCh; this.bezOdpovedi = !zapisCh.properties.write && zapisCh.properties.writeWithoutResponse;
+    const dekoder = new TextDecoder();
+    cteniCh.addEventListener("characteristicvaluechanged", e => this.prijato(dekoder.decode(e.target.value)));
+    await cteniCh.startNotifications();
+  }
+  async zapis(text) {
+    const data = new TextEncoder().encode(text);
+    for (let i = 0; i < data.length; i += 20) {         // BLE posílá po malých kouscích
+      const kus = data.slice(i, i + 20);
+      if (this.bezOdpovedi) await this.zapisCh.writeValueWithoutResponse(kus); else await this.zapisCh.writeValue(kus);
+    }
+  }
+  async zavri() { try { this.zarizeni.gatt.disconnect(); } catch (e) {} }
+}
+
+class SerialPrenos extends Prenos {
+  async otevri() {
+    this.port = await navigator.serial.requestPort({ allowedBluetoothServiceClassIds: [SPP], filters: [{ bluetoothServiceClassId: SPP }] });
+    log("Sériový port vybrán: " + JSON.stringify(this.port.getInfo()));
+    await this.port.open({ baudRate: 38400 });
+    this.writer = this.port.writable.getWriter();
+    const reader = this.port.readable.getReader(), dekoder = new TextDecoder();
+    this.reader = reader;
+    (async () => {
+      try { for (;;) { const { value, done } = await reader.read(); if (done) break; this.prijato(dekoder.decode(value)); } }
+      catch (e) { log("Serial: čtení skončilo: " + e.message); }
+    })();
+  }
+  async zapis(text) { await this.writer.write(new TextEncoder().encode(text)); }
+  async zavri() {
+    try { await this.reader.cancel(); } catch (e) {}
+    try { this.writer.releaseLock(); await this.port.close(); } catch (e) {}
+  }
+}
+
+// ---------------------------------------------------------------- OBD: rozbor odpovědí
+function bajty(odp, mode, pid) {     // „41 0C 0F A0“ → [0x0F, 0xA0]
+  const hex = odp.toUpperCase().split("\n").map(r => r.replace(/[^0-9A-F]/g, "")).join("");
+  const i = hex.indexOf(mode + pid); if (i < 0) return null;
+  const b = []; for (let k = i + 4; k + 1 < hex.length; k += 2) b.push(parseInt(hex.substr(k, 2), 16));
+  return b;
+}
+function vin(odp) {
+  const rad = odp.toUpperCase().split("\n").map(r => r.trim()).filter(Boolean);
+  let hex = "";
+  if (rad.some(r => /^[0-9A-F]:/.test(r))) {            // CAN, víc rámců: „0: 49 02 01 54 4D …“
+    hex = rad.filter(r => /^[0-9A-F]:/.test(r)).map(r => r.slice(2).replace(/[^0-9A-F]/g, "")).join("");
+    const i = hex.indexOf("490201"); hex = i >= 0 ? hex.slice(i + 6) : hex;
+  } else {                                              // starší protokoly: každý řádek „49 02 nn …“
+    hex = rad.map(r => r.replace(/[^0-9A-F]/g, "")).filter(r => r.startsWith("4902")).map(r => r.slice(6)).join("");
+  }
+  let t = ""; for (let k = 0; k + 1 < hex.length; k += 2) { const c = parseInt(hex.substr(k, 2), 16); if (c >= 32 && c < 127) t += String.fromCharCode(c); }
+  return t.replace(/[^A-HJ-NPR-Z0-9]/g, "").slice(-17);
+}
+
+// ---------------------------------------------------------------- průběh testu
+async function pripoj(typ) {
+  if (spojeni) return;
+  if (typ === "ble" && !navigator.bluetooth) return stav("Tenhle prohlížeč neumí Bluetooth – otevři stránku v Chrome na Androidu.", "chyba");
+  if (typ === "serial" && !navigator.serial) return stav("Klasický Bluetooth tu nejde (Chrome je moc starý?) – zkus BLE.", "chyba");
+  const p = typ === "ble" ? new BlePrenos() : new SerialPrenos();
+  try {
+    stav("Připojuji…"); log("=== Připojení: " + (typ === "ble" ? "BLE" : "klasický Bluetooth (Serial)") + " · " + navigator.userAgent);
+    await p.otevri();
+    spojeni = p; viditelne(true);
+    try { zamek = await navigator.wakeLock.request("screen"); } catch (e) { log("Displej nejde držet rozsvícený: " + e.message); }
+    stav("Adaptér připojen, zkouším auto…");
+    for (const [prikaz, cas] of [["ATZ", 5000], ["ATE0", 2000], ["ATL0", 2000], ["ATH0", 2000], ["ATS1", 2000], ["ATSP0", 2000]]) {
+      log("> " + prikaz + "   < " + (await p.dotaz(prikaz, cas)).replace(/\n/g, " | "));
+    }
+    const prvni = await p.dotaz("0100", 12000);
+    log("> 0100   < " + prvni.replace(/\n/g, " | "));
+    if (!bajty(prvni, "41", "00")) { stav("Adaptér odpovídá, ale auto ne. Zapnuté zapalování? (viz log)", "chyba"); }
+    const proto = await p.dotaz("ATDPN"); log("> ATDPN   < " + proto);
+    const napeti = await p.dotaz("ATRV"); log("> ATRV   < " + napeti);
+    const vinOdp = await p.dotaz("0902", 6000); log("> 0902   < " + vinOdp.replace(/\n/g, " | "));
+    $("info").innerHTML = "<b>VIN:</b> " + (vin(vinOdp) || "–") + "<br><b>Protokol:</b> " + proto + "<br><b>Adaptér:</b> " +
+                          (p.zarizeni ? (p.zarizeni.name || "") + " (BLE)" : "klasický Bluetooth");
+    stav("Čtu živá data…", "ok");
+    bezi = true; smycka(p);
+  } catch (e) {
+    log("CHYBA: " + e.name + ": " + e.message);
+    konec(e.name === "NotFoundError" ? "Nic nevybráno (nebo adaptér není vidět)." : "Chyba: " + e.message, "chyba");
+    try { await p.zavri(); } catch (x) {}
+  }
+}
+async function smycka(p) {
+  let n = 0, od = performance.now(), posledniNapeti = 0;
+  while (bezi && spojeni === p) {
+   try {
+    const rpm = bajty(await p.dotaz("010C"), "41", "0C");
+    const spd = bajty(await p.dotaz("010D"), "41", "0D");
+    const tep = bajty(await p.dotaz("0105"), "41", "05");
+    if (rpm && rpm.length >= 2) $("vRpm").firstChild.textContent = Math.round((rpm[0] * 256 + rpm[1]) / 4);
+    if (spd && spd.length >= 1) $("vSpeed").firstChild.textContent = spd[0];
+    if (tep && tep.length >= 1) $("vTemp").firstChild.textContent = tep[0] - 40;
+    n += 3;
+    if (performance.now() - posledniNapeti > 5000) {
+      posledniNapeti = performance.now();
+      const v = (await p.dotaz("ATRV")).replace(/[^0-9.]/g, ""); if (v) $("vVolt").firstChild.textContent = v.replace(".", ",");
+      const s = (performance.now() - od) / 1000;
+      log("živě: " + (n / s).toFixed(1).replace(".", ",") + " dotazů/s · otáčky " + $("vRpm").firstChild.textContent);
+      n = 0; od = performance.now();
+    }
+   } catch (e) {
+    log("CHYBA při čtení: " + e.name + ": " + e.message);
+    if (spojeni === p) konec("Spojení se přerušilo: " + e.message, "chyba");
+    return;
+   }
+  }
+}
+async function konec(zprava, druh) {
+  bezi = false;
+  const p = spojeni; spojeni = null; viditelne(false);
+  if (zamek) { try { await zamek.release(); } catch (e) {} zamek = null; }
+  if (p) await p.zavri();
+  stav(zprava || "Odpojeno", druh);
+}
+
+$("bBle").onclick = () => pripoj("ble");
+$("bSerial").onclick = () => pripoj("serial");
+$("bOdpojit").onclick = () => { log("Odpojeno ručně."); konec("Odpojeno"); };
+$("bKopie").onclick = async () => {
+  try { await navigator.clipboard.writeText(radky.join("\n")); $("bKopie").textContent = "Zkopírováno ✓"; }
+  catch (e) { $("bKopie").textContent = "Kopírování nejde – udělej screenshot"; }
+  setTimeout(() => { $("bKopie").textContent = "Zkopírovat log"; }, 2500);
+};
+if (!navigator.serial) $("bSerial").hidden = true;
+log("Připraveno. Bluetooth v prohlížeči: " + (navigator.bluetooth ? "ano" : "NE") + ", sériový port: " + (navigator.serial ? "ano" : "ne"));
+</script>
+</body>
+</html>
