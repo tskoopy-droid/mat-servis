@@ -828,6 +828,7 @@ async function kontrolaAuta(p, ulozit = true) {
     ukazKontrolu();
   }
   kontrolaText = kontrolaProAI(k);
+  if (typeof gemInfo === "function") gemInfo("Kontrola chyb hotová: " + kontrolaText.replace(/\n/g, "; "));
   if (ulozit && zaznam && !zaznam.hotovo) zapisRadek({}, "KONTROLA: " + kontrolaText.replace(/\n/g, " | "));
   if (ulozit) await ulozKontrolu(k, "kontrola");
   return k;
@@ -1131,13 +1132,14 @@ function gemZadani() {
   const auto = [$("vinAuto").textContent, platnyVin($("vin").value) ? "VIN " + platnyVin($("vin").value).slice(0, 11) + "******" : ""].filter(Boolean).join(", ");
   return "Jsi zkušený automechanik-diagnostik a kolega mechanika z malého autoservisu M&T Servis. Mluvíte spolu přes handsfree nebo sluchátka "
     + "během diagnostiky auta přes OBD (" + (rezim === "dilna" ? "teď v DÍLNĚ, auto stojí a mechanik zkouší věci u motoru" : "teď ZKUŠEBNÍ JÍZDA, mechanik řídí") + "). "
-    + "Mluv výhradně česky, tykej, přirozeně jako v rozhovoru, krátce (jedna až tři věty). Ptej se, když něčemu nerozumíš.\n\n"
+    + "Mluv VŽDY jen česky, nikdy anglicky (ani 'okay', 'got it'), tykej, přirozeně jako v rozhovoru, krátce (jedna až tři věty). "
+    + "Ptej se, když něčemu nerozumíš. Rozpoznaná řeč mechanika může mít chyby (bez diakritiky, 'tričko' místo 'klíček') – domysli rozumný význam.\n\n"
     + "Co víš a umíš:\n"
     + "- Auto: " + (auto || "zatím neznámé") + ". " + ($("aiPopis").value.trim() ? "Popis závady: " + $("aiPopis").value.trim() + ". " : "") + "\n"
     + "- Kontrola chyb na začátku: " + (kontrolaText ? kontrolaText.replace(/\n/g, "; ") : "zatím neproběhla") + "\n"
     + "- Data průběžně vyhodnocuje druhá AI. Její výsledky a hlášení pevných mezí dostaneš jako zprávu [HLÁŠENÍ] – řekni je mechanikovi hned, "
     + "vlastními slovy a krátce, ale pokyn, čísla, kódy a důvod zachovej přesně. Hlášení o přehřátí, nedobíjení a podobných mezích řekni jako první.\n"
-    + "- Zprávy [STAV] jen ber na vědomí a nic neříkej.\n"
+    + "- Zprávy [STAV] jen ber na vědomí a nic neříkej (nové informace o autě, kontrole chyb, stavu a režimu). Když se mechanik zeptá, použij je.\n"
     + "- Když se ptá, kolik co má (otáčky, teplota, napětí…), zavolej hodnoty a odpověz z nich. Na složitější otázky k průběhu dat nebo závadě "
     + "zavolej otazka_pro_ai, řekni jen 'moment, podívám se' a odpověď řekni, až přijde [HLÁŠENÍ].\n"
     + "- Co mechanik říká, se zapisuje s časem samo. Když jen komentuje, co dělá, stačí krátce potvrdit ('jo', 'dobře') nebo mlčet; "
@@ -1325,7 +1327,7 @@ function gemVyrokHotov(g) {
 }
 function gemRekl(g) {                                 // co řekla Gemini → do záznamu a karty
   const t = (g.gemText || "").replace(/\s+/g, " ").trim(); g.gemText = "";
-  if (!t) return;
+  if (!t || !/[\p{L}\d]/u.test(t)) return;          // „...“ a podobné nezapisovat
   log("🎧 Gemini: " + t);
   if (zaznam && !zaznam.hotovo) { zapisRadek({}, "GEMINI: " + t); zaznamAI({ kdo: "Gemini", veta: t }); }
 }
@@ -1361,11 +1363,22 @@ async function gemNastroj(g, nazev, a) {
   return "neznámý nástroj";
 }
 $("bGem").onclick = () => {
-  if (gem || gemPrenos) { gemPrenos = null; geminiStop(); return; }
+  if (gem || gemPrenos) { gemPrenos = null; gemObnovitPoNavratu = false; geminiStop(); return; }
   if (!window.AudioWorkletNode || !navigator.mediaDevices) { gemStav("Tenhle prohlížeč hlas neumí – použij Chrome."); return; }
   geminiStart();
 };
-document.addEventListener("visibilitychange", () => { if (document.hidden && gem) { gemPrenos = null; geminiStop("Hovor skončil – stránka šla na pozadí (zamčený telefon). Spusť ho znovu."); } });
+// Krátké skrytí (lišta s oznámeními, ztmavení) hovor neukončí. Po 45 s na pozadí se hovor ukončí (neplatit),
+// a když se stránka vrátí, sám se zase spustí.
+let gemSkrytiTimer = null, gemObnovitPoNavratu = false;
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) {
+    clearTimeout(gemSkrytiTimer);
+    if (gem || gemPrenos) gemSkrytiTimer = setTimeout(() => { if (document.hidden && (gem || gemPrenos)) { gemObnovitPoNavratu = true; gemPrenos = null; geminiStop("Hovor pozastaven – stránka je na pozadí. Po návratu se obnoví sám."); } }, 45000);
+  } else {
+    clearTimeout(gemSkrytiTimer);
+    if (gemObnovitPoNavratu && !gem) { gemObnovitPoNavratu = false; geminiStart(); }
+  }
+});
 // Změna stavu auta / režimu → Gemini ví (nic neříká)
 function gemInfo(text) { if (gem && gem.pripraven) gemPosli({ realtimeInput: { text: "[STAV] " + text } }); }
 
@@ -1512,6 +1525,7 @@ async function vinNacti(vinText, zdroj = "ručně") {
     $("tpSoubor").hidden = true;
     vinStav(vuz.chyba_ulozeni || "TP se na Disk neuložil.", "chyba");
   }
+  if (typeof gemInfo === "function") gemInfo("Auto podle VINu: " + $("vinAuto").textContent + ($("vinUdaje").textContent ? " (" + $("vinUdaje").textContent.replace(/\s+/g, " ").trim() + ")" : ""));
   log("VIN " + v + " (" + zdroj + "): " + $("vinAuto").textContent + " · TP " + (vuz.pocet || 0) + " údajů · " + (vuz.soubor ? vuz.soubor.nazev : "neuloženo"));
 }
 function zmensiFoto(soubor, max = 1600) {
