@@ -210,7 +210,7 @@
       <dl class="udaje" id="vinUdaje"></dl>
       <a class="ulozeno" id="tpSoubor" target="_blank" rel="noopener" hidden></a>
     </div>
-    <p class="muted" style="margin-top:8px">VIN se doplní sám po připojení k autu. Jinak ho napiš nebo vyfoť štítek / velký TP. Platný VIN = celý TP se uloží na Disk jako podklad pro AI (složka „OBD diagnostika – TP“, soubor podle VINu).</p>
+    <p class="muted" style="margin-top:8px">VIN se doplní sám po připojení k autu. Jinak ho napiš nebo vyfoť štítek / velký TP. Platný VIN = celý TP se uloží do karty vozu na Disku (složka „OBD diagnostika – karty vozů“, soubor podle VINu) – tam se připisují i kontroly, smazání chyb a jízdy.</p>
   </div>
 
   <div class="karta">
@@ -597,7 +597,7 @@ async function ulozNaDisk(z, konecny) {
     a.textContent = (konecny ? "✓ Záznam uložen na Disk" : "✓ Průběžně uloženo " + new Date().toLocaleTimeString("cs-CZ").slice(0, 5)) + " (" + z.radky.length + " řádků) ↗";
     b.textContent = r.soubor.nazev; $("zSoubor").append(a, b);
     log("Záznam na Disku: " + r.soubor.nazev + " (" + z.radky.length + " řádků)");
-    return true;
+    return r.soubor;
   } catch (e) { log("Záznam se na Disk neuložil: " + e.message); $("zStav").className = "stav chyba"; $("zStav").textContent = "Na Disk se nepovedlo uložit (" + e.message + ") – zkusím znovu, data jsou v telefonu."; return false; }
 }
 function ukazZaznam() {
@@ -614,7 +614,16 @@ $("bZaznam").onclick = async () => {
   if (zaznam && !zaznam.hotovo) {                     // ukončit
     zaznam.hotovo = true; clearInterval(zaznamCasovac); zalohaTelefon();
     $("zStav").className = "stav"; $("zStav").textContent = "Ukládám na Disk…"; ukazZaznam();
-    if (await ulozNaDisk(zaznam, true)) { $("zStav").className = "stav ok"; $("zStav").textContent = "Záznam ukončen a uložen."; try { localStorage.removeItem("obd_zaznam"); } catch (e) {} }
+    const soubor = await ulozNaDisk(zaznam, true);
+    if (soubor) {
+      $("zStav").className = "stav ok"; $("zStav").textContent = "Záznam ukončen a uložen."; try { localStorage.removeItem("obd_zaznam"); } catch (e) {}
+      const z = zaznam, posl = aiMinule[aiMinule.length - 1];
+      await ulozDoKarty(z.vin, z.sim, { typ: "jizda", soubor: soubor.nazev, url: soubor.url, zacatek: z.start.toISOString(),
+        minut: Math.round((Date.now() - z.start) / 6000) / 10, radku: z.radky.length,
+        znacky: z.radky.filter(r => /^značka \d/.test(r[r.length - 1])).length,
+        chyby_na_zacatku: kontrola ? [...kontrola.ulozene, ...kontrola.cekajici] : [],
+        ai_posledni: posl ? posl.veta + (posl.pokyn && posl.pokyn !== "nic" ? " | " + posl.pokyn : "") : "" }, null);
+    }
     return;
   }
   zaznam = { start: new Date(), vin: platnyVin($("vin").value), pidy: null, radky: [], ulozeno: 0, hotovo: false, sim: !!(spojeni && spojeni.sim) };
@@ -800,21 +809,28 @@ function ukazKontrolu() {
   $("kStav").textContent = k.chyba ? "Kontrola nedoběhla: " + k.chyba : "Zkontrolováno " + new Date(k.cas).toLocaleTimeString("cs-CZ").slice(0, 5) + (k.simulace ? " (simulace)" : "");
   $("bKznovu").hidden = !spojeni; $("bSmazat").hidden = !spojeni || !(k.ulozene.length || k.cekajici.length || k.kontrolka);
 }
-async function ulozKontrolu(k, druh) {
-  const d = new Date(), dv = x => String(x).padStart(2, "0");
-  const nazev = (k.simulace ? "SIM-" : "") + (k.vin || "BEZ-VIN") + "_" + d.getFullYear() + "-" + dv(d.getMonth() + 1) + "-" + dv(d.getDate()) + "_" + dv(d.getHours()) + "-" + dv(d.getMinutes()) + "-" + dv(d.getSeconds()) + "_" + druh.toUpperCase() + ".json";   // Apps Script bere jen velká písmena
+// Karta vozu na Disku (<VIN>.json): kontroly, smazání chyb a jízdy jako historie pod párováním a TP.
+async function ulozDoKarty(vin, sim, udalost, cil) {
   try {
-    const r = await gasPost({ akce: "obd_kontrola", token: adminToken(), nazev, json: JSON.stringify(k, null, 2) });
-    if (r && r.error === "bad_token") { ukazBranu("Přihlášení vypršelo, přihlas se znovu."); return; }
+    const r = await gasPost({ akce: "obd_karta", token: adminToken(), vin: vin || "", sim: !!sim, udalost });
+    if (r && r.error === "bad_token") { ukazBranu("Přihlášení vypršelo, přihlas se znovu."); return null; }
     if (!r || !r.ok) throw new Error((r && r.chyba) || "Apps Script neodpověděl");
-    $("kSoubor").hidden = false; $("kSoubor").href = r.soubor.url; $("kSoubor").innerHTML = "";
-    const a = document.createElement("span"), b = document.createElement("small");
-    a.textContent = (druh === "smazani" ? "✓ Smazání zapsáno na Disk" : "✓ Kontrola uložena na Disk") + " ↗"; b.textContent = r.soubor.nazev; $("kSoubor").append(a, b);
-    log("Na Disku: " + r.soubor.nazev);
+    if (cil) {
+      $(cil).hidden = false; $(cil).href = r.soubor.url; $(cil).innerHTML = "";
+      const a = document.createElement("span"), b = document.createElement("small");
+      a.textContent = { kontrola: "✓ Kontrola zapsána do karty vozu", smazani: "✓ Smazání zapsáno do karty vozu", jizda: "✓ Jízda zapsána do karty vozu" }[udalost.typ] + " ↗";
+      b.textContent = r.soubor.nazev; $(cil).append(a, b);
+    }
+    log("Karta vozu " + r.soubor.nazev + ": " + udalost.typ);
+    return r.soubor;
   } catch (e) {
-    log("Kontrola se na Disk neuložila: " + e.message);
-    $("kStav").className = "stav chyba"; $("kStav").textContent = "Na Disk se neuložilo: " + e.message;
+    log("Do karty vozu se nezapsalo: " + e.message);
+    if (cil === "kSoubor") { $("kStav").className = "stav chyba"; $("kStav").textContent = "Do karty vozu se nezapsalo: " + e.message; }
+    return null;
   }
+}
+async function ulozKontrolu(k, druh) {
+  return ulozDoKarty(k.vin || (k.pred && k.pred.vin), k.simulace, Object.assign({ typ: druh }, k), "kSoubor");
 }
 // Mazání chyb: jen s potvrzením, motor stojí (zapalování zapnuté); před i po se uloží na Disk a do záznamu.
 async function smazatChyby(zdroj = "tlačítko") {
