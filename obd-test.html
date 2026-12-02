@@ -62,7 +62,15 @@
   .brana input:focus{outline:none;border-color:var(--acc);}
   .horni{display:flex;justify-content:space-between;align-items:center;font-size:13px;margin-bottom:4px;}
   .horni a,.horni button{color:var(--acc);font-weight:600;text-decoration:none;background:none;border:0;font-family:inherit;font-size:13px;cursor:pointer;min-height:44px;padding:0 4px;}
-  #aiMozek,#aiHlas{font-size:14px;min-width:0;width:100%;}
+  #aiMozek,#aiInterval{font-size:14px;min-width:0;width:100%;}
+  .btn.velke{margin-top:10px;min-height:58px;font-size:17px;}
+  .dvoj{display:flex;gap:8px;margin-top:8px;}
+  .volba{flex:1;min-height:48px;border-radius:14px;border:1.5px solid var(--acc-mid);background:var(--white);color:var(--acc);font-family:inherit;font-weight:700;font-size:15px;cursor:pointer;}
+  .volba.akt{background:var(--acc);border-color:var(--acc);color:#fff;}
+  .logKarta summary{cursor:pointer;list-style:none;min-height:32px;display:flex;align-items:center;}
+  .logKarta summary::-webkit-details-marker{display:none;}
+  .logKarta summary h2::after{content:" ▾";color:var(--text-muted);font-weight:500;}
+  .logKarta[open] summary{margin-bottom:8px;}
   .aiBox{border-radius:14px;padding:14px;background:var(--acc-light);}
   .aiBox.v_poradku{background:var(--green-light);} .aiBox.podezrele{background:#fffbeb;} .aiBox.stop{background:var(--red-light);}
   .aiVeta{font-size:17px;font-weight:700;line-height:1.35;}
@@ -112,111 +120,11 @@
 
 <div class="wrap" id="aplikace" hidden>
   <div class="horni"><a href="admin.html">← Administrace</a><button id="bOdhlasit">Odhlásit</button></div>
-  <h1>OBD test – Bluetooth</h1><div class="linka"></div>
+  <h1>OBD diagnostika</h1><div class="linka"></div>
 
+  <!-- 1) Vůz -->
   <div class="karta">
-    <h2>Postup</h2>
-    <ol>
-      <li>Adaptér <b>iCar Pro 2S</b> do OBD zásuvky, <b>zapalování zapnout</b> (nebo nastartovat).</li>
-      <li>V telefonu zapnout <b>Bluetooth</b>, stránku mít otevřenou v <b>Chrome</b>.</li>
-      <li>Dát <b>Připojit (BLE)</b> a v nabídce vybrat adaptér – u Vgate se v BLE obvykle jmenuje <b>IOS-Vlink</b> (případně V-LINK). Chrome se může zeptat na „Zařízení v okolí“ – povolit.</li>
-      <li>Když BLE nepůjde, zkusit <b>Klasický Bluetooth</b> (adaptér musí být spárovaný v nastavení telefonu, PIN 1234).</li>
-      <li>Po testu dát <b>Zkopírovat log</b> a poslat ho Claudovi.</li>
-    </ol>
-  </div>
-
-  <div class="karta">
-    <div class="stav" id="stav">Nepřipojeno</div>
-    <div class="stavAuta" id="stavAuta" hidden></div>
-    <button class="btn" id="bBle">Připojit (BLE)</button>
-    <button class="btn druhy" id="bSerial">Připojit (klasický Bluetooth)</button>
-    <button class="btn druhy" id="bOdpojit" hidden>Odpojit</button>
-    <details class="sim" id="simBox">
-      <summary><span>🧪 Simulace bez auta (zkoušení z domu)</span></summary>
-      <p class="muted">Vymyšlená jízda: studený start, volnoběh, rozjezdy, stálá rychlost, brzdění motorem, zastávky. Záznam, meze i AI fungují jako s autem; soubory mají na začátku <b>SIM-</b>.</p>
-      <select id="simZavada" class="vyber" aria-label="Závada v simulaci">
-        <option value="">Bez závady</option>
-        <option value="prehrivani">Přehřívání (teplota poleze přes 110 °C)</option>
-        <option value="nedobiji">Nedobíjí (napětí klesá)</option>
-        <option value="chuda">Chudá směs (korekce plus)</option>
-        <option value="cukani">Cukání při zátěži</option>
-        <option value="volnobeh">Padá volnoběh</option>
-      </select>
-      <label class="zaskrt"><input type="checkbox" id="simStoji"> Motor stojí, jen zapnuté zapalování</label>
-      <button class="btn" id="bSim">Spustit simulaci</button>
-    </details>
-    <div class="dlazdice">
-      <div class="dl"><div class="n">otáčky</div><div class="h" id="vRpm">–<small>ot/min</small></div></div>
-      <div class="dl"><div class="n">rychlost</div><div class="h" id="vSpeed">–<small>km/h</small></div></div>
-      <div class="dl"><div class="n">teplota chladiva</div><div class="h" id="vTemp">–<small>°C</small></div></div>
-      <div class="dl"><div class="n">napětí (adaptér)</div><div class="h" id="vVolt">–<small>V</small></div></div>
-    </div>
-    <div class="info" id="info"></div>
-    <dl class="udaje" id="dalsi"></dl>
-  </div>
-
-  <div class="karta">
-    <h2>AI</h2>
-    <div class="aiBox" id="aiBox"><div class="aiVeta" id="aiVeta">AI je vypnutá</div><div class="aiPokyn" id="aiPokyn"></div><div class="aiProc" id="aiProc"></div></div>
-    <div class="mez" id="aiMez" hidden></div>
-    <button class="btn" id="bStart" style="margin-top:8px;min-height:56px;font-size:17px">▶ Spustit AI diagnostiku</button>
-    <div class="radek">
-      <select id="aiMozek" class="vyber" aria-label="Kdo diagnostikuje">
-        <option value="claude-opus-5-5" selected>🧠 Claude Opus</option>
-        <option value="claude-sonnet-5-5">🧠 Claude Sonnet (polovina ceny)</option>
-        <option value="deepseek">🧠 DeepSeek (levný)</option>
-      </select>
-      <select id="aiHlas" class="vyber" aria-label="Hlas">
-        <option value="gemini" selected>🎧 Gemini</option>
-        <option value="psani">✍ Bez hlasu</option>
-      </select>
-    </div>
-    <div class="radek">
-      <select id="aiInterval" class="vyber" aria-label="Jak často AI posuzuje">
-        <option value="30" selected>každých 30 s</option>
-      </select>
-    </div>
-    <div hidden><button id="bAi">AI</button><button id="bGem">Gemini</button></div>
-    <div class="stav" id="gemStav" hidden style="margin-top:8px"></div>
-    <select id="gemMic" class="vyber" hidden aria-label="Mikrofon"></select>
-    <label class="zaskrt"><input type="checkbox" id="aiNahlas" checked> Číst nahlas (bez Gemini, jen když se něco změní)</label>
-    <div class="vinRadek" style="margin-top:8px">
-      <input id="aiPozn" class="text" placeholder="Poznámka / otázka?" autocomplete="off">
-      <button class="btn druhy" id="bAiPozn" aria-label="Poslat">➤</button>
-    </div>
-    <input id="aiPopis" class="text" style="width:100%;margin-top:8px" placeholder="Popis závady (nepovinné)" autocomplete="off">
-    <div class="muted" id="aiCena" style="margin-top:8px"></div>
-    <div id="aiHist"></div>
-  </div>
-
-  <div class="karta">
-    <h2>Záznam</h2>
-    <div class="stav" id="zStav">Záznam se spustí sám po připojení adaptéru</div>
-    <div class="stav" id="uStav" hidden style="margin-top:8px"></div>
-    <div class="radek">
-      <button class="btn druhy" id="bZnacka" hidden>📍 Značka</button>
-      <button class="btn" id="bZaznam" hidden>● Úsek zvlášť</button>
-    </div>
-    <button class="btn druhy" id="bStahnout" hidden>Stáhnout CSV</button>
-    <button class="btn druhy" id="bObnovit" hidden>Uložit nedokončený záznam na Disk</button>
-    <a class="ulozeno" id="zSoubor" target="_blank" rel="noopener" hidden></a>
-    <a class="ulozeno" id="uSoubor" target="_blank" rel="noopener" hidden></a>
-    <p class="muted" style="margin-top:8px">Celá návštěva se nahrává sama od připojení: všechny měřené hodnoty s časem, AI, řeč, meze, poznámky. Ukládá se do karty vozu (JSON podle VINu, „OBD diagnostika – karty vozů“) průběžně každé 2 minuty a při odpojení. <b>● Úsek zvlášť</b> = vybraný kousek (např. jedna zkouška) navíc jako CSV („OBD diagnostika – jízdy“). <b>📍 Značka</b> = poznamenat okamžik (cuknutí, zvuk…). <b>Telefon nezamykat</b> a stránku nechat vepředu – zamčený telefon čtení zastaví (displej se sám nezhasne). Po odemčení se k adaptéru připojí sám a v záznamu bude vidět mezera.</p>
-  </div>
-
-  <div class="karta">
-    <h2>Kontrola auta</h2>
-    <div class="stav" id="kStav">Spustí se sama po připojení adaptéru</div>
-    <div id="kObsah"></div>
-    <div class="radek">
-      <button class="btn druhy" id="bKznovu" hidden>↻ Znovu</button>
-      <button class="btn druhy nebezpeci" id="bSmazat" hidden>🗑 Smazat chyby</button>
-    </div>
-    <a class="ulozeno" id="kSoubor" target="_blank" rel="noopener" hidden></a>
-  </div>
-
-  <div class="karta">
-    <h2>Vůz podle VIN</h2>
+    <h2>Vůz</h2>
     <div class="vinRadek">
       <input id="vin" maxlength="17" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="VIN (17 znaků)">
       <button class="btn druhy" id="bVinFoto" title="Vyfotit VIN" aria-label="Vyfotit VIN">📷</button>
@@ -231,14 +139,98 @@
       <dl class="udaje" id="vinUdaje"></dl>
       <a class="ulozeno" id="tpSoubor" target="_blank" rel="noopener" hidden></a>
     </div>
-    <p class="muted" style="margin-top:8px">VIN se doplní sám po připojení k autu. Jinak ho napiš nebo vyfoť štítek / velký TP. Platný VIN = celý TP se uloží do karty vozu na Disku (složka „OBD diagnostika – karty vozů“, soubor podle VINu) – tam se připisují i kontroly, smazání chyb a jízdy.</p>
+    <p class="muted" style="margin-top:8px">VIN se doplní sám z auta, nebo ho napiš či vyfoť. Párování a celý TP se uloží do karty vozu na Disku.</p>
   </div>
 
+  <!-- 2) Chyby -->
   <div class="karta">
-    <h2>Log</h2>
+    <h2>Kontrola auta</h2>
+    <div class="stav" id="kStav">Spustí se sama po připojení adaptéru</div>
+    <div id="kObsah"></div>
+    <div class="radek">
+      <button class="btn druhy" id="bKznovu" hidden>↻ Znovu</button>
+      <button class="btn druhy nebezpeci" id="bSmazat" hidden>🗑 Smazat chyby</button>
+    </div>
+    <a class="ulozeno" id="kSoubor" target="_blank" rel="noopener" hidden></a>
+  </div>
+
+  <!-- 3) Adaptér a záznam -->
+  <div class="karta">
+    <h2>Adaptér a záznam</h2>
+    <div class="stav" id="stav">Nepřipojeno</div>
+    <div class="stavAuta" id="stavAuta" hidden></div>
+    <button class="btn" id="bBle">Připojit adaptér (Bluetooth)</button>
+    <button class="btn druhy" id="bSerial">Připojit (klasický Bluetooth)</button>
+    <button class="btn druhy" id="bOdpojit" hidden>Odpojit a uložit návštěvu</button>
+    <div class="dlazdice">
+      <div class="dl"><div class="n">otáčky</div><div class="h" id="vRpm">–<small>ot/min</small></div></div>
+      <div class="dl"><div class="n">rychlost</div><div class="h" id="vSpeed">–<small>km/h</small></div></div>
+      <div class="dl"><div class="n">teplota chladiva</div><div class="h" id="vTemp">–<small>°C</small></div></div>
+      <div class="dl"><div class="n">napětí</div><div class="h" id="vVolt">–<small>V</small></div></div>
+    </div>
+    <div class="stav" id="zStav" style="margin-top:10px">Záznam se spustí sám po připojení</div>
+    <div class="stav" id="uStav" hidden style="margin-top:8px"></div>
+    <div class="radek">
+      <button class="btn druhy" id="bZnacka" hidden>📍 Značka</button>
+      <button class="btn druhy" id="bZaznam" hidden>● Úsek zvlášť</button>
+    </div>
+    <button class="btn druhy" id="bObnovit" hidden>Uložit nedokončený záznam na Disk</button>
+    <a class="ulozeno" id="zSoubor" target="_blank" rel="noopener" hidden></a>
+    <a class="ulozeno" id="uSoubor" target="_blank" rel="noopener" hidden></a>
+    <details class="sim" id="simBox">
+      <summary><span>🧪 Simulace bez auta</span></summary>
+      <p class="muted">Vymyšlená jízda: studený start, volnoběh, rozjezdy, stálá rychlost, brzdění motorem, zastávky. Karty mají na začátku <b>SIM</b>.</p>
+      <select id="simZavada" class="vyber" aria-label="Závada v simulaci">
+        <option value="">Bez závady</option>
+        <option value="prehrivani">Přehřívání</option>
+        <option value="nedobiji">Nedobíjí</option>
+        <option value="chuda">Chudá směs</option>
+        <option value="cukani">Cukání při zátěži</option>
+        <option value="volnobeh">Padá volnoběh</option>
+      </select>
+      <label class="zaskrt"><input type="checkbox" id="simStoji"> Motor stojí, jen zapnuté zapalování</label>
+      <button class="btn" id="bSim">Spustit simulaci</button>
+    </details>
+    <p class="muted" style="margin-top:8px">Celá návštěva se nahrává sama do karty vozu. <b>Telefon nezamykat</b> a stránku nechat vepředu – zamčený telefon čtení zastaví.</p>
+  </div>
+
+  <!-- 4) AI -->
+  <div class="karta">
+    <h2>AI diagnostika</h2>
+    <div class="aiBox" id="aiBox"><div class="aiVeta" id="aiVeta">AI je vypnutá</div><div class="aiPokyn" id="aiPokyn"></div><div class="aiProc" id="aiProc"></div></div>
+    <div class="mez" id="aiMez" hidden></div>
+    <button class="btn velke" id="bStart">▶ Spustit AI diagnostiku</button>
+    <div class="stav" id="gemStav" hidden style="margin-top:8px"></div>
+    <div class="dvoj">
+      <button class="volba akt" id="zvZarizeni">📱 Zařízení</button>
+      <button class="volba" id="zvHands">🎧 Handsfree</button>
+    </div>
+    <div class="radek">
+      <select id="aiMozek" class="vyber" aria-label="Kdo diagnostikuje">
+        <option value="claude-sonnet-5-5" selected>🧠 Sonnet</option>
+        <option value="claude-opus-5-5">🧠 Opus</option>
+        <option value="deepseek">🧠 DeepSeek</option>
+      </select>
+      <select id="aiInterval" class="vyber" aria-label="Jak často AI posuzuje">
+        <option value="30" selected>každých 30 s</option>
+      </select>
+    </div>
+    <div class="muted" id="aiCena" style="margin-top:8px"></div>
+    <div hidden><button id="bAi">AI</button><button id="bGem">Gemini</button><button id="bStahnout">CSV</button></div>
+  </div>
+
+  <!-- 5) Log -->
+  <details class="karta logKarta">
+    <summary><h2 style="display:inline">Technický log</h2></summary>
     <pre id="log"></pre>
     <div class="radek"><button class="btn druhy" id="bKopie">Zkopírovat log</button></div>
-    <p class="muted" style="margin-top:8px">Stránka do auta nic nezapisuje, jen čte. Displej drží rozsvícený, dokud je připojeno.</p>
+    <p class="muted" style="margin-top:8px">Stránka do auta nic nezapisuje, jen čte (kromě smazání chyb, které potvrdíš).</p>
+  </details>
+
+  <!-- 6) AI posouzení -->
+  <div class="karta">
+    <h2>AI posouzení</h2>
+    <div id="aiHist"><p class="muted">Zatím nic.</p></div>
   </div>
 </div>
 
@@ -591,8 +583,7 @@ async function pripoj(typ, znovu) {
     const proto = await p.dotaz("ATDPN"); log("> ATDPN   < " + proto); protokolText = proto;
     const napeti = await p.dotaz("ATRV"); log("> ATRV   < " + napeti);
     const vinOdp = await p.dotaz("0902", 6000); log("> 0902   < " + vinOdp.replace(/\n/g, " | "));
-    $("info").innerHTML = "<b>VIN:</b> " + (vin(vinOdp) || "–") + "<br><b>Protokol:</b> " + proto + "<br><b>Adaptér:</b> " +
-                          (p.sim ? "SIMULACE – vymyšlená data" : p.zarizeni ? (p.zarizeni.name || "") + " (BLE)" : "klasický Bluetooth");
+    log("Adaptér: " + (p.sim ? "SIMULACE – vymyšlená data" : p.zarizeni ? (p.zarizeni.name || "") + " (BLE)" : "klasický Bluetooth") + ", protokol " + proto);
     vinZAuta(vin(vinOdp));
     zacniZaznam();
     if (!znovu || !kontrola) { stav("Kontrola auta…"); await kontrolaAuta(p); }
@@ -662,8 +653,6 @@ function ukazHodnoty() {
   const dl = (id, pid) => { if (hodnoty[pid] !== undefined) $(id).firstChild.textContent = cislo(hodnoty[pid], PIDY[pid] ? PIDY[pid].d : 1); };
   dl("vRpm", "0C"); dl("vSpeed", "0D"); dl("vTemp", "05");
   if (hodnoty.V !== undefined) $("vVolt").firstChild.textContent = cislo(hodnoty.V, 1);
-  vypisUdaje($("dalsi"), PORADI.filter(k => !["0C", "0D", "05"].includes(k) && hodnoty[k] !== undefined)
-    .map(k => [PIDY[k].n, cislo(hodnoty[k], PIDY[k].d) + " " + PIDY[k].j]));
 }
 
 // ---------------------------------------------------------------- záznam
@@ -704,6 +693,8 @@ function kartaUdalost(z, soubor) {
     znacky: z.radky.filter(r => /^značka \d/.test(r[r.length - 1])).length,
     chyby_na_zacatku: kontrola ? [...kontrola.ulozene, ...kontrola.cekajici] : [], ai: z.ai,
     ai_posledni: posl ? posl.veta + (posl.pokyn && posl.pokyn !== "nic" ? " | " + posl.pokyn : "") : "",
+    diagnostik: $("aiMozek").value, ai_posouzeni: aiPocet, ai_cena_kc: Math.round(aiCelkem * 23 * 100) / 100,
+    hlas_cena_kc: Math.round(((gem ? gemKc(gem) : 0) + gemKcCelkem) * 100) / 100,
     data: kartaData(z) };
 }
 // Všechna měřená data do karty vozu: stejné sloupce jako CSV, čísla jako čísla, prázdné = null (v tom kole se nečetlo).
@@ -1141,7 +1132,7 @@ function hlidejMeze(t, r) {
     log("MEZ: " + x); mezeCekaji.push(casJizdy() + " " + x);
     $("aiMez").hidden = false; $("aiMez").textContent = "⚠ " + x;
     if (zaznam && !zaznam.hotovo) zapisRadek({}, "MEZ: " + x);
-    rekni(x, true);
+    rekni(x, true, true);
   }
 }
 
@@ -1165,13 +1156,22 @@ function cisloSlovy(n) {
   return r.filter(Boolean).join(" ");
 }
 function slovy(text) { return String(text).replace(/(?<![\p{L}\d,.])(\d{1,4})(?!\d|[,.]\d)/gu, (m, c) => cisloSlovy(Number(c)) + " (" + c + ")"); }   // kódy (P0300) a desetinná čísla nechá
-function rekni(text, vzdy) {
-  if (gem && gem.pripraven) { if (text && (vzdy || text !== mluviPosledni)) { mluviPosledni = text; gemPosli({ realtimeInput: { text: "[HLÁŠENÍ] " + slovy(text) } }); } return; }
-  if (!$("aiNahlas").checked || !window.speechSynthesis || !text) return;
-  if (!vzdy && text === mluviPosledni) return;
+// Mluví jen Gemini. Hlášení jdou do fronty: Gemini vždy dořekne, co říká, a až pak začne další (meze mají přednost).
+function rekni(text, vzdy, prednost) {
+  if (!text || !gem || (!vzdy && text === mluviPosledni)) return;
   mluviPosledni = text;
-  const u = new SpeechSynthesisUtterance(text); u.lang = "cs-CZ"; u.rate = 1.05;
-  speechSynthesis.speak(u);
+  const z = "[HLÁŠENÍ] " + slovy(text);
+  if (prednost) gem.fronta.unshift(z); else gem.fronta.push(z);
+  if (gem.fronta.length > 6) gem.fronta.splice(prednost ? 6 : 0, gem.fronta.length - 6);   // nehromadit staré
+  gemDalsi();
+}
+function gemDalsi() {
+  const g = gem;
+  if (!g || !g.pripraven || !g.fronta.length) return;
+  if (g.ceka && Date.now() - g.ceka < 30000) return;   // Gemini ještě odpovídá (pojistka 30 s)
+  if (gemMluvi() || g.vyrok) return;                    // mluví ona, nebo mechanik (rozpoznaná řeč, ne jen hluk)
+  g.ceka = Date.now();
+  gemPosli({ realtimeInput: { text: g.fronta.shift() } });
 }
 const STAV_CZ = { v_poradku: "v pořádku", sleduji: "sleduji", podezrele: "podezřelé", stop: "STOP" };
 async function aiPosud() {
@@ -1185,7 +1185,7 @@ async function aiPosud() {
       vin: platnyVin($("vin").value), data: souhrnText(delka),
       hlaseni: hl, poznamky: pozn, minule: aiMinule.slice(-4),
       system: ZADANI_JIZDA,
-      info: { protokol: protokolText, popis: $("aiPopis").value.trim(), kontrola: kontrolaText, hodnoty: [...podporovane].map(k => PIDY[k].n).join(", ") + ", napětí" } }) }, 90000);
+      info: { protokol: protokolText, kontrola: kontrolaText, hodnoty: [...podporovane].map(k => PIDY[k].n).join(", ") + ", napětí" } }) }, 90000);
     if (r && r.error === "bad_token") { ukazBranu("Přihlášení vypršelo, přihlas se znovu."); return; }
     if (!r || !r.ok) throw new Error((r && r.chyba) || "Apps Script neodpověděl");
     aiPocet++; aiCelkem += r.cena_usd || 0;
@@ -1200,7 +1200,7 @@ async function aiPosud() {
     const b = document.createElement("b"); b.textContent = casJizdy() + " · " + STAV_CZ[r.stav] + ": ";
     const sp = document.createElement("span"); sp.textContent = r.veta + (maPokyn ? " ➜ " + r.pokyn + (r.proc ? " (" + r.proc + ")" : "") : "");
     const sm = document.createElement("small"); sm.textContent = r.poznamka || "";
-    div.append(b, sp, sm); $("aiHist").prepend(div); while ($("aiHist").children.length > 15) $("aiHist").lastChild.remove();
+    div.append(b, sp, sm); const prazdne = $("aiHist").querySelector("p.muted"); if (prazdne) prazdne.remove(); $("aiHist").prepend(div); while ($("aiHist").children.length > 15) $("aiHist").lastChild.remove();
     if (zaznam && !zaznam.hotovo) zaznamAI({ kdo: "AI", stav: r.stav, veta: r.veta, pokyn: r.pokyn, proc: r.proc || "", poznamka: r.poznamka });
     if (zaznam && !zaznam.hotovo) zapisRadek({}, "AI " + STAV_CZ[r.stav] + ": " + r.veta + (r.pokyn ? " | pokyn: " + r.pokyn + (r.proc ? " – proč: " + r.proc : "") : "") + (r.poznamka ? " | " + r.poznamka : ""));
     log("AI [" + r.stav + "] " + r.veta + " | " + r.pokyn);
@@ -1232,15 +1232,6 @@ function zaznamAI(u) {
     if (u.kdo === "AI" && posl && posl.kdo === "AI" && posl.stav === u.stav && posl.pokyn === u.pokyn && posl.veta === u.veta) { posl.opakovano = (posl.opakovano || 1) + 1; continue; }
     if (a.length < 500) a.push(Object.assign({ t: delka(z) }, u));
   }
-}
-function aiPoslatPoznamku() {
-  const t = $("aiPozn").value.trim(); if (!t) return;
-  const otazka = /\?\s*$/.test(t);
-  aiPoznamky.push(casJizdy() + " " + (otazka ? "OTÁZKA: " : "") + t);
-  if (zaznam && !zaznam.hotovo) { zapisRadek({}, (otazka ? "OTÁZKA: " : "POZNÁMKA: ") + t); zaznamAI({ kdo: "mechanik", [otazka ? "otazka" : "poznamka"]: t }); }
-  log((otazka ? "Otázka: " : "Poznámka: ") + t);
-  $("aiPozn").value = "";
-  if (otazka && aiZap) aiHned = true;
 }
 
 // ---------------------------------------------------------------- hlas: Gemini Live (rozhovor přes handsfree / sluchátka)
@@ -1290,7 +1281,7 @@ function gemZadani() {
     + "Ptej se, když něčemu nerozumíš. Rozpoznaná řeč mechanika může mít chyby (bez diakritiky, 'tričko' místo 'klíček') – domysli rozumný význam. "
     + "Mechanik mluví česky. Když přepis vypadá jako jiný jazyk nebo nedává smysl (hluk v autě), nereaguj na obsah, nanejvýš se krátce zeptej 'Cos říkal?'.\n\n"
     + "Co víš a umíš:\n"
-    + "- Auto: " + (auto || "zatím neznámé") + ". " + ($("aiPopis").value.trim() ? "Popis závady: " + $("aiPopis").value.trim() + ". " : "") + "\n"
+    + "- Auto: " + (auto || "zatím neznámé") + ".\n"
     + "- Kontrola chyb na začátku: " + (kontrolaText ? kontrolaText.replace(/\n/g, "; ") : "zatím neproběhla") + "\n"
     + "- Data průběžně vyhodnocuje " + kdo + ". Jeho pokyny, odpovědi a hlášení pevných mezí dostaneš jako zprávu [HLÁŠENÍ] – řekni je mechanikovi hned, "
     + "vlastními slovy a krátce, ale pokyn, kódy a důvod zachovej přesně. Čísla jsou v hlášení napsaná slovy i číslicí – řekni je přesně tak (nezaokrouhluj, neměň). "
@@ -1299,7 +1290,7 @@ function gemZadani() {
     + "- Sám data nehodnoť, nedávej vlastní pokyny ani rady a nediagnostikuj. Jediná výjimka: když se mechanik ptá jen na hodnotu (kolik má teplota, otáčky, napětí), "
     + "zavolej hodnoty a přečti číslo.\n"
     + "- Každou otázku, požadavek nebo popis potíží od mechanika (co to může být, co mám udělat, proč, cuká to, smrdí to…) předej nástrojem otazka_pro_ai "
-    + "vlastními slovy mechanika, řekni jen 'moment, ptám se " + (kdo === "Claude" ? "Clauda" : "AI") + "' a odpověď řekni, až přijde [HLÁŠENÍ] (trvá to do půl minuty).\n"
+    + "vlastními slovy mechanika, řekni jen jednou 'moment, ptám se " + (kdo === "Claude" ? "Clauda" : "AI") + "' (neopakuj to, i když odpověď chvíli trvá) a odpověď řekni, až přijde [HLÁŠENÍ] (trvá to do půl minuty).\n"
     + "- Co mechanik říká, se zapisuje s časem samo. Když jen komentuje, co dělá, stačí krátce potvrdit ('jo', 'dobře') nebo mlčet; "
     + "důležitý okamžik ('teď to cuklo', 'teď mačkám hadici') označ nástrojem znacka.\n"
     + "- Chyby přečteš znovu nástrojem kontrola_chyb.\n"
@@ -1334,24 +1325,32 @@ function gemPrehraj(b64) {
   const zacatek = Math.max(g.ctxOut.currentTime + 0.05, g.casDalsi);
   src.start(zacatek); g.casDalsi = zacatek + buf.duration; g.outS += buf.duration;
   g.zdroje.add(src);
-  src.onended = () => { g.zdroje.delete(src); if (!g.zdroje.size) { g.tichoDo = performance.now() + 400; setTimeout(() => { if (gem === g) gemStav(); }, 450); } };
+  src.onended = () => { g.zdroje.delete(src); if (!g.zdroje.size) { g.tichoDo = performance.now() + 400; setTimeout(() => { if (gem === g) { gemStav(); gemDalsi(); } }, 450); } };
   gemStav();
 }
-async function gemMikrofony() {                       // po povolení mikrofonu: výběr (handsfree / sluchátka / telefon)
-  try {
-    const z = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === "audioinput");
-    const vyb = $("gemMic"), byl = vyb.value || (localStorage.getItem("obd_mic") || "");
-    vyb.innerHTML = ""; const o0 = document.createElement("option"); o0.value = ""; o0.textContent = "Mikrofon: výchozí (handsfree, když je připojené)"; vyb.append(o0);
-    for (const d of z) { if (!d.deviceId || d.deviceId === "default") continue; const o = document.createElement("option"); o.value = d.deviceId; o.textContent = "Mikrofon: " + (d.label || "zařízení"); vyb.append(o); }
-    vyb.value = [...vyb.options].some(o => o.value === byl) ? byl : ""; vyb.hidden = z.length < 2;
-  } catch (e) {}
+// Zvuk: 📱 Zařízení (mikrofon a reproduktor telefonu) / 🎧 Handsfree (Bluetooth sada auta nebo sluchátka) – mikrofon i výstup.
+let zvuk = "zarizeni";
+try { if (localStorage.getItem("obd_zvuk") === "hands") zvuk = "hands"; } catch (e) {}
+const HANDS_RE = /bluetooth|hands|headset|sluch|bt\b|airpods|buds|car|auto|sco|hfp/i;
+async function zvukovaZarizeni() {
+  if (zvuk !== "hands") return { mic: "", vystup: "" };
+  const z = await navigator.mediaDevices.enumerateDevices();
+  const mic = z.find(d => d.kind === "audioinput" && HANDS_RE.test(d.label));
+  const vystup = z.find(d => d.kind === "audiooutput" && HANDS_RE.test(d.label));
+  return { mic: mic ? mic.deviceId : "", vystup: vystup ? vystup.deviceId : "", micNazev: mic && mic.label, vystupNazev: vystup && vystup.label };
 }
-$("gemMic").onchange = () => { try { localStorage.setItem("obd_mic", $("gemMic").value); } catch (e) {} if (gem) { gemZnovu(gem, " (změna mikrofonu)"); } };
+function ukazZvuk() { $("zvZarizeni").classList.toggle("akt", zvuk === "zarizeni"); $("zvHands").classList.toggle("akt", zvuk === "hands"); }
+for (const [id, v] of [["zvZarizeni", "zarizeni"], ["zvHands", "hands"]]) $(id).onclick = () => {
+  if (zvuk === v) return;
+  zvuk = v; ukazZvuk(); try { localStorage.setItem("obd_zvuk", v); } catch (e) {}
+  if (gem) gemZnovu(gem, " (změna zvuku)");
+};
+ukazZvuk();
 async function geminiStart(znovu = false, bezDoplnku = false) {
   if (gem) return;
   const g = gem = { zdroje: new Set(), casDalsi: 0, tichoDo: 0, micS: 0, outS: 0, pripraven: false, startCas: Date.now(),
                     mluviOd: 0, vyrok: null, predzvuk: [], rmsHist: [], posilam: false, posledniHlas: 0, kcPred: 0, chyby: 0,
-                    znovu, handle: null, bezDoplnku, gemText: "" };
+                    znovu, handle: null, bezDoplnku, gemText: "", fronta: [], ceka: 0 };
   if (gemPrenos) { Object.assign(g, { kcPred: gemPrenos.kc, chyby: gemPrenos.chyby, handle: gemPrenos.handle }); gemPrenos = null; }
   gemStav();
   try {
@@ -1360,10 +1359,15 @@ async function geminiStart(znovu = false, bezDoplnku = false) {
     if (!j || !j.ok) throw new Error((j && j.chyba) || "Apps Script neodpověděl");
     if (gem !== g) return;
     g.ctxOut = new AudioContext({ sampleRate: 24000 });
-    const mic = $("gemMic").value;
-    g.stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true, ...(mic ? { deviceId: { exact: mic } } : {}) } });
+    const audioBase = { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true };
+    g.stream = await navigator.mediaDevices.getUserMedia({ audio: audioBase });          // povolení mikrofonu → pak jsou vidět názvy zařízení
+    if (zvuk === "hands") {
+      const zz = await zvukovaZarizeni();
+      if (zz.mic) { g.stream.getTracks().forEach(t => t.stop()); g.stream = await navigator.mediaDevices.getUserMedia({ audio: { ...audioBase, deviceId: { exact: zz.mic } } }); }
+      if (zz.vystup && g.ctxOut.setSinkId) { try { await g.ctxOut.setSinkId(zz.vystup); } catch (e) {} }
+      log("Zvuk handsfree: mikrofon " + (zz.micNazev || "výchozí (telefon ho přepne sám)") + ", výstup " + (zz.vystupNazev || "výchozí"));
+    }
     if (gem !== g) { g.stream.getTracks().forEach(t => t.stop()); return; }
-    gemMikrofony();
     g.ctxIn = new AudioContext();
     await g.ctxIn.audioWorklet.addModule(URL.createObjectURL(new Blob([NAHRAVAC], { type: "text/javascript" })));
     g.ws = new WebSocket(GEM_WS + "?access_token=" + encodeURIComponent(j.token));
@@ -1386,7 +1390,7 @@ async function geminiStart(znovu = false, bezDoplnku = false) {
         src.connect(uzel); g.src = src; g.uzel = uzel;
         if (!g.znovu) { gemPosli({ realtimeInput: { text: "(Hovor právě začal. Pozdrav jednou krátkou větou a řekni, co víš o autě a kontrole chyb.)" } }); log("Gemini: hovor začal."); }
         if (zaznam && !zaznam.hotovo && !g.znovu) zapisRadek({}, "HLAS: hovor s Gemini začal");
-        gemStav();
+        gemStav(); setTimeout(gemDalsi, 4000);              // hlášení z fronty až po pozdravu
       }
       if (z.sessionResumptionUpdate && z.sessionResumptionUpdate.resumable && z.sessionResumptionUpdate.newHandle) g.handle = z.sessionResumptionUpdate.newHandle;
       const sc = z.serverContent;
@@ -1395,7 +1399,7 @@ async function geminiStart(znovu = false, bezDoplnku = false) {
         if (sc.inputTranscription && sc.inputTranscription.text) gemZaznam(g, sc.inputTranscription.text);
         if (sc.outputTranscription && sc.outputTranscription.text) g.gemText += sc.outputTranscription.text;
         for (const p of (sc.modelTurn && sc.modelTurn.parts) || []) if (p.inlineData && p.inlineData.data) gemPrehraj(p.inlineData.data);
-        if (sc.turnComplete || sc.interrupted) gemRekl(g);
+        if (sc.turnComplete || sc.interrupted) { gemRekl(g); g.ceka = 0; setTimeout(gemDalsi, 300); }
       }
       if (z.toolCall && z.toolCall.functionCalls) {
         const odpovedi = [];
@@ -1416,9 +1420,11 @@ async function geminiStart(znovu = false, bezDoplnku = false) {
     if (gem === g) geminiStop("Gemini nejde spustit: " + (err.message || err));
   }
 }
+let gemKcCelkem = 0;                                  // cena hlasu za ukončené hovory (do karty vozu)
 function geminiStop(zprava = "", tise = false) {
   const g = gem; if (!g) return;
   gem = null;
+  if (!tise) gemKcCelkem += gemKc(g);
   clearInterval(g.obnova); clearTimeout(g.vyrokTimer); gemVyrokHotov(g); gemRekl(g);
   try { if (g.ws && g.ws.readyState <= 1) g.ws.close(1000); } catch (e) {}
   for (const s of g.zdroje) { try { s.stop(); } catch (e) {} }
@@ -1478,12 +1484,15 @@ function gemVyrokHotov(g) {
   const text = v ? v.text.replace(/\s+/g, " ").trim() : "";
   if (!text) return;
   const kdy = new Date(v.od);
-  const cizi = !/[áčďéěíňóřšťúůýž]/i.test(text) && /[ãõçñßąęłśźżëïöüâêîôû]|[^\u0000-\u024f]/i.test(text);   // jiný jazyk = nejspíš hluk
+  const slova = text.toLowerCase().split(/[^\p{L}]+/u).filter(Boolean);
+  const CIZI_SLOVA = ["estoy", "cosa", "que", "qué", "the", "you", "what", "und", "ich", "das", "está", "yes", "hello", "salut", "vous", "gente", "mais", "una", "uno", "per", "nein", "aber", "der", "die", "sie"];
+  const cizi = (!/[áčďéěíňóřšťúůýž]/i.test(text) && /[ãõçñßąęłśźżëïöüâêîôûèàòùì]|[^\u0000-\u024f]/i.test(text))
+    || (slova.length && slova.filter(w => CIZI_SLOVA.includes(w)).length * 2 >= slova.length);   // jiný jazyk = nejspíš hluk
   if (cizi) { log("🎙 (nesrozumitelné, nejspíš hluk): " + text); return; }
   log("🎙 " + casText(kdy) + " Ty: " + text);
   aiPoznamky.push(casOd(v.od) + " Mechanik řekl: " + text);
   if (zaznam && !zaznam.hotovo) { zapisRadek({}, "ŘEČ: " + text, kdy); zaznamAI({ kdo: "mechanik (hlas)", rec: text, cas: casText(kdy) }); }
-  setTimeout(() => { if (gem === g) gemStav(); }, 1500);
+  setTimeout(() => { if (gem === g) { gemStav(); gemDalsi(); } }, 1500);
 }
 function gemRekl(g) {                                 // co řekla Gemini → do záznamu a karty
   const t = (g.gemText || "").replace(/\s+/g, " ").trim(); g.gemText = "";
@@ -1528,24 +1537,18 @@ $("bStart").onclick = () => {
   if (bezi_diagnostika()) {
     if (gem || gemPrenos) $("bGem").click();
     if (aiZap) $("bAi").click();
-    $("aiNahlas").checked = $("aiHlas").value !== "gemini";
   } else {
     if (!aiZap) $("bAi").click();
-    if ($("aiHlas").value === "gemini") { $("aiNahlas").checked = false; if (!gem) geminiStart(); }
-    else $("aiNahlas").checked = true;
+    if (!gem) geminiStart();
   }
   ukazStart();
 };
-for (const id of ["aiMozek", "aiHlas"]) {
-  try { const v = localStorage.getItem("obd_" + id); if (v && [...$(id).options].some(o => o.value === v)) $(id).value = v; } catch (e) {}
-  $(id).addEventListener("change", () => { try { localStorage.setItem("obd_" + id, $(id).value); } catch (e) {} });
-}
+try { const v = localStorage.getItem("obd_mozek"); if (v && [...$("aiMozek").options].some(o => o.value === v)) $("aiMozek").value = v; } catch (e) {}
+$("aiMozek").addEventListener("change", () => { try { localStorage.setItem("obd_mozek", $("aiMozek").value); } catch (e) {} });
 setInterval(ukazStart, 1000);
 $("bGem").onclick = () => {
   if (gem || gemPrenos) {
     gemPrenos = null; gemObnovitPoNavratu = false; geminiStop();
-    $("aiNahlas").checked = false;                      // po ukončení hovoru ticho: AI dál jen píše na obrazovku
-    if (aiZap) gemStav("Hovor ukončen. AI dál hodnotí jen na obrazovce (vypnout: ⏸ Vypnout AI).");
     return;
   }
   if (!window.AudioWorkletNode || !navigator.mediaDevices) { gemStav("Tenhle prohlížeč hlas neumí – použij Chrome."); return; }
@@ -1574,8 +1577,6 @@ for (const [v, t] of [[30, "každých 30 s"], [45, "každých 45 s"], [60, "kaž
   const o = document.createElement("option"); o.value = v; o.textContent = t; $("aiInterval").append(o);
 }
 try { localStorage.removeItem("obd_rezim"); } catch (e) {}
-$("bAiPozn").onclick = aiPoslatPoznamku;
-$("aiPozn").onkeydown = e => { if (e.key === "Enter") aiPoslatPoznamku(); };
 if (!aiStart) aiStart = performance.now() / 1000;
 
 // ---------------------------------------------------------------- vůz podle VIN (stejný Apps Script jako VIN skener webu)
