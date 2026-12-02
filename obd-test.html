@@ -63,12 +63,6 @@
   .horni{display:flex;justify-content:space-between;align-items:center;font-size:13px;margin-bottom:4px;}
   .horni a,.horni button{color:var(--acc);font-weight:600;text-decoration:none;background:none;border:0;font-family:inherit;font-size:13px;cursor:pointer;min-height:44px;padding:0 4px;}
   #aiMozek,#aiHlas{font-size:14px;min-width:0;width:100%;}
-  .rezim{display:flex;gap:0;margin-bottom:10px;border:1.5px solid var(--acc-mid);border-radius:14px;overflow:hidden;}
-  .rez{flex:1;min-height:46px;border:0;background:var(--white);color:var(--acc);font-family:inherit;font-weight:700;font-size:15px;cursor:pointer;}
-  .rez.akt{background:var(--acc);color:#fff;}
-  .chipy{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;}
-  .chip{min-height:40px;padding:0 12px;border-radius:20px;border:1.5px solid var(--acc-mid);background:var(--white);color:var(--acc);font-family:inherit;font-size:14px;font-weight:600;cursor:pointer;}
-  .chip.zap{background:var(--acc);color:#fff;border-color:var(--acc);}
   .aiBox{border-radius:14px;padding:14px;background:var(--acc-light);}
   .aiBox.v_poradku{background:var(--green-light);} .aiBox.podezrele{background:#fffbeb;} .aiBox.stop{background:var(--red-light);}
   .aiVeta{font-size:17px;font-weight:700;line-height:1.35;}
@@ -163,19 +157,13 @@
 
   <div class="karta">
     <h2>AI</h2>
-    <div class="rezim" role="group" aria-label="Režim">
-      <button class="rez akt" id="rJizda">🚗 Jízda</button><button class="rez" id="rDilna">🔧 Dílna</button>
-    </div>
-    <div id="dilnaBox" hidden>
-      <div class="lbl" style="margin-top:10px">Sledovat v dílně (méně = rychleji)</div>
-      <div class="chipy" id="dilnaHodnoty"></div>
-    </div>
     <div class="aiBox" id="aiBox"><div class="aiVeta" id="aiVeta">AI je vypnutá</div><div class="aiPokyn" id="aiPokyn"></div><div class="aiProc" id="aiProc"></div></div>
     <div class="mez" id="aiMez" hidden></div>
     <button class="btn" id="bStart" style="margin-top:8px;min-height:56px;font-size:17px">▶ Spustit AI diagnostiku</button>
     <div class="radek">
       <select id="aiMozek" class="vyber" aria-label="Kdo diagnostikuje">
         <option value="claude-opus-5-5" selected>🧠 Claude Opus</option>
+        <option value="claude-sonnet-5-5">🧠 Claude Sonnet (polovina ceny)</option>
         <option value="deepseek">🧠 DeepSeek (levný)</option>
       </select>
       <select id="aiHlas" class="vyber" aria-label="Hlas">
@@ -599,7 +587,6 @@ async function pripoj(typ, znovu) {
       log("Auto podporuje (" + podporovane.size + " hodnot): " + [...podporovane].map(k => PIDY[k].n).join(", "));
       const jine = [...umi].filter(x => !PORADI.some(k => pidOf(k) === x) && !/^(00|20|40|60|80|A0|C0|01|02|12|13|1C|1D|1E|21|30|31|41|4D|4E|4F|50|51|5F|63|A6)$/.test(x));
       if (jine.length) log("Auto má i další hodnoty, které zatím nečtu: " + jine.map(x => "01" + x).join(" "));
-      ukazDilnaHodnoty();
     }
     const proto = await p.dotaz("ATDPN"); log("> ATDPN   < " + proto); protokolText = proto;
     const napeti = await p.dotaz("ATRV"); log("> ATRV   < " + napeti);
@@ -643,9 +630,8 @@ async function smycka(p) {
     if (kontrolaBezi) { await new Promise(r => setTimeout(r, 200)); continue; }
     const rychle = rychleHodnoty();
     const pomale = PORADI.filter(k => !rychle.includes(k) && podporovane.has(k) && !rychle.some(r => pidOf(r) === pidOf(k)));
-    const vyber = rezim === "dilna" ? PORADI.filter(k => (dilnaVyber.has(k) || k === "0C") && podporovane.has(k)) : [];
-    let klice = vyber.length > 1 ? vyber : rychle;
-    if (!(vyber.length > 1) && pomale.length) { klice = [...klice, pomale[kolo % pomale.length], pomale[(kolo + 1) % pomale.length]]; kolo += 2; }
+    let klice = rychle;
+    if (pomale.length) { klice = [...klice, pomale[kolo % pomale.length], pomale[(kolo + 1) % pomale.length]]; kolo += 2; }
     const radek = {}, dotazy = [...new Set(klice.map(pidOf))];
     for (const pid of dotazy) {
       const b = bajty(await p.dotaz("01" + pid), "41", pid); n++;
@@ -714,7 +700,7 @@ function zalohaTelefon() {
 function kartaUdalost(z, soubor) {
   const posl = z.ai.filter(a => a.kdo === "AI").pop();
   return { typ: z.druh === "usek" ? "usek" : "jizda", id: soubor.nazev, soubor: z.druh === "usek" ? soubor.nazev : null, url: soubor.url || null, zacatek: z.start.toISOString(),
-    minut: Math.round((Date.now() - z.start) / 6000) / 10, radku: z.radky.length, probiha: !z.hotovo, rezim,
+    minut: Math.round((Date.now() - z.start) / 6000) / 10, radku: z.radky.length, probiha: !z.hotovo,
     znacky: z.radky.filter(r => /^značka \d/.test(r[r.length - 1])).length,
     chyby_na_zacatku: kontrola ? [...kontrola.ulozene, ...kontrola.cekajici] : [], ai: z.ai,
     ai_posledni: posl ? posl.veta + (posl.pokyn && posl.pokyn !== "nic" ? " | " + posl.pokyn : "") : "",
@@ -1092,8 +1078,7 @@ function rada(k, od) { return okno.filter(o => o.t >= od && o.r[k] !== undefined
 function souhrnText(delka) {
   if (!okno.length) return "(zatím žádná data)";
   const konec = okno[okno.length - 1].t, od = konec - delka, usek = okno.filter(o => o.t >= od);
-  const r = ["Režim: " + (rezim === "dilna" ? "DÍLNA – auto stojí v dílně, mechanik zkouší u motoru" : "JÍZDA – zkušební jízda") + ".",
-    "Stav auta teď: " + (stavAuta ? STAVY_AUTA[stavAuta].slice(3) : "neznámý") + ".",
+  const r = [    "Stav auta teď: " + (stavAuta ? STAVY_AUTA[stavAuta].slice(3) : "neznámý") + ".",
     "Úsek " + Math.round(konec - usek[0].t) + " s, " + usek.length + " kol čtení, AI posuzuje každých " + aiInterval() + " s."];
   for (const k of [...PORADI, "V"]) {
     const h = rada(k, od); if (!h.length) continue;
@@ -1105,7 +1090,7 @@ function souhrnText(delka) {
   // Když je hodnot hodně, krok se zvětší, aby se vše vešlo do zadání (Apps Script bere nejvýš 12 000 znaků).
   const souhrn = r.join("\n");
   const klice = [...PORADI, "V"].filter(k => { const h = usek.filter(o => o.r[k] !== undefined).map(o => o.r[k]); return h.length && Math.max(...h) !== Math.min(...h); });
-  for (const krok of rezim === "dilna" ? [0.5, 1, 2, 3, 5] : [1, 2, 3, 5, 10]) {
+  for (const krok of [1, 2, 3, 5, 10]) {
     const sek = new Map();
     for (const o of usek) { const b = Math.floor((o.t - usek[0].t) / krok); sek.set(b, Object.assign(sek.get(b) || {}, o.r)); }
     const t = ["", "Průběh po " + cislo(krok, krok < 1 ? 1 : 0) + " s (t v sekundách od začátku úseku; jen hodnoty, které se mění):",
@@ -1162,10 +1147,9 @@ function hlidejMeze(t, r) {
 
 let aiZap = false, aiBezi = false, aiPosledni = 0, aiHned = false, aiMinule = [], aiCelkem = 0, aiPocet = 0, aiStart = 0;
 const aiPoznamky = [];
-// Zadání pro DeepSeek (posílá se do Apps Scriptu; pojistka 80 km/h je v Apps Scriptu vždy).
-const ZADANI_JIZDA = "Jsi zkušený automechanik-diagnostik v malém autoservisu. Živě sleduješ data z OBD (adaptér ELM327) během měření. Pravidelně (podle nastavení mechanika každých 5 až 60 sekund) dostaneš shrnutí posledního úseku dat a krátce ho posoudíš. Délku úseku a interval najdeš na začátku dat.\n\nCo víš o datech:\n- Je to jen standardní emisní OBD (hlavně motor), čte se z telefonu. Celé kolo hodnot trvá zhruba sekundu, pomalejší hodnoty (teploty, tlaky, MAF, korekce) se čtou na střídačku po několika sekundách. Rychlé děje nemusí být vidět.\n- Okamžité meze (teplota, napětí, korekce, volnoběh) hlídá program sám a jeho hlášení dostaneš. Neopakuj je doslova, ale zohledni je.\n- Některé hodnoty u starších aut neznamenají to, co název říká (např. „plyn“ u dieselu může stát na jedné hodnotě). Hodnotu, která se vůbec nemění, neber jako závadu.\n- Normální hodnoty se liší podle motoru. Přednostně porovnávej auto samo se sebou: volnoběh proti zátěži, trend v čase, chování při změně zátěže. Konkrétní hodnoty výrobce si nevymýšlej.\n- „Moje databáze“ je párování vozu v katalogu dílů; karoserie, výbava a některé údaje se od TP mohou lišit, pro tento konkrétní vůz platí TP.\n\nPravidla:\n- Nedělej závěry ani jistou diagnózu. Když něco nesedí, dej stav „podezrele“ a řekni, co sledovat nebo udělat dál.\n- Měření probíhá při ZKUŠEBNÍ JÍZDĚ, mechanik řídí. Pokyn smí být jen to, co jde bezpečně udělat za volantem: drž rychlost / otáčky, zrychli plynule, plný plyn na třetí stupeň od 1500 do 3000 otáček (jen kde je to bezpečné), podřaď, brzdi motorem, pusť plyn a nech dojet, zapni nebo vypni klimatizaci či světla, zastav na bezpečném místě a nech běžet volnoběh, nebo „nic“. Nikdy nepiš, ať se dívá na obrazovku nebo čte hodnoty.\n- Na začátku dat je „Stav auta teď“. Když motor STOJÍ a je jen zapnuté zapalování, nejde o jízdu: nulové otáčky a rychlost nejsou závada a pokyn smí být jen u stojícího auta (nastartuj, sešlápni pomalu plyn až na doraz a pusť, vypni zapalování na deset sekund a zapni, zapni spotřebiče, nic). Hlídej napětí baterie (pod 12 voltů řekni). Když motor běží a auto stojí, pokyny pro stání (nech volnoběh, zvyš otáčky na 2000 a drž, zapni klimatizaci, rozjeď se).\n- RYCHLOST NEJVÝŠ 80 KM/H: nikdy nechtěj jet rychleji než 80 km/h, ani nepřímo (vytočit stupeň, dálnice, „rozjeď se naplno“). Zrychlení a zátěž dělej na nižších stupních do 80 km/h; když auto jede přes 80, pokyn je zpomalit nebo „nic“.\n- Ke každému pokynu (kromě „nic“) napiš do „proc“ krátce, proč to má mechanik udělat – co tím ověříš nebo co hledáš (např. „při zátěži se ukáže, jestli turbo dodá plnicí tlak“). Nejvýš 15 slov, čte se nahlas hned po pokynu.\n- Nikdy za jízdy nepiš pokyn sahat pod kapotu, na hadice, konektory nebo díly. Když je potřeba taková kontrola, dej ji do „poznamka“ jako „po zastavení: …“ a v pokynu nech jízdní krok nebo „nic“.\n- Řízení a provoz mají vždy přednost. Pokyny krátké. Nikdy nenavrhuj mazání chyb ani zásahy do řídicích jednotek.\n- Když se od minula nic podstatného nezměnilo, vrať přesně stejný stav i pokyn jako minule (program pak mlčí).\n- Když je v poznámce mechanika „OTÁZKA:“, odpověz na ni ve „veta“ stručně podle dat (stav nastav jako jindy).\n- „veta“ se čte nahlas: česky, nejvýš 15 slov, čísla slovy nebo číslicí, bez zkratek a značek jednotek (piš „stupňů“, „voltu“, „otáček“).\n\nStavy: \"v_poradku\" | \"sleduji\" | \"podezrele\" | \"stop\" (stop = něco vážného – pokyn: zastav na bezpečném místě).\n\nOdpověz jen jedním json objektem v tomto tvaru:\n{\"stav\": \"sleduji\", \"veta\": \"Motor se zahřívá, korekce zatím v normě.\", \"pokyn\": \"na zastávce nech volnoběh\", \"proc\": \"na teplém volnoběhu uvidím, jestli otáčky drží a korekce se ustálí\", \"poznamka\": \"Volnoběh 810 ot/min stabilní, zatížení 15 %, MAF 12 g/s.\"}\n- \"pokyn\": krátce a jen za volantem, např. \"drž 2500 otáček 10 sekund\", \"na trojku plný plyn od 1500 do 3000 otáček\", \"pusť plyn a brzdi motorem\", \"na zastávce nech volnoběh\", \"nic\".\n- \"poznamka\": jedna technická věta do protokolu.";
-const ZADANI_DILNA = "\n\nREŽIM DÍLNA – má přednost před pravidly o jízdě výše:\n- Auto stojí v dílně, nejede. Motor běží, nebo je jen zapnuté zapalování. Mechanik je u auta a zkouší věci rukama.\n- Pokyn smí být i pod kapotou: zmáčkni nebo uvolni hadici, hýbej konektorem nebo kabelem, odpoj a připoj konektor (jen při vypnutém zapalování), zapni a vypni spotřebiče (světla, ventilátor topení, klimatizace), sešlápni plyn, zvyš otáčky na 2000 a drž, nastartuj, vypni motor, vypni zapalování na deset sekund. Nic o jízdě.\n- Bezpečnost: nikdy nesahat na točící se díly (řemen, ventilátor) ani na horké části výfuku a turba; u běžícího motoru to v pokynu připomeň, když je to blízko.\n- Čtou se jen vybrané hodnoty a rychleji, průběh je po půl sekundě. Když mechanik napíše, co právě dělá („teď mačkám hadici“, „hýbu konektorem MAP“), hledej v průběhu kolem toho času skok nebo změnu a řekni, jestli se něco stalo.\n- Postupuj krok za krokem: jeden úkon, vyhodnoť, další. Ke každému pokynu „proc“.\n";
-function aiInterval() { return Math.max(30, Number($("aiInterval").value) || 30); }   // jízda i dílna nejméně 30 s (otázka a úkon v dílně hned)
+// Zadání pro diagnostika (Claude / DeepSeek) – posílá se do Apps Scriptu, takže se ladí bez vkládání do GAS.
+const ZADANI_JIZDA = "Jsi zkušený automechanik-diagnostik v malém autoservisu. Živě sleduješ data z OBD (adaptér ELM327) během měření. Pravidelně (podle nastavení mechanika každých 5 až 60 sekund) dostaneš shrnutí posledního úseku dat a krátce ho posoudíš. Délku úseku a interval najdeš na začátku dat.\n\nCo víš o datech:\n- Je to jen standardní emisní OBD (hlavně motor), čte se z telefonu. Celé kolo hodnot trvá zhruba sekundu, pomalejší hodnoty (teploty, tlaky, MAF, korekce) se čtou na střídačku po několika sekundách. Rychlé děje nemusí být vidět.\n- Okamžité meze (teplota, napětí, korekce, volnoběh) hlídá program sám a jeho hlášení dostaneš. Neopakuj je doslova, ale zohledni je.\n- Některé hodnoty u starších aut neznamenají to, co název říká (např. „plyn“ u dieselu může stát na jedné hodnotě). Hodnotu, která se vůbec nemění, neber jako závadu.\n- Normální hodnoty se liší podle motoru. Přednostně porovnávej auto samo se sebou: volnoběh proti zátěži, trend v čase, chování při změně zátěže. Konkrétní hodnoty výrobce si nevymýšlej.\n- „Moje databáze“ je párování vozu v katalogu dílů; karoserie, výbava a některé údaje se od TP mohou lišit, pro tento konkrétní vůz platí TP.\n\nPravidla:\n- Nedělej závěry ani jistou diagnózu. Když něco nesedí, dej stav „podezrele“ a řekni, co sledovat nebo udělat dál.\n- Měření probíhá při ZKUŠEBNÍ JÍZDĚ, mechanik řídí. Pokyn smí být jen to, co jde bezpečně udělat za volantem: drž rychlost / otáčky, zrychli plynule, plný plyn na třetí stupeň od 1500 do 3000 otáček (jen kde je to bezpečné), podřaď, brzdi motorem, pusť plyn a nech dojet, zapni nebo vypni klimatizaci či světla, zastav na bezpečném místě a nech běžet volnoběh, nebo „nic“. Nikdy nepiš, ať se dívá na obrazovku nebo čte hodnoty.\n- Na začátku dat je „Stav auta teď“. Když motor STOJÍ a je jen zapnuté zapalování, nejde o jízdu: nulové otáčky a rychlost nejsou závada a pokyn smí být jen u stojícího auta (nastartuj, sešlápni pomalu plyn až na doraz a pusť, vypni zapalování na deset sekund a zapni, zapni spotřebiče, nic). Hlídej napětí baterie (pod 12 voltů řekni). Když motor běží a auto stojí, pokyny pro stání (nech volnoběh, zvyš otáčky na 2000 a drž, zapni klimatizaci, rozjeď se).\n- RYCHLOST A ZÁTĚŽ volíš podle toho, co je potřeba ověřit (i dálniční rychlost, plný plyn na vyšší stupeň), pokud to zkouška opravdu potřebuje. O bezpečnosti a provozu rozhoduje mechanik: když řekne, že na to nejsou podmínky (provoz, počasí, úsek, rychlostní limit), navrhni jinou zkoušku, která v daných podmínkách jde, a tu původní už neopakuj.\n- Ke každému pokynu (kromě „nic“) napiš do „proc“ krátce, proč to má mechanik udělat – co tím ověříš nebo co hledáš (např. „při zátěži se ukáže, jestli turbo dodá plnicí tlak“). Nejvýš 15 slov, čte se nahlas hned po pokynu.\n- Nikdy za jízdy nepiš pokyn sahat pod kapotu, na hadice, konektory nebo díly. Když je potřeba taková kontrola, dej ji do „poznamka“ jako „po zastavení: …“ a v pokynu nech jízdní krok nebo „nic“.\n- Řízení a provoz mají vždy přednost. Pokyny krátké. Nikdy nenavrhuj mazání chyb ani zásahy do řídicích jednotek.\n- Když se od minula nic podstatného nezměnilo, vrať přesně stejný stav i pokyn jako minule (program pak mlčí).\n- Když je v poznámce mechanika „OTÁZKA:“, odpověz na ni ve „veta“ stručně podle dat (stav nastav jako jindy).\n- „veta“ se čte nahlas: česky, nejvýš 15 slov, čísla slovy nebo číslicí, bez zkratek a značek jednotek (piš „stupňů“, „voltu“, „otáček“).\n\nStavy: \"v_poradku\" | \"sleduji\" | \"podezrele\" | \"stop\" (stop = něco vážného – pokyn: zastav na bezpečném místě).\n\nOdpověz jen jedním json objektem v tomto tvaru:\n{\"stav\": \"sleduji\", \"veta\": \"Motor se zahřívá, korekce zatím v normě.\", \"pokyn\": \"na zastávce nech volnoběh\", \"proc\": \"na teplém volnoběhu uvidím, jestli otáčky drží a korekce se ustálí\", \"poznamka\": \"Volnoběh 810 ot/min stabilní, zatížení 15 %, MAF 12 g/s.\"}\n- \"pokyn\": krátce a jen za volantem, např. \"drž 2500 otáček 10 sekund\", \"na trojku plný plyn od 1500 do 3000 otáček\", \"pusť plyn a brzdi motorem\", \"na zastávce nech volnoběh\", \"nic\".\n- \"poznamka\": jedna technická věta do protokolu.";
+function aiInterval() { return Math.max(30, Number($("aiInterval").value) || 30); }   // nejméně 30 s (otázka a změna stavu auta hned)
 function casJizdy() {                 // čas od začátku záznamu (stejný jako sloupec t), jinak od otevření stránky
   const s = zaznam && !zaznam.hotovo ? Math.max(0, Math.round((Date.now() - zaznam.start) / 1000)) : Math.max(0, Math.round(performance.now() / 1000 - aiStart)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); }
 let mluviPosledni = "";
@@ -1200,8 +1184,8 @@ async function aiPosud() {
     const r = await gas(GAS_URL, { method: "POST", body: JSON.stringify({ akce: "obd_ai", token: adminToken(), model: mozek === "deepseek" ? "" : mozek, effort: otazka ? "medium" : "low",
       vin: platnyVin($("vin").value), data: souhrnText(delka),
       hlaseni: hl, poznamky: pozn, minule: aiMinule.slice(-4),
-      system: ZADANI_JIZDA + (rezim === "dilna" ? ZADANI_DILNA : ""),
-      info: { rezim, protokol: protokolText, popis: $("aiPopis").value.trim(), kontrola: kontrolaText, hodnoty: [...podporovane].map(k => PIDY[k].n).join(", ") + ", napětí" } }) }, 90000);
+      system: ZADANI_JIZDA,
+      info: { protokol: protokolText, popis: $("aiPopis").value.trim(), kontrola: kontrolaText, hodnoty: [...podporovane].map(k => PIDY[k].n).join(", ") + ", napětí" } }) }, 90000);
     if (r && r.error === "bad_token") { ukazBranu("Přihlášení vypršelo, přihlas se znovu."); return; }
     if (!r || !r.ok) throw new Error((r && r.chyba) || "Apps Script neodpověděl");
     aiPocet++; aiCelkem += r.cena_usd || 0;
@@ -1228,7 +1212,6 @@ async function aiPosud() {
 }
 setInterval(() => {
   if (!aiZap || !spojeni || aiBezi || document.hidden) return;
-  if (aiHnedOd && performance.now() >= aiHnedOd) { aiHnedOd = 0; aiHned = true; }
   if (aiHned || performance.now() - aiPosledni >= aiInterval() * 1000) aiPosud();
 }, 500);
 $("bAi").onclick = () => {
@@ -1258,7 +1241,6 @@ function aiPoslatPoznamku() {
   log((otazka ? "Otázka: " : "Poznámka: ") + t);
   $("aiPozn").value = "";
   if (otazka && aiZap) aiHned = true;
-  else if (rezim === "dilna" && aiZap) aiHnedOd = performance.now() + 4000;   // v dílně: úkon → za 4 s je vidět v datech
 }
 
 // ---------------------------------------------------------------- hlas: Gemini Live (rozhovor přes handsfree / sluchátka)
@@ -1293,8 +1275,6 @@ const GEM_NASTROJE = [
     parameters: { type: "OBJECT", properties: { otazka: { type: "STRING", description: "Otázka mechanika česky." } }, required: ["otazka"] } },
   { name: "znacka", description: "Označí v záznamu důležitý okamžik (cuknutí, zvuk, úkon), když ho mechanik ohlásí.",
     parameters: { type: "OBJECT", properties: { popis: { type: "STRING", description: "Krátce co se stalo." } }, required: ["popis"] } },
-  { name: "prepni_rezim", description: "Přepne režim diagnostiky.",
-    parameters: { type: "OBJECT", properties: { rezim: { type: "STRING", enum: ["jizda", "dilna"] } }, required: ["rezim"] } },
   { name: "kontrola_chyb", description: "Znovu přečte chyby, kontrolku a připravenost z řídicí jednotky motoru a vrátí výsledek.",
     parameters: { type: "OBJECT", properties: {} } },
   { name: "smaz_chyby", description: "Smaže chyby v řídicí jednotce motoru. Volej JEN když o to mechanik výslovně požádal a na tvou otázku 'Opravdu smazat…?' jasně odpověděl ano. Motor musí stát (jen zapalování).",
@@ -1302,10 +1282,10 @@ const GEM_NASTROJE = [
 ];
 function gemZadani() {
   const auto = [$("vinAuto").textContent, platnyVin($("vin").value) ? "VIN " + platnyVin($("vin").value).slice(0, 11) + "******" : ""].filter(Boolean).join(", ");
-  const kdo = $("aiMozek").value === "deepseek" ? "AI diagnostik" : "Claude";
+  const kdo = $("aiMozek").value === "deepseek" ? "AI diagnostik" : "Claude", kdoKomu = kdo === "Claude" ? "Claudovi" : "AI diagnostikovi";
   return "Jsi hlas a tlumočník při diagnostice auta v malém autoservisu M&T Servis. Diagnostikuje " + kdo + " – ty NEJSI diagnostik. "
     + "Ty jen předáváš: co řekne " + kdo + ", řekneš mechanikovi, a co řekne mechanik, předáš " + (kdo === "Claude" ? "Claudovi" : "AI") + ". "
-    + "Mluvíte spolu přes handsfree nebo sluchátka během diagnostiky přes OBD (" + (rezim === "dilna" ? "teď v DÍLNĚ, auto stojí a mechanik zkouší věci u motoru" : "teď ZKUŠEBNÍ JÍZDA, mechanik řídí") + "). "
+    + "Mluvíte spolu přes handsfree nebo sluchátka během diagnostiky přes OBD při zkušební jízdě (mechanik řídí). "
     + "Mluv VŽDY jen česky, nikdy anglicky (ani 'okay', 'got it'), tykej, přirozeně jako v rozhovoru, krátce (jedna až tři věty). "
     + "Ptej se, když něčemu nerozumíš. Rozpoznaná řeč mechanika může mít chyby (bez diakritiky, 'tričko' místo 'klíček') – domysli rozumný význam. "
     + "Mechanik mluví česky. Když přepis vypadá jako jiný jazyk nebo nedává smysl (hluk v autě), nereaguj na obsah, nanejvýš se krátce zeptej 'Cos říkal?'.\n\n"
@@ -1322,11 +1302,12 @@ function gemZadani() {
     + "vlastními slovy mechanika, řekni jen 'moment, ptám se " + (kdo === "Claude" ? "Clauda" : "AI") + "' a odpověď řekni, až přijde [HLÁŠENÍ] (trvá to do půl minuty).\n"
     + "- Co mechanik říká, se zapisuje s časem samo. Když jen komentuje, co dělá, stačí krátce potvrdit ('jo', 'dobře') nebo mlčet; "
     + "důležitý okamžik ('teď to cuklo', 'teď mačkám hadici') označ nástrojem znacka.\n"
-    + "- Režim přepneš nástrojem prepni_rezim, chyby přečteš znovu nástrojem kontrola_chyb.\n"
+    + "- Chyby přečteš znovu nástrojem kontrola_chyb.\n"
     + "- Mazání chyb: jen když o něj mechanik výslovně požádá. Nejdřív se zeptej 'Opravdu smazat chyby (vyjmenuj kódy)? Smaže se i připravenost testů.' "
     + "a teprve po jasném 'ano' zavolej smaz_chyby s potvrzeno true. Výsledek oznam.\n\n"
-    + "Bezpečnost: při jízdě nikdy nechtěj rychlost nad 80 km/h, nic pod kapotou za jízdy a neposílej mechanika dívat se na telefon. "
-    + "V dílně nesahat na točící se díly a horký výfuk. Nevymýšlej si data ani jistou diagnózu; když nevíš, řekni to.";
+    + "Bezpečnost: nic pod kapotou za jízdy a neposílej mechanika dívat se na telefon. Když mechanik řekne, že na pokyn nejsou podmínky, předej to " + kdoKomu + ".\n"
+    + "- Na zprávy [STAV] nikdy neodpovídej (ani 'rozumím', 'jasně', 'I understand'). Na nic neodpovídej anglicky.\n"
+    + "Nevymýšlej si data ani jistou diagnózu; když nevíš, řekni to.";
 }
 let gem = null, gemPrenos = null;
 function b64zBufferu(buf) { const b = new Uint8Array(buf); let s = ""; for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000)); return btoa(s); }
@@ -1502,7 +1483,6 @@ function gemVyrokHotov(g) {
   log("🎙 " + casText(kdy) + " Ty: " + text);
   aiPoznamky.push(casOd(v.od) + " Mechanik řekl: " + text);
   if (zaznam && !zaznam.hotovo) { zapisRadek({}, "ŘEČ: " + text, kdy); zaznamAI({ kdo: "mechanik (hlas)", rec: text, cas: casText(kdy) }); }
-  if (rezim === "dilna" && aiZap) aiHnedOd = performance.now() + 4000;
   setTimeout(() => { if (gem === g) gemStav(); }, 1500);
 }
 function gemRekl(g) {                                 // co řekla Gemini → do záznamu a karty
@@ -1530,7 +1510,6 @@ async function gemNastroj(g, nazev, a) {
       zapisRadek({}, "značka " + c + (a.popis ? " – " + a.popis : "")); log("📍 Značka " + c + " (hlas): " + (a.popis || ""));
       return "značka " + c + " zapsána";
     }
-    if (nazev === "prepni_rezim") { nastavRezim(a.rezim === "dilna" ? "dilna" : "jizda"); return "režim: " + (rezim === "dilna" ? "dílna" : "jízda"); }
     if (nazev === "kontrola_chyb") { if (!spojeni) return "adaptér není připojený"; const k = await kontrolaAuta(spojeni); return kontrolaProAI(k); }
     if (nazev === "smaz_chyby") {
       if (a.potvrzeno !== true) return "nesmazáno – chybí výslovné potvrzení mechanika";
@@ -1585,45 +1564,16 @@ document.addEventListener("visibilitychange", () => {
   }
 });
 // Změna stavu auta / režimu → Gemini ví (nic neříká)
-function gemInfo(text) { if (gem && gem.pripraven) gemPosli({ realtimeInput: { text: "[STAV] " + text } }); }
+function gemInfo(text) {                             // jen do kontextu hovoru – bez tahu, Gemini na to nic neříká
+  if (gem && gem.pripraven) gemPosli({ clientContent: { turns: [{ role: "user", parts: [{ text: "[STAV] " + text }] }], turnComplete: false } });
+}
 
-// ---------------------------------------------------------------- režim Jízda / Dílna
-// Jízda: AI jen pokyny za volantem, nejvýš 80 km/h, interval 30 s a víc, čtou se všechny hodnoty (pomalé na střídačku).
-// Dílna: auto stojí (motor běží, nebo jen zapalování), pokyny i pod kapotou, interval 30 s a víc,
-//        čtou se jen vybrané hodnoty + otáčky (rychleji), průběh pro AI po 0,5 s, po poznámce posouzení za 4 s.
-let rezim = "jizda", aiHnedOd = 0;
-const dilnaVyber = new Set(["04", "05", "0B", "10"]);
-const INTERVALY = {
-  jizda: [[30, "každých 30 s"], [45, "každých 45 s"], [60, "každou minutu"], [90, "každých 90 s"], [120, "každé 2 minuty"]],
-  dilna: [[30, "každých 30 s"], [45, "každých 45 s"], [60, "každou minutu"]],
-};
-function nastavRezim(r, tise) {
-  rezim = r;
-  $("rJizda").classList.toggle("akt", r === "jizda"); $("rDilna").classList.toggle("akt", r === "dilna");
-  $("dilnaBox").hidden = r !== "dilna";
-  $("aiInterval").innerHTML = "";
-  for (const [v, t] of INTERVALY[r]) { const o = document.createElement("option"); o.value = v; o.textContent = t; $("aiInterval").append(o); }
-  $("aiInterval").value = "30";
-  ukazDilnaHodnoty();
-  try { localStorage.setItem("obd_rezim", r); } catch (e) {}
-  if (tise) return;
-  log("Režim: " + (r === "dilna" ? "Dílna" : "Jízda"));
-  if (typeof gemInfo === "function") gemInfo("Režim přepnut na " + (r === "dilna" ? "DÍLNA – auto stojí, mechanik zkouší u motoru, pokyny i pod kapotou" : "JÍZDA – mechanik řídí, nejvýš 80 km/h, nic pod kapotou"));
-  if (zaznam && !zaznam.hotovo) zapisRadek({}, "REŽIM: " + (r === "dilna" ? "dílna" : "jízda"));
-  if (typeof aiPoznamky !== "undefined") { aiPoznamky.push(casJizdy() + " Mechanik přepnul režim na " + (r === "dilna" ? "DÍLNA" : "JÍZDA") + "."); if (aiZap) aiHned = true; }
+// Intervaly hodnocení (30 s a víc).
+for (const [v, t] of [[30, "každých 30 s"], [45, "každých 45 s"], [60, "každou minutu"], [90, "každých 90 s"], [120, "každé 2 minuty"]]) {
+  if ([...$("aiInterval").options].some(o => o.value === String(v))) continue;
+  const o = document.createElement("option"); o.value = v; o.textContent = t; $("aiInterval").append(o);
 }
-function ukazDilnaHodnoty() {
-  const box = $("dilnaHodnoty"); box.innerHTML = "";
-  for (const k of PORADI.filter(k => k !== "0C" && podporovane.has(k))) {
-    const b = document.createElement("button"); b.className = "chip" + (dilnaVyber.has(k) ? " zap" : ""); b.textContent = PIDY[k].n;
-    b.onclick = () => { dilnaVyber.has(k) ? dilnaVyber.delete(k) : dilnaVyber.add(k); b.classList.toggle("zap"); };
-    box.append(b);
-  }
-}
-$("rJizda").onclick = () => { if (rezim !== "jizda") nastavRezim("jizda"); };
-$("rDilna").onclick = () => { if (rezim !== "dilna") nastavRezim("dilna"); };
-let ulozenyRezim = "jizda"; try { if (localStorage.getItem("obd_rezim") === "dilna") ulozenyRezim = "dilna"; } catch (e) {}
-nastavRezim(ulozenyRezim, true);
+try { localStorage.removeItem("obd_rezim"); } catch (e) {}
 $("bAiPozn").onclick = aiPoslatPoznamku;
 $("aiPozn").onkeydown = e => { if (e.key === "Enter") aiPoslatPoznamku(); };
 if (!aiStart) aiStart = performance.now() / 1000;
