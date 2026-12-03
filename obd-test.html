@@ -89,6 +89,7 @@
   .vinRadek input.text{text-transform:none;letter-spacing:0;font-family:inherit;}
   .zaskrt{display:flex;align-items:center;gap:8px;min-height:44px;font-size:14px;}
   .zaskrt input{width:20px;height:20px;}
+  pre.konzole{max-height:260px;overflow:auto;margin-top:8px;white-space:pre-wrap;word-break:break-word;}
   .aiH{border-top:1px solid var(--border);padding:8px 0;font-size:13px;line-height:1.45;}
   .aiH b{font-weight:700;} .aiH small{color:var(--text-muted);display:block;}
   .btn.nebezpeci{color:var(--red);border-color:#fecaca;}
@@ -169,6 +170,20 @@
       <button class="btn" id="bSim">Spustit simulaci</button>
     </details>
     <p class="muted" style="margin-top:8px">Celá návštěva se nahrává sama do karty vozu. <b>Telefon nezamykat</b> a stránku nechat vepředu – zamčený telefon čtení zastaví.</p>
+  </div>
+
+  <!-- Claude příkazy: most k Claude Code na notebooku -->
+  <div class="karta">
+    <h2>Claude příkazy</h2>
+    <label class="zaskrt"><input type="checkbox" id="mostZap"> Povolit Claude Code spouštět příkazy na adaptéru</label>
+    <div class="stav" id="mostStav">Vypnuto – Claude nic nespustí</div>
+    <pre id="mostVypis" class="konzole" hidden></pre>
+    <div class="vinRadek" style="margin-top:8px">
+      <input id="mostRadek" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="dotaz na adaptér, např. 010C">
+      <button class="btn druhy" id="bMostPosli" aria-label="Poslat dotaz">▶</button>
+    </div>
+    <button class="btn druhy nebezpeci" id="bMostStop" hidden>⏹ Zastavit skript</button>
+    <p class="muted" style="margin-top:8px">Claude Code na notebooku posílá přes Apps Script skripty, telefon je spouští na adaptéru a výsledky vrací. Cokoli, co by v autě něco měnilo (mazání chyb, zápis do jednotky, programování), musíš odklepnout.</p>
   </div>
 
   <!-- 1) Vůz -->
@@ -2057,6 +2072,145 @@ async function gas(url, volby = {}, limit = 25000) {
   catch (e) { throw new Error(e.name === "AbortError" ? "web neodpověděl včas" : "bez spojení s webem"); }
   finally { clearTimeout(t); }
 }
+// ---------------------------------------------------------------- most: příkazy od Claude Code (notebook) přes Apps Script
+// Přepínač zapnutý → každé ~2 s stav telefonu + hotové výsledky do Apps Scriptu, zpět nové příkazy.
+// Příkaz: typ "elm" (řádky s dotazy) nebo "js" (tělo async funkce s parametrem obd – viz mostApi).
+const most = { zap: false, bezi: null, stop: false, vysledky: [], fronta: [], cekani: null, chyby: 0 };
+const MOST_VERZE = 1;
+// Dotazy, které v autě něco mění nebo zablokují adaptér – jen po odklepnutí na telefonu.
+function mostNebezpecny(cmd) {
+  const c = String(cmd).toUpperCase().replace(/\s+/g, "");
+  if (/^AT/.test(c)) return /^AT(Z|WS|D$|PP|MA|MR|MT|BD|BI|CSM|CF|CM|CV|SS)/.test(c) ? "nastavení adaptéru / poslouchání sběrnice" : "";
+  if (/^04/.test(c)) return "mazání chyb (OBD)";
+  if (/^14/.test(c)) return "mazání chyb (UDS)";
+  if (/^(2E|3B)/.test(c)) return "zápis do řídicí jednotky";
+  if (/^(2F|30|31|08)/.test(c)) return "aktivace / test / rutina v jednotce";
+  if (/^(34|35|36|37|38|3D|23)/.test(c)) return "přenos dat / paměť jednotky";
+  if (/^(11|27|28|85|87)/.test(c)) return "reset / zabezpečení / komunikace jednotky";
+  if (/^10(02|4|6)/.test(c)) return "programovací režim jednotky";
+  return "";
+}
+function mostVypis(t) {
+  const el = $("mostVypis"); el.hidden = false;
+  el.textContent += (el.textContent ? "\n" : "") + t;
+  const r = el.textContent.split("\n"); if (r.length > 300) el.textContent = r.slice(-300).join("\n");
+  el.scrollTop = el.scrollHeight;
+}
+function mostStav(t, druh = "") { $("mostStav").className = "stav " + druh; $("mostStav").textContent = t; }
+async function mostDotaz(cmd, ms = 4000) {
+  if (most.stop) throw new Error("zastaveno");
+  if (!spojeni) throw new Error("adaptér není připojený");
+  cmd = String(cmd).trim(); if (!cmd || cmd.length > 40 || /[\r\n]/.test(cmd)) throw new Error("neplatný dotaz: " + cmd);
+  const proc = mostNebezpecny(cmd);
+  if (proc && !confirm("Claude chce poslat do auta „" + cmd + "“ (" + proc + ").\n\nPovolit?")) throw new Error("mechanik nepovolil: " + cmd);
+  if (proc) log("⚠ Povoleno: " + cmd + " (" + proc + ")");
+  return await spojeni.dotaz(cmd, ms);
+}
+function mostCekej(ms) {
+  return new Promise((ok, chyba) => { const t0 = Date.now(); const i = setInterval(() => {
+    if (most.stop) { clearInterval(i); chyba(new Error("zastaveno")); } else if (Date.now() - t0 >= ms) { clearInterval(i); ok(); } }, 50); });
+}
+function mostInfo() {
+  return { verze: MOST_VERZE, pripojeno: !!spojeni, protokol: protokolText || "", cteni: obdNast, vin: platnyVin($("vin").value) || "", auto: $("vinAuto").textContent || "",
+    stav_auta: stavAuta, kontrola: kontrolaText || "", podporovane: [...podporovane], zaznam: zaznam && !zaznam.hotovo ? { radku: zaznam.radky.length, sekund: Math.round((Date.now() - zaznam.start) / 1000) } : null,
+    simulace: spojeni instanceof SimPrenos };
+}
+function mostApi(logy, vystup) {
+  let pustena = false;
+  const api = {
+    dotaz: mostDotaz,                                    // syrová odpověď adaptéru (text)
+    dotazy: async (seznam, ms) => { const o = {}; for (const c of seznam) o[c] = await mostDotaz(c, ms); return o; },
+    bajty, odpovedHex, rozborVice, podpora, kodChyby,
+    pid: async (pid, mode = "01") => { const b = bajty(await mostDotaz(mode + pid), (parseInt(mode, 16) + 0x40).toString(16).toUpperCase(), pid); return b; },
+    hodnota: k => hodnoty[k], hodnoty: () => Object.assign({}, hodnoty), PIDY, info: mostInfo,
+    rozbor: (sekund = 60) => { const od = okno.length ? okno[okno.length - 1].t - sekund : 0; return souhrnText(sekund) + "\n" + rozborText(od); },
+    cekej: mostCekej,
+    zastaveno: () => most.stop,
+    log: (...a) => { const t = a.map(x => typeof x === "string" ? x : JSON.stringify(x)).join(" "); logy.push(t); if (logy.length > 400) logy.shift(); mostVypis(t); },
+    vystup: (k, v) => { vystup[k] = v; },
+    // opakovaně čte seznam dotazů po dobu `sekund`; vrací řádky { t (ms od začátku), <dotaz>: odpověď }
+    sber: async (seznam, sekund, pauzaMs = 0) => {
+      const rows = [], t0 = Date.now();
+      while (Date.now() - t0 < sekund * 1000 && !most.stop) {
+        const r = { t: Date.now() - t0 }; for (const c of seznam) r[c] = await mostDotaz(c); rows.push(r);
+        if (pauzaMs) await mostCekej(pauzaMs);
+      }
+      return rows;
+    },
+    smycka: zap => { if (zap && !pustena) { kontrolaBezi--; pustena = true; } else if (!zap && pustena) { kontrolaBezi++; pustena = false; } },   // pustit živé čtení souběžně
+    znacka: popis => { if (zaznam && !zaznam.hotovo) zapisRadek({}, "CLAUDE: " + String(popis).slice(0, 300)); },
+    uloz: async (nazev, csv) => {                        // CSV na Disk (složka karet vozů), vrátí odkaz
+      nazev = String(nazev).toUpperCase().replace(/[^A-Z0-9_\-]/g, "_").slice(0, 70) + ".csv";
+      const r = await gasPost({ akce: "obd_zaznam", token: adminToken(), nazev, csv: String(csv) });
+      if (!r || !r.ok) throw new Error((r && r.chyba) || "neuloženo"); return r.soubor;
+    },
+  };
+  return { api, uvolni: () => { if (pustena) { kontrolaBezi++; pustena = false; } } };
+}
+async function mostSpust() {
+  if (most.bezi || !most.fronta.length) return;
+  const p = most.fronta.shift(), t0 = Date.now(), logy = [], vystup = {};
+  most.bezi = p.id; most.stop = false; $("bMostStop").hidden = false;
+  mostStav("▶ Běží: " + (p.popis || p.typ + " " + p.id), "ok");
+  mostVypis("▶ " + new Date().toLocaleTimeString("cs-CZ") + " Claude: " + (p.popis || "(bez popisu)") + "\n" + p.kod.split("\n").slice(0, 6).map(x => "  " + x).join("\n") + (p.kod.split("\n").length > 6 ? "\n  …" : ""));
+  log("Claude příkaz " + p.id + ": " + (p.popis || p.typ));
+  if (zaznam && !zaznam.hotovo) zapisRadek({}, "CLAUDE PŘÍKAZ " + p.id + ": " + (p.popis || p.typ));
+  const v = { id: p.id, ok: false };
+  kontrolaBezi++;                                        // živé čtení stojí, adaptér má skript sám
+  const { api, uvolni } = mostApi(logy, vystup);
+  try {
+    if (p.typ === "elm") {
+      const odp = [];
+      for (const c of p.kod.split(/\r?\n/).map(x => x.trim()).filter(Boolean)) { const o = await mostDotaz(c); odp.push({ dotaz: c, odpoved: o }); mostVypis(c + " → " + o.replace(/\s+/g, " ").trim()); }
+      v.navrat = odp;
+    } else {
+      const F = Object.getPrototypeOf(async function () {}).constructor;
+      v.navrat = await new F("obd", p.kod)(api);
+    }
+    v.ok = true;
+  } catch (e) { v.chyba = (e && e.message) || String(e); mostVypis("✗ " + v.chyba); }
+  finally { uvolni(); kontrolaBezi--; }
+  v.vystup = vystup; v.log = logy; v.ms = Date.now() - t0; v.info = mostInfo();
+  most.vysledky.push(v); most.bezi = null; most.stop = false; $("bMostStop").hidden = true;
+  mostVypis((v.ok ? "✓ hotovo" : "✗ chyba") + " za " + (v.ms / 1000).toFixed(1).replace(".", ",") + " s");
+  mostStav(most.zap ? "Čekám na příkazy od Claude Code" : "Vypnuto – Claude nic nespustí", most.zap ? "ok" : "");
+  mostKolo();                                            // výsledek hned odeslat
+  mostSpust();
+}
+let mostKoloBezi = false;
+async function mostKolo() {
+  if (!most.zap || mostKoloBezi) return;
+  mostKoloBezi = true;
+  const vys = most.vysledky.splice(0);
+  try {
+    const r = await gas(GAS_URL, { method: "POST", body: JSON.stringify({ akce: "obd_most_telefon", token: adminToken(), stav: mostInfo(), vysledky: vys, bezi: most.bezi }) }, 20000);
+    if (r && r.error === "bad_token") { most.vysledky.unshift(...vys); ukazBranu("Přihlášení vypršelo, přihlas se znovu."); return; }
+    if (!r || !r.ok) throw new Error((r && r.chyba) || "Apps Script neodpověděl");
+    most.chyby = 0;
+    if (r.stop && most.bezi) { most.stop = true; mostVypis("⏹ Claude skript zastavil"); }
+    if (r.prikazy && r.prikazy.length) { most.fronta.push(...r.prikazy); mostSpust(); }
+    else if (!most.bezi) mostStav("Čekám na příkazy od Claude Code" + (spojeni ? "" : " (adaptér zatím nepřipojený)"), "ok");
+  } catch (e) {
+    most.vysledky.unshift(...vys); most.chyby++;
+    if (most.chyby >= 3) mostStav("Spojení s Apps Scriptem vázne: " + e.message, "chyba");
+  } finally { mostKoloBezi = false; }
+}
+setInterval(() => { if (most.zap && !document.hidden) mostKolo(); }, 2000);
+$("mostZap").onchange = () => {
+  most.zap = $("mostZap").checked;
+  if (most.zap) { mostStav("Připojuji se k Apps Scriptu…"); log("Claude příkazy: povoleno."); mostKolo(); }
+  else { most.stop = !!most.bezi; most.fronta = []; mostStav("Vypnuto – Claude nic nespustí"); log("Claude příkazy: vypnuto."); }
+};
+$("bMostStop").onclick = () => { most.stop = true; mostVypis("⏹ zastaveno ručně"); };
+$("bMostPosli").onclick = async () => {                  // ruční dotaz na adaptér (příkazový řádek)
+  const c = $("mostRadek").value.trim(); if (!c) return;
+  kontrolaBezi++;
+  try { const o = await mostDotaz(c); mostVypis("> " + c + "\n" + o.trim()); log("Ručně: " + c + " → " + o.replace(/\s+/g, " ").trim()); }
+  catch (e) { mostVypis("> " + c + "\n✗ " + e.message); }
+  finally { kontrolaBezi--; }
+};
+$("mostRadek").addEventListener("keydown", e => { if (e.key === "Enter") $("bMostPosli").click(); });
+
 // ---------------------------------------------------------------- zámek: stejné přihlášení jako admin.html (token v sessionStorage)
 function adminToken() { try { return sessionStorage.getItem("admin_token") || ""; } catch (e) { return ""; } }
 function ukazBranu(chyba) {
