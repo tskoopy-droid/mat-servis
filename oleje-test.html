@@ -721,6 +721,8 @@ window.GAS_NACTENO.then(odesliMereniOleje);
 <script>
 // ── Konfigurace ──────────────────────────────────────────────
 var VIN_PROXY  = window.GAS_URL;
+// Strop online kalkulačky: silnější auta (velké náplně, speciální oleje) jdou na ruční nacenění.
+var MAX_KW_ONLINE = 150;
 var OLEJE_API  = window.GAS_URL;
 // Rozpoznání VIN z fotky jde přes GAS (akce vin_ocr) — klíč k Vision je ve Vlastnostech skriptu.
 var FOTO_MAX_PX = 1600;   // delší strana fotky před odesláním
@@ -1023,6 +1025,10 @@ function pokracujNaSluzby() {
 // OPRAVA: castrolPreloadPromise již vrací JSON přímo (ne Response).
 // Pokud preload není k dispozici, fetch + .json() provedeme zde.
 function nactiCenik() {
+  // Výkon nad stropem -> rovnou poptávka (výkon z registru; neznámý výkon kalkulačku nezastaví)
+  var kw = parseFloat(String(stav.vykon || '').replace(',', '.'));
+  if (kw > MAX_KW_ONLINE) return selhalo('vykon_nad_limit');
+
   // Sestavíme Promise která vždy vrátí JSON data (nebo null)
   var olejePromise;
   if (stav.castrolPreloadPromise) {
@@ -1813,6 +1819,10 @@ function znackaChybi(img) {
 // Důvody, proč se místo cen nabízí ruční nacenění.
 // Text vidí zákazník, klíč jde do POST poptavka a odtud do předmětu mailu.
 var NACENENI_DUVODY = {
+  vykon_nad_limit: {
+    info: 'U vozidel s výkonem nad ' + MAX_KW_ONLINE + ' kW připravujeme cenu výměny oleje individuálně. Odešlete poptávku a my vám nabídku pošleme e-mailem.',
+    sub:  'Zadejte email a my vám pošleme cenovou nabídku přímo pro vaše vozidlo.'
+  },
   olej_chybi: {
     info: 'Pro vaše vozidlo nemáme olej v ceníku. Odešlete poptávku a my vás kontaktujeme.',
     sub:  'Zadejte email a my vám pošleme cenovou nabídku přímo pro vaše vozidlo.'
