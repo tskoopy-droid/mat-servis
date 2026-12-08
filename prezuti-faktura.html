@@ -48,6 +48,7 @@
   .pl .ico { font-size:28px; line-height:1; }
   .pl.active { border-color:var(--blue); background:var(--blue-light); color:var(--blue-dark); }
   .platba.chyba .pl { border-color:var(--red); }
+  .platba.ctyri { grid-template-columns:repeat(2,1fr); }
 
   .spodek { position:fixed; left:0; right:0; bottom:0; background:#fff; border-top:1px solid var(--border); box-shadow:0 -4px 16px rgba(0,0,0,0.06); padding:12px 16px calc(12px + env(safe-area-inset-bottom)); }
   .spodek-in { max-width:640px; margin:0 auto; display:flex; align-items:center; gap:12px; }
@@ -80,6 +81,7 @@
   .btn-dal.archiv { background:var(--blue); }
   .vysledek { text-align:center; padding:34px 10px; font-size:17px; font-weight:700; color:var(--green); }
   .vysledek.err { color:var(--red); font-size:14px; }
+  .vysledek small { display:block; margin-top:6px; font-size:13px; font-weight:600; color:var(--text-muted); }
   .suma-pozn { font-size:11px; color:var(--text-muted); }
 </style>
 </head>
@@ -105,7 +107,7 @@
     <div class="card" id="volba" style="display:none">
       <div class="titulek">Co s tím?</div>
       <div class="rezim-volba">
-        <button type="button" class="rv" onclick="nastavRezim('archiv')"><span class="ico">📦</span>Archivovat<small>hotově, bez faktury</small></button>
+        <button type="button" class="rv" onclick="nastavRezim('archiv')"><span class="ico">📦</span>Archivovat<small>bez faktury</small></button>
         <button type="button" class="rv" onclick="nastavRezim('faktura')"><span class="ico">🧾</span>Fakturovat<small>vystavit fakturu</small></button>
       </div>
     </div>
@@ -119,6 +121,7 @@
         <div class="platba" id="platba">
           <button type="button" class="pl" data-forma="Hotově" onclick="vyberFormu(this.dataset.forma)"><span class="ico">💵</span>Hotově</button>
           <button type="button" class="pl" data-forma="Kartou" onclick="vyberFormu(this.dataset.forma)"><span class="ico">💳</span>Kartou</button>
+          <button type="button" class="pl" id="pl-qr" data-forma="QR na místě" onclick="vyberFormu(this.dataset.forma)"><span class="ico">📱</span>QR na místě</button>
           <button type="button" class="pl" data-forma="Převodem" onclick="vyberFormu(this.dataset.forma)"><span class="ico">🏦</span>Převodem</button>
         </div>
       </div>
@@ -224,8 +227,12 @@ function render() {
       '<div class="auto-suma" id="auto-suma-' + i + '"></div>' +
     '</div>';
   }).join('');
+  // Archivace: forma platby rozhodne o EET (hotově, kartou, QR u pultu). Fakturace: QR řeší faktura.
+  if (rezim !== 'archiv' && forma === 'QR na místě') forma = '';
+  document.getElementById('pl-qr').style.display = rezim === 'archiv' ? '' : 'none';
+  document.getElementById('platba').classList.toggle('ctyri', rezim === 'archiv');
   document.querySelectorAll('.pl').forEach(b => b.classList.toggle('active', b.dataset.forma === forma));
-  document.getElementById('platba-card').style.display = rezim === 'faktura' ? '' : 'none';
+  document.getElementById('platba-card').style.display = rezim ? '' : 'none';
   document.getElementById('btn-auto').style.display = ihned ? '' : 'none';
   const btn = document.getElementById('btn-dal');
   btn.textContent = rezim === 'archiv' ? '📦 Archivovat' : 'Pokračovat →';
@@ -294,24 +301,33 @@ function doFaktury() {
   location.href = prvni.rezId ? 'faktura.html?id=' + encodeURIComponent(prvni.rezId) + '&col=' + encodeURIComponent(prvni.col) : 'faktura.html';
 }
 
-// Archivace: bez faktury, hotově, bez EET; v příjmech řádek za každé auto
+// Archivace: bez faktury; v příjmech řádek za každé auto. Platba hotově,
+// kartou nebo QR u pultu jde do EET (u přezutí ihned jedna tržba za všechna auta).
 async function archivovat() {
+  if (!forma) {
+    const p = document.getElementById('platba');
+    p.classList.add('chyba'); p.scrollIntoView({ behavior:'smooth', block:'center' });
+    return;
+  }
   bezi = true;
+  const eet = [];
   const btn = document.getElementById('btn-dal');
   btn.disabled = true; btn.textContent = 'Archivuji…';
   const chyby = [];
   try {
     if (ihned) {
-      const r = await gasPost({ akce:'prezuti_archiv', token:getToken(), klic:KLIC, auta: auta.map((a, i) => ({ polozky: polozkyAuta(a, i), castka: castkaAuta(a, i) })) });
+      const r = await gasPost({ akce:'prezuti_archiv', token:getToken(), klic:KLIC, platba:forma, auta: auta.map((a, i) => ({ polozky: polozkyAuta(a, i), castka: castkaAuta(a, i) })) });
       if (r.error === 'bad_token') { sessionStorage.removeItem('admin_token'); location.reload(); return; }
       if (!r.ok) chyby.push(r.message || r.error || 'neznámá chyba');
+      else if (r.eet) eet.push(r.eet);
     } else {
       for (let i = 0; i < auta.length; i++) {
         const a = auta[i];
         if (a.hotovo) continue;
         try {
-          const r = await gasPost({ akce:'admin_archive', token:getToken(), klic:KLIC + '_' + i, id:a.rezId, col:a.col, trzba: Math.round(castkaAuta(a, i)), polozky: polozkyAuta(a, i) });
+          const r = await gasPost({ akce:'admin_archive', token:getToken(), klic:KLIC + '_' + i, id:a.rezId, col:a.col, trzba: Math.round(castkaAuta(a, i)), polozky: polozkyAuta(a, i), platba:forma });
           if (r.error === 'bad_token') { sessionStorage.removeItem('admin_token'); location.reload(); return; }
+          if (r.ok && r.eet) eet.push(r.eet);
           if (r.ok) a.hotovo = true; else chyby.push('Auto ' + (i + 1) + ': ' + (r.message || r.error || 'neznámá chyba'));
         } catch (e) { chyby.push('Auto ' + (i + 1) + ': chyba připojení'); }
       }
@@ -323,10 +339,15 @@ async function archivovat() {
     chyba('Archivace se nepovedla:\n' + chyby.join('\n') + '\n\nZkus to znovu (co už prošlo, se podruhé nezapíše).');
     return;
   }
-  document.getElementById('obsah').innerHTML = '<div class="card vysledek">✓ Archivováno · ' + fmtKc(auta.reduce((s, a, i) => s + castkaAuta(a, i), 0)) + '</div>';
+  const eetZle = eet.filter(e => e.stav === 'ČEKÁ' || e.stav === 'CHYBA');
+  const eetTxt = !eet.length || eet.every(e => e.stav === 'VYPNUTO') ? ''
+    : eetZle.some(e => e.stav === 'CHYBA') ? '<small>EET odmítlo: ' + esc(eetZle.find(e => e.stav === 'CHYBA').zprava || 'chyba') + '</small>'
+    : eetZle.length ? '<small>EET se odešle později</small>'
+    : eet.some(e => e.stav === 'TEST') ? '<small>EET zkušební</small>' : '<small>EET ✓</small>';
+  document.getElementById('obsah').innerHTML = '<div class="card vysledek">✓ Archivováno · ' + fmtKc(auta.reduce((s, a, i) => s + castkaAuta(a, i), 0)) + eetTxt + '</div>';
   document.getElementById('spodek').style.display = 'none';
   try { sessionStorage.removeItem('admin_cache'); } catch (e) {}   // admin načte seznam znovu
-  setTimeout(() => { location.href = 'admin.html'; }, 1500);
+  setTimeout(() => { location.href = 'admin.html'; }, eetZle.length ? 6000 : 1500);
 }
 
 // ── Načtení: ceník z paměti telefonu → dlaždice hned; aktuální ceník se stáhne na pozadí ──
