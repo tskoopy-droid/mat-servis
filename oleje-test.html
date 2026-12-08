@@ -1389,6 +1389,7 @@ function zobrazZaklad() {
   var viscMatch = celyNazev.match(/\b(\d+[wW]-\d+)\b/);
   var visc = viscMatch ? viscMatch[1] : '';
   var nazev = visc ? celyNazev.replace(visc, '').replace(/\s+/g, ' ').trim() : celyNazev;
+  visc = visc.toUpperCase(); // Castrol píše v názvu „10w-40“, zobrazujeme „10W-40“
 
   // Řádek začíná logem Castrolu, množství patří k ostatním údajům dole.
   document.getElementById('zakladOlejNazev').innerHTML = olejNazevHtml(nazev);
@@ -1565,6 +1566,7 @@ function dlazdiceOleje(index, olej, vybrano, doporuceny, trida) {
   var viscMatch = cely.match(/\b(\d+[wW]-\d+)\b/);
   var visc = viscMatch ? viscMatch[1] : '';
   var nazev = visc ? cely.replace(visc, '').replace(/\s+/g, ' ').trim() : cely;
+  visc = visc.toUpperCase(); // Castrol píše v názvu „10w-40“, zobrazujeme „10W-40“
   var foto = olej.obrazek
     ? '<img class="olej-foto" src="' + escHtml(olej.obrazek) + '" alt="" loading="lazy" onerror="this.remove()">'
     : '';
