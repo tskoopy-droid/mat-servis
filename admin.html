@@ -219,13 +219,6 @@
   .trzba-label { font-size:12px; font-weight:600; color:var(--text-muted); margin-top:10px; margin-bottom:4px; text-transform:uppercase; letter-spacing:0.3px; }
   .trzba-label .req { color:var(--red); margin-left:2px; }
   .trzba-label .opt { color:#94a3b8; font-weight:500; text-transform:none; letter-spacing:0; }
-  .platba-volba { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
-  .platba-btn { min-height:44px; padding:10px 8px; border:2px solid var(--border); border-radius:10px; background:var(--white); font-size:14px; font-weight:700; font-family:'Inter',sans-serif; color:var(--text); cursor:pointer; -webkit-tap-highlight-color:transparent; }
-  .platba-btn.active { border-color:var(--blue); background:var(--blue-light); color:#1d4ed8; }
-  .platba-btn:disabled { opacity:0.5; cursor:not-allowed; }
-  .platba-volba.chyba .platba-btn { border-color:var(--red); }
-  .platba-zpet { grid-column:1/-1; min-height:44px; font-weight:600; color:var(--text-muted); }
-  .save-msg.varovani { color:#ea580c; }
   .trzba-field { padding:12px 14px; border:2px solid var(--border); border-radius:10px; font-size:15px; font-family:'Inter',sans-serif; color:var(--text); outline:none; }
   .trzba-field:focus { border-color:var(--blue); }
   .trzba-field.err { border-color:var(--red); }
@@ -423,13 +416,6 @@
         <input type="text" id="trzba-popis" class="trzba-field" placeholder="např. Brzdová hadice, Výměna žárovky">
         <label class="trzba-label">Tržba (Kč) <span class="req">*</span></label>
         <input type="number" id="trzba-castka" class="trzba-field" placeholder="0 – 30 000" min="0" max="30000" step="1" inputmode="numeric">
-        <label class="trzba-label">Platba <span class="req">*</span> <span class="opt">hotově, kartou a QR jde do EET</span></label>
-        <div class="platba-volba" id="trzba-platba">
-          <button type="button" class="platba-btn" data-platba="Hotově" onclick="vyberPlatbuTrzby(this)">💵 Hotově</button>
-          <button type="button" class="platba-btn" data-platba="Kartou" onclick="vyberPlatbuTrzby(this)">💳 Kartou</button>
-          <button type="button" class="platba-btn" data-platba="QR na místě" onclick="vyberPlatbuTrzby(this)">📱 QR na místě</button>
-          <button type="button" class="platba-btn" data-platba="Převodem" onclick="vyberPlatbuTrzby(this)">🏦 Převodem</button>
-        </div>
         <label class="trzba-label">Datum</label>
         <input type="date" id="trzba-datum" class="trzba-field">
         <label class="trzba-label">Jméno <span class="opt">(volitelné)</span></label>
@@ -894,26 +880,8 @@
   function resetTrzbaFieldErrors(){
     ['trzba-popis','trzba-castka','trzba-datum','trzba-jmeno','trzba-telefon','trzba-vozidlo']
       .forEach(id=>{const el=document.getElementById(id);if(el)el.classList.remove('err');});
-    document.getElementById('trzba-platba').classList.remove('chyba');
     document.getElementById('trzba-err').style.display='none';
   }
-  // Platba na místě (hotově, kartou, QR u pultu) jde do EET, převodem ne.
-  // Klíč odeslání: opakovaný požadavek se stejným klíčem se nezapíše (ani do EET) dvakrát.
-  let trzbaPlatba='',trzbaKlic='';
-  window.vyberPlatbuTrzby=function(b){
-    trzbaPlatba=b.dataset.platba;
-    document.querySelectorAll('#trzba-platba .platba-btn').forEach(x=>x.classList.toggle('active',x===b));
-    document.getElementById('trzba-platba').classList.remove('chyba');
-  }
-  // Výsledek EET z odpovědi Apps Scriptu → krátký text za „Zapsáno“ / „Archivováno“
-  function eetText(e){
-    if(!e||e.stav==='VYPNUTO')return'';
-    if(e.stav==='POK')return' · EET ✓';
-    if(e.stav==='TEST')return' · EET zkušební';
-    if(e.stav==='ČEKÁ')return' · EET se odešle později';
-    return' · EET odmítlo: '+(e.zprava||'chyba');
-  }
-  function eetVadi(e){return!!e&&(e.stav==='ČEKÁ'||e.stav==='CHYBA');}
   function showTrzbaErr(msg,fieldIds){
     const el=document.getElementById('trzba-err');el.textContent=msg;el.style.display='block';
     (fieldIds||[]).forEach(id=>{const e=document.getElementById(id);if(e)e.classList.add('err');});
@@ -929,18 +897,14 @@
     if(!popis){showTrzbaErr('Zadej popis práce.',['trzba-popis']);document.getElementById('trzba-popis').focus();return;}
     const castka=Number(castkaS);
     if(castkaS===''||!isFinite(castka)||castka<0||castka>30000){showTrzbaErr('Tržba musí být 0–30 000 Kč.',['trzba-castka']);document.getElementById('trzba-castka').focus();return;}
-    if(!trzbaPlatba){showTrzbaErr('Vyber, jak zákazník platil.');document.getElementById('trzba-platba').classList.add('chyba');return;}
     const token=getToken();if(!token){handleBadToken();return;}
-    if(!trzbaKlic)trzbaKlic='trzba_'+Date.now().toString(36)+Math.random().toString(36).slice(2,8);
     const btn=document.getElementById('trzba-save-btn');btn.disabled=true;btn.textContent='Ukládám...';
     try{
-      const r=await gasPost({akce:'admin_trzba_primo',token,klic:trzbaKlic,popis,castka:Math.round(castka),datum,jmeno,telefon,vozidlo,platba:trzbaPlatba});
+      const r=await gasPost({akce:'admin_trzba_primo',token,popis,castka:Math.round(castka),datum,jmeno,telefon,vozidlo});
       if(r.error==='bad_token'){handleBadToken();return;}
       if(r.ok){
         ['trzba-popis','trzba-castka','trzba-jmeno','trzba-telefon','trzba-vozidlo'].forEach(id=>document.getElementById(id).value='');
-        trzbaKlic='';trzbaPlatba='';document.querySelectorAll('#trzba-platba .platba-btn').forEach(x=>x.classList.remove('active'));
-        const msg=document.getElementById('trzba-msg');msg.textContent='Zapsáno!'+eetText(r.eet);msg.classList.toggle('varovani',eetVadi(r.eet));
-        msg.style.display='block';setTimeout(()=>msg.style.display='none',eetVadi(r.eet)?8000:2500);
+        const msg=document.getElementById('trzba-msg');msg.style.display='block';setTimeout(()=>msg.style.display='none',2500);
         document.getElementById('trzba-popis').focus();
       }else showTrzbaErr('Chyba: '+(r.message||r.error||'neznámá'));
     }catch(e){showTrzbaErr('Chyba připojení.');}
@@ -1465,39 +1429,26 @@
     if(e.key==='Escape')zavriNac();
   });
 
-  // Archivace s tržbou: nejdřív jak zákazník platil (hotově, kartou a QR u pultu jde do EET)
-  const PLATBY=[['Hotově','💵'],['Kartou','💳'],['QR na místě','📱'],['Převodem','🏦']];
-  window.archivovat=async function(id,col,typ,platba){
+  window.archivovat=async function(id,col,typ){
     const token=getToken();if(!token){handleBadToken();return;}
     const trzbaInput=document.getElementById('trzba-'+id);
     const trzbaStr=trzbaInput.value.trim(),trzba=Number(trzbaStr);
     if(trzbaStr===''||!isFinite(trzba)||trzba<0||trzba>99999){trzbaInput.style.borderColor='#dc2626';trzbaInput.focus();return;}
     trzbaInput.style.borderColor='';
-    const itemEl=document.getElementById('rez-'+id);
-    if(trzba>0&&!platba){
-      const radek=itemEl.querySelector('.archiv-btn').parentElement;
-      radek.removeAttribute('style');radek.className='platba-volba';radek.style.width='100%';
-      radek.innerHTML=PLATBY.map(p=>`<button type="button" class="platba-btn" data-platba="${p[0]}" onclick="archivovat('${id}','${col}','${typ}','${p[0]}')">${p[1]} ${p[0]}</button>`).join('')
-        +`<button type="button" class="platba-btn platba-zpet" onclick="renderListZachovat()">Zpět</button>`;
-      return;
-    }
-    const tlacitka=[...itemEl.querySelectorAll('.archiv-btn,.platba-btn')];
-    const archivBtn=(platba&&tlacitka.find(b=>b.dataset.platba===platba))||itemEl.querySelector('.archiv-btn');
-    const puvodniText=archivBtn.textContent;
-    const obnov=()=>{tlacitka.forEach(b=>b.disabled=false);archivBtn.textContent=puvodniText;};
-    tlacitka.forEach(b=>b.disabled=true);archivBtn.textContent='Archivuji...';
+    const itemEl=document.getElementById('rez-'+id),archivBtn=itemEl.querySelector('.archiv-btn');
+    archivBtn.disabled=true;archivBtn.textContent='Archivuji...';
     try{
-      const r=await gasPost({akce:'admin_archive',token,klic:'archiv_'+id,id,col,trzba,platba:platba||''});
+      const r=await gasPost({akce:'admin_archive',token,id,col,trzba});
       if(r.error==='bad_token'){handleBadToken();return;}
       if(r.ok){
         allData=allData.filter(x=>x.id!==id);ulozCache();
         document.getElementById('stat-prezuti').textContent=allData.filter(x=>x.typ==='prezuti').length;
         document.getElementById('stat-oleje').textContent=allData.filter(x=>x.typ==='oleje').length;
         document.getElementById('stat-servis').textContent=allData.filter(x=>x.typ==='servis').length;
-        itemEl.innerHTML=`<div class="archived-msg">✓ Archivováno · Tržba ${trzba} Kč${eetText(r.eet)}</div>`;
-        setTimeout(()=>renderList(),eetVadi(r.eet)?6000:2000);
-      }else{obnov();alert('Chyba: '+(r.message||r.error||'neznámá'));}
-    }catch(e){obnov();alert('Chyba připojení.');}
+        itemEl.innerHTML=`<div class="archived-msg">✓ Archivováno · Tržba ${trzba} Kč</div>`;
+        setTimeout(()=>renderList(),2000);
+      }else{archivBtn.disabled=false;archivBtn.textContent='✓ Archivovat';alert('Chyba: '+(r.message||r.error||'neznámá'));}
+    }catch(e){archivBtn.disabled=false;archivBtn.textContent='✓ Archivovat';alert('Chyba připojení.');}
   }
 
   window.cancelRez=async function(id,col){
