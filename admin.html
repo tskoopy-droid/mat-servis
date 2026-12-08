@@ -80,6 +80,32 @@
   .vz-akce .vz-skip { flex:1; background:#f1f5f9; color:var(--text-muted); border:none; border-radius:12px; font-size:15px; font-weight:600; font-family:'Inter',sans-serif; cursor:pointer; }
   .vz-msg { font-size:13px; color:var(--text-muted); margin-top:10px; min-height:18px; }
 
+  /* ── Účetnictví ── */
+  .uc-pozn { font-size:13px; color:var(--text-muted); line-height:1.5; margin-bottom:14px; }
+  .uc-souhrn { font-size:13px; color:var(--text-muted); margin-bottom:12px; }
+  .uc-zprava { border-radius:14px; padding:12px 14px; margin-bottom:14px; font-size:14px; line-height:1.5; background:var(--blue-light); color:#1d4ed8; border:2px solid var(--blue-mid); }
+  .uc-zprava.chyba { background:var(--red-light); color:var(--red); border-color:#fecaca; }
+  .uc-alert { background:#fff7ed; border:2px solid #fed7aa; color:#9a3412; border-radius:14px; padding:12px 14px; margin-bottom:14px; font-size:14px; }
+  .uc-eetp { border-top:1px solid #fed7aa; padding-top:10px; margin-top:10px; font-size:13px; line-height:1.5; overflow-wrap:anywhere; }
+  .uc-eetp .akce { display:flex; gap:8px; flex-wrap:wrap; margin-top:8px; }
+  .uc-fa.storno { opacity:.6; }
+  .uc-sub { font-size:13px; color:var(--text-muted); margin-top:2px; }
+  .uc-castka { font-size:17px; font-weight:700; color:var(--text); font-variant-numeric:tabular-nums; margin-bottom:4px; }
+  .uc-pol { line-height:1.5; margin-bottom:6px; overflow-wrap:anywhere; }
+  .uc-eet { font-size:13px; line-height:1.6; color:var(--text); overflow-wrap:anywhere; }
+  .uc-ok { color:var(--green); font-weight:600; }
+  .uc-ceka { color:#c2410c; font-weight:600; }
+  .uc-chyba { color:var(--red); font-weight:600; }
+  .uc-muted { color:var(--text-muted); }
+  .badge-stav { background:#f1f5f9; color:var(--text-muted); }
+  .badge-storno { background:var(--red-light); color:var(--red); }
+  .uc-btn { min-height:44px; padding:10px 14px; border-radius:10px; font-size:14px; font-weight:600; font-family:'Inter',sans-serif; cursor:pointer; border:2px solid var(--border); background:var(--white); color:var(--text); }
+  .uc-btn.cerv { background:var(--red-light); color:var(--red); border-color:#fecaca; }
+  .uc-btn.modr { background:var(--blue); color:#fff; border-color:var(--blue); }
+  .uc-btn:disabled { opacity:.5; cursor:not-allowed; }
+  .uc-vrat { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-top:10px; }
+  .uc-vrat .trzba-input { flex:1 1 140px; min-height:44px; }
+
   .stats { display:grid; grid-template-columns:1fr 1fr 1fr; gap:12px; margin-bottom:16px; }
   .stat { background:var(--white); border-radius:16px; padding:16px; text-align:center; box-shadow:0 2px 8px rgba(0,0,0,0.06); }
   .stat-num { font-size:28px; font-weight:700; color:var(--blue); }
@@ -362,6 +388,7 @@
       <div class="tab" id="tab-servis" onclick="switchTab('servis')">🔧 Nový servis</div>
       <div class="tab" id="tab-trzba" onclick="switchTab('trzba')">💰 Přímá tržba</div>
       <div class="tab" id="tab-vydaje" onclick="switchTab('vydaje')">📊 Výdaje a zisk</div>
+      <div class="tab" id="tab-ucetnictvi" onclick="switchTab('ucetnictvi')">📒 Účetnictví</div>
     </div>
 
     <!-- Rezervace -->
@@ -405,6 +432,19 @@
         </div>
         <div class="vz-msg" id="vz-msg"></div>
       </div>
+    </div>
+
+    <!-- Účetnictví -->
+    <div class="card" id="section-ucetnictvi" style="display:none">
+      <div class="vz-top">
+        <div style="font-size:16px;font-weight:700;color:var(--text)">Účetnictví</div>
+        <div style="display:flex;gap:8px;align-items:center">
+          <select id="uc-mesic" aria-label="Měsíc" onchange="ucZmenaMesice(this.value)"></select>
+          <button class="refresh-btn" id="uc-reload" onclick="ucNacti()">Načíst znovu</button>
+        </div>
+      </div>
+      <div class="uc-pozn"><b>Stornovat</b>, když je faktura chybná nebo zrušená (opravenou vystavíš znovu). <b>Vrátit peníze</b>, když zákazníkovi vracíš část nebo celou částku. Šla-li faktura do EET, pošle se tam záporná tržba sama.</div>
+      <div id="uc-obsah"><div class="loading">Načítám faktury...</div></div>
     </div>
 
     <!-- Tržba -->
@@ -750,9 +790,10 @@
     currentTab=tab;
     document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
     document.getElementById('tab-'+tab).classList.add('active');
-    ['section-rez','section-rozvrh','section-trzba','section-servis','section-sms','section-sezona','section-vydaje'].forEach(id=>
+    ['section-rez','section-rozvrh','section-trzba','section-servis','section-sms','section-sezona','section-vydaje','section-ucetnictvi'].forEach(id=>
       document.getElementById(id).style.display='none');
     if(tab==='vydaje'){document.getElementById('section-vydaje').style.display='block';vzInit();}
+    else if(tab==='ucetnictvi'){document.getElementById('section-ucetnictvi').style.display='block';ucInit();}
     else if(tab==='rozvrh'){document.getElementById('section-rozvrh').style.display='block';renderWeekTabs();renderRozvrh();}
     else if(tab==='trzba'){document.getElementById('section-trzba').style.display='block';initTrzbaForm();}
     else if(tab==='servis'){document.getElementById('section-servis').style.display='block';sInit();}
@@ -870,6 +911,147 @@
       if(!r.ok){btn.disabled=false;msg.textContent=r.message||'Uložení se nepovedlo.';return;}
       x.typ=r.typ;x.kat=r.kat;x.row=r.row;vzI++;vzUkaz();
     }catch(e){btn.disabled=false;msg.textContent='Spojení se nepovedlo a není jisté, jestli se uložilo. Zavři průvodce, dej Načíst znovu a zkontroluj položku.';}
+  };
+
+  // ── ÚČETNICTVÍ ─────────────────────────────────────────────
+  // Data: GAS admin_faktury (list faktury, stav EET z listu EET, vrácené peníze z prijmy).
+  // Storno (admin_faktura_storno) a vrácení peněz (admin_vraceni) pošlou do EET zápornou
+  // tržbu, když faktura šla do EET. Tržbu, která čeká nebo skončila chybou, jde poslat
+  // znovu nebo označit jako vyřešenou (admin_eet_stav).
+  let ucFaktury=[],ucProblemy=[],ucMesic=null,ucNacteno=false,ucZprava=null,ucBezi=false;
+  const ucDen=s=>{const m=String(s||'').match(/^(\d{4})-(\d{2})-(\d{2})/);return m?(+m[3])+'. '+(+m[2])+'. '+m[1]:vzEsc(s);};
+  const ucZdroj={faktura:'faktura',storno:'storno faktury',vraceni:'vrácení peněz'};
+  const ucDoEet=f=>!!(f.eet&&!f.eet.zkusebni&&(f.eet.stav==='POK'||f.eet.stav==='ČEKÁ'));
+  function ucZamek(on){ucBezi=on;document.querySelectorAll('#section-ucetnictvi .uc-btn').forEach(b=>b.disabled=on);}
+  window.ucInit=function(){ if(!ucNacteno) ucNacti(); };
+  window.ucNacti=async function(){
+    const token=getToken();if(!token){handleBadToken();return;}
+    const btn=document.getElementById('uc-reload');btn.disabled=true;
+    if(!ucNacteno)document.getElementById('uc-obsah').innerHTML='<div class="loading">Načítám faktury...</div>';
+    try{
+      const r=await gasPost({akce:'admin_faktury',token});
+      if(r.error==='bad_token'){handleBadToken();return;}
+      if(!r.ok){document.getElementById('uc-obsah').innerHTML='<div class="loading">'+vzEsc(r.message||'Načtení se nepovedlo. Je v Apps Scriptu nasazená akce admin_faktury?')+'</div>';return;}
+      ucFaktury=(r.faktury||[]).map(x=>Object.assign(x,{mk:vzMk(x.datum)}));
+      ucProblemy=r.eet_problemy||[];
+      ucNacteno=true;ucMesice();ucRender();
+    }catch(e){document.getElementById('uc-obsah').innerHTML='<div class="loading">Spojení se nepovedlo. Zkus Načíst znovu.</div>';}
+    finally{btn.disabled=false;}
+  };
+  function ucMesice(){
+    const keys=[...new Set(ucFaktury.map(x=>x.mk).filter(Boolean))].sort().reverse();
+    const d=new Date(),cur=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
+    if(!ucMesic||!keys.includes(ucMesic))ucMesic=keys.includes(cur)?cur:keys[0];
+    document.getElementById('uc-mesic').innerHTML=keys.map(k=>{const[y,m]=k.split('-');return `<option value="${k}"${k===ucMesic?' selected':''}>${VZ_MES[+m]} ${y}</option>`;}).join('');
+  }
+  window.ucZmenaMesice=function(v){ucMesic=v;ucZprava=null;ucRender();};
+  function ucStav(t){
+    if(!t)return '';
+    if(t.stav==='POK')return '<span class="uc-ok">zaevidováno</span>';
+    if(t.stav==='TEST')return '<span class="uc-muted">zkušebně (playground)</span>';
+    if(t.stav==='ČEKÁ')return '<span class="uc-ceka">čeká na odeslání</span>';
+    if(t.stav==='CHYBA')return '<span class="uc-chyba">chyba'+(t.chyba?': '+vzEsc(String(t.chyba).substring(0,160)):'')+'</span>';
+    if(t.stav==='ZRUŠENO')return '<span class="uc-muted">zrušeno</span>';
+    if(t.stav==='VYŘEŠENO')return '<span class="uc-muted">vyřízeno ručně</span>';
+    return vzEsc(t.stav);
+  }
+  function ucPolozky(p){
+    p=String(p||'');
+    if(p.charAt(0)==='['){try{return JSON.parse(p).map(x=>x.nazev||x.popis||x.text||'').filter(Boolean).join('; ');}catch(e){}}
+    return p;
+  }
+  function ucKarta(f){
+    const st=f.stav==='Stornováno',c=vzEsc(f.cislo);
+    let e='';
+    if(f.eet)e+=`<div>EET: ${ucStav(f.eet)}${f.eet.stav==='POK'&&f.eet.pok?' <span class="uc-muted">· POK '+vzEsc(f.eet.pok)+'</span>':''}</div>`;
+    if(f.storno_eet)e+=`<div>Storno v EET (${vzEsc(f.storno_eet.porad_cis)}, ${vzKc(f.storno_eet.castka)}): ${ucStav(f.storno_eet)}</div>`;
+    if(f.vraceno)e+=`<div>Vráceno zákazníkovi: <b>${vzKc(f.vraceno)}</b></div>`;
+    (f.vraceni_eet||[]).forEach(v=>{e+=`<div>Vrácení v EET (${vzEsc(v.porad_cis)}, ${vzKc(v.castka)}): ${ucStav(v)}</div>`;});
+    const zbyva=Math.round((f.celkem-(f.vraceno||0))*100)/100;
+    const pol=ucPolozky(f.polozky);
+    return `<div class="rez-item uc-fa${st?' storno':''}">
+      <div class="rez-header"><div><div class="rez-name">${c} · ${vzEsc(f.odberatel||'bez odběratele')}</div>
+        <div class="uc-sub">${ucDen(f.datum)} · ${vzEsc(f.forma||'–')}</div></div>
+        <span class="rez-badge ${st?'badge-storno':'badge-stav'}">${vzEsc(f.stav||'–')}</span></div>
+      <div class="uc-castka">${vzKc(f.celkem)}</div>
+      ${pol?`<div class="rez-info uc-pol">${vzEsc(pol)}</div>`:''}
+      ${e?`<div class="uc-eet">${e}</div>`:''}
+      ${st?'':`<div class="archiv-row">
+        ${zbyva>0?`<button class="uc-btn" data-c="${c}" onclick="ucVraceniOtevri(this.dataset.c)">Vrátit peníze</button>`:''}
+        <button class="uc-btn cerv" data-c="${c}" onclick="ucStorno(this.dataset.c)">Stornovat</button>
+      </div>
+      <div class="uc-vrat" id="uc-vrat-${c}" style="display:none">
+        <input type="text" class="trzba-input" id="uc-vrat-castka-${c}" inputmode="decimal" autocomplete="off" placeholder="Kolik Kč (nejvýš ${vzKc(zbyva)})">
+        <button class="uc-btn modr" data-c="${c}" onclick="ucVratit(this.dataset.c)">Vrátit</button>
+        <button class="uc-btn" data-c="${c}" onclick="ucVraceniOtevri(this.dataset.c)">Zrušit</button>
+      </div>`}
+    </div>`;
+  }
+  function ucRender(){
+    const F=ucFaktury.filter(x=>x.mk===ucMesic);
+    let h='';
+    if(ucZprava)h+=`<div class="uc-zprava${ucZprava.chyba?' chyba':''}">${vzEsc(ucZprava.text)}</div>`;
+    if(ucProblemy.length){
+      h+='<div class="uc-alert"><b>EET – nevyřízené tržby: '+ucProblemy.length+'</b>'+ucProblemy.map(p=>{
+        const pc=vzEsc(p.porad_cis);
+        return `<div class="uc-eetp"><div><b>${pc}</b> · ${vzEsc(ucZdroj[p.zdroj]||p.zdroj)} · ${vzKc(p.castka)} · ${ucDen(p.dat_trzby)}</div>
+          <div>${p.stav==='CHYBA'?'<span class="uc-chyba">EET odmítlo: '+vzEsc(p.chyba||'bez popisu')+'</span>':'Čeká, fronta to zkouší každých 5 minut.'+(p.chyba?' <span class="uc-muted">('+vzEsc(String(p.chyba).substring(0,160))+')</span>':'')}</div>
+          <div class="akce">${p.stav==='CHYBA'?`<button class="uc-btn modr" data-p="${pc}" onclick="ucEetAkce(this.dataset.p,'ČEKÁ')">Poslat znovu</button>`:''}
+            <button class="uc-btn" data-p="${pc}" onclick="ucEetAkce(this.dataset.p,'VYŘEŠENO')">Vyřešeno</button></div></div>`;
+      }).join('')+'</div>';
+    }
+    const platne=F.filter(x=>x.stav!=='Stornováno'),storno=F.length-platne.length;
+    if(F.length)h+=`<div class="uc-souhrn">Faktur: ${F.length} · platné celkem ${vzKc(platne.reduce((s,x)=>s+x.celkem,0))}${storno?' · stornováno: '+storno:''}</div>`;
+    h+=F.length?F.map(ucKarta).join(''):'<div class="empty">V tomto měsíci nejsou žádné faktury.</div>';
+    document.getElementById('uc-obsah').innerHTML=h;
+  }
+  function ucEetVysledek(eet){
+    if(!eet||eet.stav==='VYPNUTO')return '';
+    if(eet.stav==='POK')return ' EET: zaevidováno.';
+    if(eet.stav==='TEST')return ' EET (zkušebně): odesláno.';
+    if(eet.stav==='ČEKÁ')return ' EET: bez spojení, odešle se automaticky.';
+    if(eet.stav==='CHYBA')return ' EET CHYBA: '+(eet.zprava||'neznámá')+' (zpráva šla na Telegram).';
+    return '';
+  }
+  async function ucPost(payload,okText){
+    const token=getToken();if(!token){handleBadToken();return;}
+    ucZamek(true);
+    try{
+      const r=await gasPost(Object.assign({token},payload));
+      if(r.error==='bad_token'){handleBadToken();return;}
+      ucZprava=r.ok?{text:okText(r)}:{text:r.message||'Nepovedlo se ('+(r.error||'neznámá chyba')+').',chyba:true};
+      if(r.ok)vzNacteno=false;   // Výdaje a zisk se při dalším otevření načtou znovu
+    }catch(e){ucZprava={text:'Spojení se nepovedlo. Po Načíst znovu zkontroluj, jestli se změna provedla.',chyba:true};}
+    finally{ucZamek(false);}
+    await ucNacti();
+    document.getElementById('section-ucetnictvi').scrollIntoView({behavior:'smooth'});
+  }
+  window.ucStorno=function(cislo){
+    const f=ucFaktury.find(x=>x.cislo===cislo);if(!f||ucBezi)return;
+    let t='Stornovat fakturu '+cislo+' ('+vzKc(f.celkem)+')?\n\nFaktura i její příjem se označí jako stornované a nebudou se počítat do Výdajů a zisku.';
+    if(ucDoEet(f))t+='\nDo EET se pošle záporná tržba S'+cislo+'.';
+    if(!confirm(t))return;
+    ucPost({akce:'admin_faktura_storno',cislo,klic:'storno_'+cislo},r=>'Faktura '+cislo+' stornována. '+(r.info||'')+ucEetVysledek(r.eet));
+  };
+  window.ucVraceniOtevri=function(cislo){
+    const el=document.getElementById('uc-vrat-'+cislo);if(!el)return;
+    const otevrit=el.style.display==='none';el.style.display=otevrit?'flex':'none';
+    if(otevrit)document.getElementById('uc-vrat-castka-'+cislo).focus();
+  };
+  window.ucVratit=function(cislo){
+    const f=ucFaktury.find(x=>x.cislo===cislo);if(!f||ucBezi)return;
+    const inp=document.getElementById('uc-vrat-castka-'+cislo);
+    const castka=Math.round(parseFloat(String(inp.value).replace(/\s/g,'').replace(',','.'))*100)/100;
+    if(!(castka>0)){inp.focus();return;}
+    let t='Vrátit zákazníkovi '+vzKc(castka)+' k faktuře '+cislo+'?\n\nV příjmech se zapíše −'+vzKc(castka)+'.';
+    if(ucDoEet(f))t+='\nDo EET se pošle záporná tržba.';
+    if(!confirm(t))return;
+    ucPost({akce:'admin_vraceni',cislo,castka,klic:'vraceni_'+cislo+'_'+Date.now()},r=>'K faktuře '+cislo+' vráceno '+vzKc(castka)+'. '+(r.info||'')+ucEetVysledek(r.eet));
+  };
+  window.ucEetAkce=function(porad,stav){
+    if(ucBezi)return;
+    if(stav==='VYŘEŠENO'&&!confirm('Tržbu '+porad+' už neposílat a nehlásit?\n\nPoužij, když je vyřešená jinak, nebo se poslat nemá.'))return;
+    ucPost({akce:'admin_eet_stav',porad_cis:porad,stav},()=>stav==='ČEKÁ'?'Tržba '+porad+' se pošle znovu (do 5 minut).':'Tržba '+porad+' označena jako vyřešená.');
   };
 
   // ── TRŽBA ──────────────────────────────────────────────────
