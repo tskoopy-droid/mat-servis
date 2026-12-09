@@ -528,7 +528,7 @@ window.GAS_NACTENO.then(odesliMereniOleje);
       <button class="back-btn-cal" onclick="zpetPred('cardPalivo')"><span class="zpet-sipka">←</span> Zpět</button>
       <div class="section-title">Palivový filtr <span class="volitelne-stitek">Volitelné</span></div>
     </div>
-    <div class="sekce-popis">Klíčová ochrana pro citlivé a drahé vstřikovače před nečistotami v naftě. Výměna v rozmezí 30 000–60 000 km je nejlevnější pojistkou proti náhlým poruchám palivového systému a špatným startům.</div>
+    <div class="sekce-popis" id="palivoPopis">Klíčová ochrana pro citlivé a drahé vstřikovače před nečistotami v naftě. Výměna v rozmezí 30 000–60 000 km je nejlevnější pojistkou proti náhlým poruchám palivového systému a špatným startům.</div>
     <div class="sluzba-item" id="slPalivo" role="button" tabindex="0" onclick="vyberSluzbu('palivo', true)">
       <div class="sluzba-left">
         <div class="sluzba-check" id="chkPalivo"></div>
@@ -1676,8 +1676,19 @@ function zobrazKartu(id) {
   VSECHNY_KARTY.forEach(function(k) { document.getElementById(k).classList.add('hidden'); });
   document.getElementById(id).classList.remove('hidden');
   if (KROKY_OLEJ[id]) merOlej(KROKY_OLEJ[id]);
+  if (id === 'cardPalivo') nastavPopisPalivo_();
   nastavProgress(id);
   window.scrollTo(0, 0);
+}
+
+/** Popis palivového filtru podle paliva z registru ("NM" = nafta, "BA 95 B" = benzín). */
+var POPIS_PALIVO_NAFTA = 'Klíčová ochrana pro citlivé a drahé vstřikovače před nečistotami v naftě. Výměna v rozmezí 30 000–60 000 km je nejlevnější pojistkou proti náhlým poruchám palivového systému a špatným startům.';
+var POPIS_PALIVO_OSTATNI = 'Zachytí nečistoty z paliva dřív, než se dostanou k palivovému čerpadlu a vstřikovačům. Výměna podle předpisu výrobce je levná pojistka proti poruchám palivového systému a špatným startům.';
+function nastavPopisPalivo_() {
+  var el = document.getElementById('palivoPopis');
+  if (!el) return;
+  var nafta = /^\s*NM|NAFT|DIESEL/i.test(String(stav.palivo || ''));
+  el.textContent = nafta ? POPIS_PALIVO_NAFTA : POPIS_PALIVO_OSTATNI;
 }
 
 /**
