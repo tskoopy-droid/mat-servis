@@ -1125,6 +1125,8 @@ function nactiCenik() {
         var nOk = !!(n && !n.error && n.uspech);
         var t = (nOk && n.total && n.total.cena1l > 0) ? n.total : null;
         stav.nabidka = nab;
+        // Castroly z katalogu (fotka, popis, id) pro doporučený olej z Castrol API
+        stav.castrolKatalog = (x.nab && x.nab.castrolKatalog) || [];
         // Oleje, které Pegas nemá skladem (ceník v Sheets, sloupec skladem = NE) – neukážou se ani z Castrol API
         stav.vyprodano = ((x.nab && x.nab.vyprodano) || []).map(klicOleje_);
         // Vlastní sklad (list oleje_sklad): klíč oleje -> { nazev (řádek skladu), volne (litry) }
@@ -1594,6 +1596,16 @@ function seznamOleju_() {
     }
     if (seznam.indexOf(a) < 0) seznam.push(a);
   });
+  // Doporučený z Castrol API není v nabídce 1+5 → fotku, popis a id dohledat v katalogu Castrolů
+  if (c && (!c.obrazek || !c.popis || !c.id)) {
+    var kc = klicOleje_(c.nazev);
+    var zk = (stav.castrolKatalog || []).filter(function(k) { return klicOleje_(k.nazev) === kc; })[0];
+    if (zk) {
+      if (!c.obrazek) c.obrazek = zk.obrazek;
+      if (!c.popis) c.popis = zk.popis;
+      if (!c.id) c.id = zk.id;
+    }
+  }
   // Pro značku bez nabídky (zatím má data jen MG) zůstává starý Total/Elf
   if (!alt.length && stav.olejTotal && seznam.indexOf(stav.olejTotal) < 0) seznam.push(stav.olejTotal);
   // Doporučený nahoře, pak dalších nejvýš 5 v pořadí nabídky (priorita z ceníku, ne cena).
