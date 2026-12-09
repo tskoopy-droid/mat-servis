@@ -828,6 +828,10 @@ function nactiVin() {
   btn.innerHTML = 'Načítám… ' + svgSpinW;
   btn.disabled = true;
 
+  // Nacenění se spouští hned s VINem, ne až po registru — GAS si údaje z registru
+  // načte sám, takže cena je hotová o dobu dotazu na VIN dřív (2026-12-09).
+  var naceneniHned = gasJson(VIN_PROXY + '?vin=' + vin + '&action=naceneni', 'naceneni', vin);
+
   gasJson(VIN_PROXY + '?vin=' + vin, 'registr', vin)
     .then(function(data) {
       if (!data) throw new Error('spojeni');   // ani po opakování nic → hláška o spojení dole
@@ -857,7 +861,7 @@ function nactiVin() {
             + (data.znacka ? '&znacka=' + encodeURIComponent(data.znacka) : ''), 'olej', vin);
 
       // ── Preload nacenění filtrů na pozadí ──
-      stav.naceneniPromise = gasJson(VIN_PROXY + '?vin=' + vin + '&action=naceneni', 'naceneni', vin);
+      stav.naceneniPromise = naceneniHned;
 
       zobrazAuto();
     })

@@ -896,6 +896,15 @@ function nactiVin() {
   btn.innerHTML = 'Načítám… ' + svgSpinW;
   btn.disabled = true;
 
+  // Nacenění a vozidlo (STK) se spouští hned s VINem, ne až po registru — GAS si
+  // údaje z registru načte sám, takže cena je hotová o dobu dotazu na VIN dřív (2026-12-09).
+  var naceneniHned = fetch(VIN_PROXY + '?vin=' + vin + '&action=naceneni&trvale=1', { redirect: 'follow' })
+    .then(function(r) { return r.json(); })
+    .catch(function() { return null; });
+  var vozidloHned = fetch(VIN_PROXY + '?action=vozidlo&vin=' + vin, { redirect: 'follow' })
+    .then(function(r) { return r.json(); })
+    .catch(function() { return null; });
+
   fetch(VIN_PROXY + '?vin=' + vin + '&trvale=1')
     .then(function(r) { return r.json(); })
     .then(function(data) {
@@ -929,18 +938,14 @@ function nactiVin() {
 
       // ── Preload platnosti STK z registru na pozadí (stejné volání jako pneu-podle-vin) ──
       stav.stkDoIso = ''; stav.stkDo = ''; stav.sluzby.stk = null;
-      stav.stkPromise = fetch(VIN_PROXY + '?action=vozidlo&vin=' + vin, { redirect: 'follow' })
-        .then(function(r) { return r.json(); })
+      stav.stkPromise = vozidloHned
         .then(function(d) {
           if (d && !d.error && d.stkDoIso) { stav.stkDoIso = d.stkDoIso; stav.stkDo = d.stkDo || ''; }
         })
         .catch(function() {});
 
       // ── Preload nacenění filtrů na pozadí ──
-      stav.naceneniPromise = fetch(VIN_PROXY + '?vin=' + vin + '&action=naceneni&trvale=1',
-            { redirect: 'follow' })
-        .then(function(r) { return r.json(); })
-        .catch(function() { return null; });
+      stav.naceneniPromise = naceneniHned;
 
       // ── TEST: fotky olejů z nabídky se načtou, hned jak přijde nacenění ──
       stav.naceneniPromise.then(prednactiFotkyOleju_);
