@@ -1029,6 +1029,7 @@ function pokracujNaSluzby() {
 // ── Krok 2: Načtení olejů z GAS ──────────────────────────────
 // OPRAVA: castrolPreloadPromise již vrací JSON přímo (ne Response).
 // Pokud preload není k dispozici, fetch + .json() provedeme zde.
+var CASTROL_LIMIT_MS = 2500;   // jak dlouho po nacenění ještě čekat na Castrol API
 function nactiCenik() {
   // Výkon nad stropem -> rovnou poptávka (výkon z registru; neznámý výkon kalkulačku nezastaví)
   var kw = parseFloat(String(stav.vykon || '').replace(',', '.'));
@@ -1047,6 +1048,24 @@ function nactiCenik() {
           { redirect: 'follow' })
       .then(function(r) { return r.json(); })
       .catch(function() { return null; });
+  }
+
+  // Časový limit Castrolu: když už je nacenění (s nabídkou z naší databáze) hotové
+  // a Castrol API pořád neodpovídá, čeká se nejvýš CASTROL_LIMIT_MS — pak se ukáže
+  // nabídka z databáze. Castrol některé vozy (např. Toyoty) vůbec nezná. (2026-12-09)
+  var naceneniProLimit = stav.naceneniPromise;
+  if (naceneniProLimit) {
+    olejePromise = Promise.race([
+      olejePromise,
+      naceneniProLimit.then(function(n) {
+        var maNabidku = !!(n && n.olejeNabidka && n.olejeNabidka.ok &&
+                           n.olejeNabidka.oleje && n.olejeNabidka.oleje.length);
+        if (!maNabidku) return new Promise(function() {});   // bez nabídky čekat na Castrol
+        return new Promise(function(res) {
+          setTimeout(function() { stav.castrolCasLimit = true; res(null); }, CASTROL_LIMIT_MS);
+        });
+      })
+    ]);
   }
 
   olejePromise
