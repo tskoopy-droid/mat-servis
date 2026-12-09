@@ -633,7 +633,10 @@ function gasJson(url, dotaz, vin) {
   function pokus(n) {
     var ctrl = (typeof AbortController === 'function') ? new AbortController() : null;
     var casovac = ctrl ? setTimeout(function() { ctrl.abort(); }, GAS_DOTAZ_LIMIT_MS) : null;
-    return fetch(url, { redirect: 'follow', signal: ctrl ? ctrl.signal : undefined })
+    // Opakovaný pokus jde na jinou adresu (&pokus=2, 3): Google řadí dotazy se stejnou
+    // adresou za sebe, takže by jinak čekal za zaseknutým prvním pokusem (2026-12-09).
+    var adresa = n > 1 ? url + (url.indexOf('?') < 0 ? '?' : '&') + 'pokus=' + n : url;
+    return fetch(adresa, { redirect: 'follow', signal: ctrl ? ctrl.signal : undefined })
       .then(function(r) { return r.json(); })
       .then(function(data) { clearTimeout(casovac); return data; })
       .catch(function(e) {
