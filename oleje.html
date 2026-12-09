@@ -326,6 +326,9 @@ window.GAS_NACTENO.then(odesliMereniOleje);
   .submit-btn{width:100%;padding:16px;background:var(--blue);border:none;border-radius:14px;color:#fff;font-family:"Inter",sans-serif;font-weight:700;font-size:16px;cursor:pointer;transition:background 0.2s;margin-top:4px;}
   .submit-btn:active{background:var(--blue-dark);}
   .submit-btn:disabled{background:#cbd5e1;cursor:not-allowed;}
+  /* Odesílání rezervace jako v prezuti.html: kolečko a „Čekejte na potvrzení…“ */
+  .submit-btn.odesila{display:flex;align-items:center;justify-content:center;gap:10px;background:var(--blue-light,#eff6ff);color:var(--blue-dark);border:2px solid var(--blue-mid,#bfdbfe);cursor:wait;}
+  .submit-btn .mini-spinner{flex-shrink:0;width:20px;height:20px;border:3px solid var(--blue-mid,#bfdbfe);border-top-color:var(--blue);border-radius:50%;animation:vinSpin 0.8s linear infinite;}
   .slot-error{background:#fef2f2;border:1px solid #fca5a5;color:#dc2626;border-radius:12px;padding:14px 16px;font-size:14px;font-weight:600;text-align:center;margin-bottom:14px;display:none;}
 
   /* Výsledek */
@@ -2527,7 +2530,9 @@ function odeslat() {
   var polozky=sestavPolozky();
   if (!polozky.length) { err.textContent='Nepodařilo se sestavit položky. Zkuste to prosím znovu.'; err.classList.add('visible'); return; }
 
-  var btn=document.querySelector('.submit-btn'); btn.textContent='Odesílám…'; btn.disabled=true;
+  var btn=document.querySelector('.submit-btn');
+  btn.innerHTML='<span class="mini-spinner" aria-hidden="true"></span>Čekejte na potvrzení…';
+  btn.classList.add('odesila'); btn.setAttribute('aria-busy','true'); btn.disabled=true;
 
   var payload={
     akce:'rezervace', jmeno:jmeno, telefon:telefonKUlozeni(telefon), email:email, poznamka:poznamka,
@@ -2585,14 +2590,14 @@ function odeslat() {
       merOlej('olej_termin_obsazen');
       calState.selDate=null; calState.selTime=null; window._slotError=true;
       zobrazKartu('cardTermin'); updateSteps(4); renderCalendar();
-      btn.textContent='Odeslat rezervaci'; btn.disabled=false;
+      btn.textContent='Odeslat rezervaci'; btn.classList.remove('odesila'); btn.removeAttribute('aria-busy'); btn.disabled=false;
       return;
     }
 
     // Server výslovně říká, že neuložil (chyba s kódem) — opakování je bezpečné.
     if (resp&&resp.status==='error'&&resp.code&&resp.message) {
       err.textContent=resp.message;
-      err.classList.add('visible'); btn.textContent='Odeslat rezervaci'; btn.disabled=false;
+      err.classList.add('visible'); btn.textContent='Odeslat rezervaci'; btn.classList.remove('odesila'); btn.removeAttribute('aria-busy'); btn.disabled=false;
       return;
     }
 
