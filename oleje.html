@@ -1596,8 +1596,25 @@ function seznamOleju_() {
   });
   // Pro značku bez nabídky (zatím má data jen MG) zůstává starý Total/Elf
   if (!alt.length && stav.olejTotal && seznam.indexOf(stav.olejTotal) < 0) seznam.push(stav.olejTotal);
-  // Doporučený nahoře, pak dalších nejvýš 5 v pořadí nabídky (priorita z ceníku, ne cena)
-  return seznam.slice(0, 1 + POCET_ALTERNATIV_OLEJE);
+  // Doporučený nahoře, pak dalších nejvýš 5 v pořadí nabídky (priorita z ceníku, ne cena).
+  // Pestrost značek: nejvýš OLEJU_NA_ZNACKU od jedné značky; když jiné značky
+  // nestačí, doplní se zbytek zase podle priority (2026-12-09).
+  var max = 1 + POCET_ALTERNATIV_OLEJE, vyber = [], pocty = {};
+  seznam.forEach(function(o, i) {
+    var z = znackaOleje_(o);
+    if (vyber.length < max && (i === 0 || (pocty[z] || 0) < OLEJU_NA_ZNACKU)) {
+      vyber.push(o); pocty[z] = (pocty[z] || 0) + 1;
+    }
+  });
+  seznam.forEach(function(o) { if (vyber.length < max && vyber.indexOf(o) < 0) vyber.push(o); });
+  // pořadí jako v nabídce (doporučený první), ne v pořadí výběru
+  return seznam.filter(function(o) { return vyber.indexOf(o) >= 0; });
+}
+
+var OLEJU_NA_ZNACKU = 2;
+/** Značka oleje: z nabídky (o.znacka), u Castrolu z API z prvního slova názvu. */
+function znackaOleje_(o) {
+  return String((o && o.znacka) || String((o && o.nazev) || '').split(/\s+/)[0] || '').toLowerCase();
 }
 
 function prepniDalsiOleje() {
