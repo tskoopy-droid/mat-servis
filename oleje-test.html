@@ -1489,7 +1489,7 @@ function vykresliVolbuOleje() {
     html += '<button type="button" class="olej-dalsi-btn" onclick="prepniDalsiOleje()">Skrýt nabídku</button>';
   } else {
     html += dlazdiceOleje(seznam.indexOf(o), o, true, o === doporuceny) +
-      '<button type="button" class="olej-dalsi-btn" onclick="prepniDalsiOleje()">Vybrat jiný olej (' + (seznam.length - 1) + ')</button>';
+      '<button type="button" class="olej-dalsi-btn" onclick="prepniDalsiOleje()">Vybrat jiný vhodný olej (' + (seznam.length - 1) + ')</button>';
   }
   stav.dalsiAnimace = false;
   box.innerHTML = html;
