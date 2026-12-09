@@ -1687,7 +1687,7 @@ var POPIS_PALIVO_OSTATNI = 'Zachytí nečistoty z paliva dřív, než se dostano
 function nastavPopisPalivo_() {
   var el = document.getElementById('palivoPopis');
   if (!el) return;
-  var nafta = /^\s*NM|NAFT|DIESEL/i.test(String(stav.palivo || ''));
+  var nafta = /^\s*NM\b|NAFT|DIESEL/i.test(String(stav.palivo || ''));
   el.textContent = nafta ? POPIS_PALIVO_NAFTA : POPIS_PALIVO_OSTATNI;
 }
 
