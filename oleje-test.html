@@ -1477,7 +1477,7 @@ function klicOleje_(n) {
   return String(n || '').toUpperCase().replace(/CASTROL/g, '').replace(/[^A-Z0-9]/g, '');
 }
 
-/** Doporučený olej první (Castrol z API, jinak první z nabídky), pak ostatní z nabídky bez duplicit. */
+/** Doporučený olej první (Castrol z API, jinak z nabídky), pak nejvýš 5 dalších z nabídky bez duplicit. */
 /**
  * Dostupnost oleje: skladem u nás (volné litry >= náplň) NEBO skladem na Pegasu.
  * Pegas: pegasSkladem z nabídky (false = není), jinak podle seznamu vyprodaných;
@@ -1498,21 +1498,31 @@ function porovnejDoporuceni_(a, b) {
   return ((a.naObjednavku ? 1 : 0) - (b.naObjednavku ? 1 : 0)) || ((a.priorita || 999) - (b.priorita || 999));
 }
 
-/** Doporučený z nabídky (bez Castrol API): Castrol s nejlepší prioritou, jinak Total/Elf, jinak nejlevnější. */
+/** Pořadí z nabídky (souhrn dostupnosti, výtoče a ceny), jen to, co teď není skladem, jde dozadu. */
+function podleNabidky_(oleje) {
+  return (oleje || []).map(function(x, i) { return { x: x, i: i }; })
+    .sort(function(a, b) { return ((a.x.naObjednavku ? 1 : 0) - (b.x.naObjednavku ? 1 : 0)) || (a.i - b.i); })
+    .map(function(a) { return a.x; });
+}
+
+/** Doporučený z nabídky (bez Castrol API): Castrol s nejlepší prioritou, jinak Total, jinak první z nabídky. */
 function doporucenyZNabidky_(oleje) {
   function nejlepsi(f) {
     return (oleje || []).filter(f).sort(porovnejDoporuceni_)[0] || null;
   }
   return nejlepsi(function(o) { return o.znacka === 'castrol'; })
-      || nejlepsi(function(o) { return o.znacka === 'total' || o.znacka === 'elf'; })
-      || (oleje || []).slice().sort(function(a, b) { return (a.cenaOleje || 0) - (b.cenaOleje || 0); })[0] || null;
+      || nejlepsi(function(o) { return o.znacka === 'total'; })
+      || podleNabidky_(oleje)[0] || null;
 }
+
+/** Nabídka = 1 doporučený + nejvýš 5 dalších. */
+var POCET_ALTERNATIV_OLEJE = 5;
 
 function seznamOleju_() {
   var c = stav.olejCastrol, seznam = [];
   if (c) seznam.push(c);
   else if (stav.olejTotal) seznam.push(stav.olejTotal);   // doporučený z nabídky (Castrol/Total podle priority)
-  var alt = stav.olejeAlt || [];
+  var alt = podleNabidky_(stav.olejeAlt);
   alt.forEach(function(a) {
     if (c && klicOleje_(a.nazev) === klicOleje_(c.nazev)) {
       if (!c.obrazek) c.obrazek = a.obrazek;   // Castrol z API dostane fotku z nabídky
@@ -1524,10 +1534,8 @@ function seznamOleju_() {
   });
   // Pro značku bez nabídky (zatím má data jen MG) zůstává starý Total/Elf
   if (!alt.length && stav.olejTotal && seznam.indexOf(stav.olejTotal) < 0) seznam.push(stav.olejTotal);
-  // Doporučený vždy nahoře, ostatní od nejlevnějšího (stabilně – při shodě ceny zůstane pořadí nabídky)
-  var ostatni = seznam.slice(1).map(function(x, i) { return { x: x, i: i }; });
-  ostatni.sort(function(a, b) { return ((Number(a.x.cenaOleje) || 0) - (Number(b.x.cenaOleje) || 0)) || (a.i - b.i); });
-  return seznam.slice(0, 1).concat(ostatni.map(function(a) { return a.x; }));
+  // Doporučený nahoře, pak dalších nejvýš 5 v pořadí nabídky (priorita z ceníku, ne cena)
+  return seznam.slice(0, 1 + POCET_ALTERNATIV_OLEJE);
 }
 
 function prepniDalsiOleje() {
