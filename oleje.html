@@ -489,7 +489,7 @@ window.GAS_NACTENO.then(odesliMereniOleje);
       <button class="back-btn-cal" onclick="zpetPred('cardVzduch')"><span class="zpet-sipka">←</span> Zpět</button>
       <div class="section-title">Vzduchový filtr <span class="volitelne-stitek">Volitelné</span></div>
     </div>
-    <div class="sekce-popis">Průchodný filtr znamená nižší spotřebu a plný výkon motoru. Výměnou každých 30 000 km zajistíte, že motor nebude zbytečně namáhán kvůli nedostatku vzduchu.</div>
+    <div class="sekce-popis">Zanesený filtr bere motoru vzduch a ten pak ztrácí výkon. Měnit po 30 000 km.</div>
     <div class="sluzba-item" id="slVzduch" role="button" tabindex="0" onclick="vyberSluzbu('vzduch', true)">
       <div class="sluzba-left">
         <div class="sluzba-check" id="chkVzduch"></div>
@@ -516,7 +516,7 @@ window.GAS_NACTENO.then(odesliMereniOleje);
       <button class="back-btn-cal" onclick="zpetPred('cardKabina')"><span class="zpet-sipka">←</span> Zpět</button>
       <div class="section-title">Kabinový filtr <span class="volitelne-stitek">Volitelné</span></div>
     </div>
-    <div class="sekce-popis">Čistý filtr chrání posádku před alergeny a zamezuje pronikání nepříjemných pachů do interiéru. Zajišťuje svěží vzduch během jízdy, šetří klimatizaci a účinně zabraňuje zamlžování oken. <b>Doporučujeme měnit každý rok.</b></div>
+    <div class="sekce-popis">Zachytí prach a pyl. Přes zanesený filtr projde méně vzduchu, okna se pak hůř odmlžují a z větrání může zapáchat. <b>Měnit každý rok.</b></div>
     <div id="kabinaVarianty"></div>
     <div class="error-box" id="errKabina">Vyberte prosím jednu z možností.</div>
     <button onclick="dalPo('cardKabina')" style="width:100%;margin-top:16px;padding:14px;background:var(--blue);border:none;border-radius:14px;font-family:Inter,sans-serif;font-weight:700;font-size:15px;color:#fff;cursor:pointer;">Pokračovat →</button>
@@ -528,7 +528,7 @@ window.GAS_NACTENO.then(odesliMereniOleje);
       <button class="back-btn-cal" onclick="zpetPred('cardPalivo')"><span class="zpet-sipka">←</span> Zpět</button>
       <div class="section-title">Palivový filtr <span class="volitelne-stitek">Volitelné</span></div>
     </div>
-    <div class="sekce-popis" id="palivoPopis">Klíčová ochrana pro citlivé a drahé vstřikovače před nečistotami v naftě. Výměna v rozmezí 30 000–60 000 km je nejlevnější pojistkou proti náhlým poruchám palivového systému a špatným startům.</div>
+    <div class="sekce-popis" id="palivoPopis">Zachytí nečistoty a vodu v naftě dřív, než poškodí vstřikovače. Měnit po 30 000–60 000 km.</div>
     <div class="sluzba-item" id="slPalivo" role="button" tabindex="0" onclick="vyberSluzbu('palivo', true)">
       <div class="sluzba-left">
         <div class="sluzba-check" id="chkPalivo"></div>
@@ -1682,8 +1682,8 @@ function zobrazKartu(id) {
 }
 
 /** Popis palivového filtru podle paliva z registru ("NM" = nafta, "BA 95 B" = benzín). */
-var POPIS_PALIVO_NAFTA = 'Klíčová ochrana pro citlivé a drahé vstřikovače před nečistotami v naftě. Výměna v rozmezí 30 000–60 000 km je nejlevnější pojistkou proti náhlým poruchám palivového systému a špatným startům.';
-var POPIS_PALIVO_OSTATNI = 'Zachytí nečistoty z paliva dřív, než se dostanou k palivovému čerpadlu a vstřikovačům. Výměna podle předpisu výrobce je levná pojistka proti poruchám palivového systému a špatným startům.';
+var POPIS_PALIVO_NAFTA = 'Zachytí nečistoty a vodu v naftě dřív, než poškodí vstřikovače. Měnit po 30 000–60 000 km.';
+var POPIS_PALIVO_OSTATNI = 'Zachytí nečistoty z paliva dřív, než se dostanou ke vstřikovačům. Měnit podle předpisu výrobce.';
 function nastavPopisPalivo_() {
   var el = document.getElementById('palivoPopis');
   if (!el) return;
