@@ -941,6 +941,9 @@ function nactiVin() {
   // údaje z registru načte sám, takže cena je hotová o dobu dotazu na VIN dřív (2026-12-09).
   var naceneniHned = gasJson(VIN_PROXY + '?vin=' + vin + '&action=naceneni&trvale=1', 'naceneni', vin);
   var vozidloHned = gasJson(VIN_PROXY + '?action=vozidlo&vin=' + vin, 'vozidlo', vin);
+  // Castrol se spouští taky hned s VINem — rok registrace si GAS vezme z registru sám,
+  // takže doporučení oleje stihne časový limit častěji (2026-12-10).
+  var olejHned = gasJson(VIN_PROXY + '?vin=' + vin + '&action=olej&trvale=1', 'olej', vin);
 
   gasJson(VIN_PROXY + '?vin=' + vin + '&trvale=1', 'registr', vin)
     .then(function(data) {
@@ -966,9 +969,7 @@ function nactiVin() {
       stav.vykon        = data.vykon ? data.vykon.split('/')[0].trim() : '';
 
       // ── Preload Castrol na pozadí — výsledek je již JSON (ne Response) ──
-      stav.castrolPreloadPromise = gasJson(VIN_PROXY + '?vin=' + vin + '&action=olej&trvale=1'
-            + (data.rok ? '&rok=' + encodeURIComponent(data.rok) : '')
-            + (data.znacka ? '&znacka=' + encodeURIComponent(data.znacka) : ''), 'olej', vin);
+      stav.castrolPreloadPromise = olejHned;
 
       // ── Preload platnosti STK z registru na pozadí (stejné volání jako pneu-podle-vin) ──
       stav.stkDoIso = ''; stav.stkDo = ''; stav.sluzby.stk = null;
