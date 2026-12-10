@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="UTF-8">
+<link rel="icon" type="image/x-icon" href="favicon.ico">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Zakázky – M&T Servis</title>
+<meta name="robots" content="noindex, nofollow">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  :root {
+    --blue:#2563eb; --blue-light:#eff6ff; --blue-mid:#bfdbfe;
+    --border:#e2e8f0; --text:#1e293b; --text-muted:#64748b; --white:#ffffff;
+    --red:#dc2626; --red-light:#fee2e2; --green:#15803d; --green-light:#dcfce7; --green-mid:#86efac;
+    --orange:#9a3412; --orange-light:#fff7ed; --orange-mid:#fed7aa;
+  }
+  body { background:#f1f5f9; font-family:'Inter',sans-serif; color:var(--text); min-height:100vh; padding:20px 20px 120px; }
+  .wrap { max-width:700px; margin:0 auto; }
+  .header { background:var(--white); border-radius:20px; padding:18px 22px; margin-bottom:16px; display:flex; align-items:center; justify-content:space-between; box-shadow:0 2px 8px rgba(0,0,0,0.06); }
+  .header h1 { font-size:17px; font-weight:700; }
+  .header .sub { font-size:12px; color:var(--text-muted); margin-top:2px; }
+  .back { background:var(--blue-light); border:none; color:var(--blue); border-radius:10px; padding:8px 14px; font:600 13px 'Inter',sans-serif; cursor:pointer; }
+  .card { background:var(--white); border-radius:18px; padding:18px; margin-bottom:14px; box-shadow:0 2px 8px rgba(0,0,0,0.05); }
+  .h { font-size:15px; font-weight:700; margin-bottom:10px; display:flex; justify-content:space-between; align-items:center; gap:8px; }
+  .muted { color:var(--text-muted); font-size:12px; }
+  .demo { background:#fef9c3; border:2px solid #fde047; color:#854d0e; border-radius:12px; padding:10px 14px; font-size:13px; margin-bottom:14px; }
+
+  /* seznam zakázek */
+  .zk { display:flex; justify-content:space-between; gap:10px; align-items:center; padding:12px; border:2px solid var(--border); border-radius:14px; cursor:pointer; margin-bottom:8px; }
+  .zk.on { border-color:var(--blue); background:var(--blue-light); }
+  .zk b { font-size:14px; } .zk .muted { margin-top:2px; }
+  .chip { font-size:11px; font-weight:700; padding:4px 9px; border-radius:20px; white-space:nowrap; background:var(--blue-light); color:var(--blue); }
+  .chip.warn { background:var(--orange-light); color:var(--orange); }
+  .chip.ok { background:var(--green-light); color:var(--green); }
+
+  /* průběh */
+  .kroky { display:flex; gap:4px; margin:4px 0 2px; }
+  .krok { flex:1; text-align:center; font-size:10px; color:var(--text-muted); }
+  .krok i { display:block; height:6px; border-radius:3px; background:var(--border); margin-bottom:4px; }
+  .krok.hotovo i { background:var(--green); } .krok.ted i { background:var(--blue); } .krok.ted { color:var(--blue); font-weight:700; }
+
+  /* kontrola TP × párování */
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  th, td { text-align:left; padding:6px; border-bottom:1px solid var(--border); vertical-align:top; }
+  th { color:var(--text-muted); font-size:11px; text-transform:uppercase; }
+  .st { width:22px; text-align:center; }
+  tr.pozn td { background:var(--orange-light); }
+
+  /* díly */
+  .skup { border-top:1px solid var(--border); padding-top:14px; margin-top:14px; }
+  .skup:first-of-type { border-top:none; padding-top:0; margin-top:0; }
+  .skup-h { display:flex; justify-content:space-between; align-items:flex-start; gap:10px; margin-bottom:8px; }
+  .skup-h b { font-size:15px; }
+  .schemata { display:flex; gap:6px; flex-wrap:wrap; }
+  .schemata a { display:block; width:64px; height:52px; border:2px solid var(--border); border-radius:8px; overflow:hidden; background:#fff; position:relative; }
+  .schemata img { width:100%; height:100%; object-fit:cover; }
+  .schemata span { position:absolute; bottom:0; left:0; right:0; font-size:9px; background:rgba(255,255,255,.85); text-align:center; }
+  .var { border:2px solid var(--border); border-radius:14px; padding:12px; margin-bottom:8px; }
+  .var.on { border-color:var(--blue-mid); background:#f8fbff; }
+  .var-h { display:flex; gap:10px; align-items:flex-start; }
+  .var-h input { width:20px; height:20px; margin-top:2px; accent-color:var(--blue); flex-shrink:0; }
+  .var-h .t { flex:1; } .var-h .t b { font-size:14px; }
+  .pst { font-size:12px; font-weight:700; min-width:44px; text-align:right; }
+  .bar { height:5px; background:var(--border); border-radius:3px; margin-top:4px; overflow:hidden; } .bar div { height:100%; background:var(--blue); }
+  .nab { display:flex; flex-wrap:wrap; gap:6px; margin:10px 0 0 30px; }
+  .nab button { border:2px solid var(--border); background:#fff; border-radius:10px; padding:7px 10px; font:600 12px 'Inter',sans-serif; color:var(--text); cursor:pointer; text-align:left; }
+  .nab button.on { border-color:var(--blue); background:var(--blue); color:#fff; }
+  .nab button small { display:block; font-weight:500; opacity:.8; }
+  .chybi { margin:8px 0 0 30px; font-size:12px; color:var(--orange); }
+  .overit { font-size:12px; background:var(--orange-light); border:1px solid var(--orange-mid); color:var(--orange); border-radius:10px; padding:8px 10px; margin-top:4px; }
+  .montaz { display:flex; gap:6px; margin:10px 0 0 30px; }
+  .montaz button { flex:1; border:2px solid var(--border); background:#fff; border-radius:10px; padding:8px; font:600 12px 'Inter',sans-serif; cursor:pointer; }
+  .montaz button.on.m { background:var(--green); border-color:var(--green); color:#fff; }
+  .montaz button.on.s { background:#64748b; border-color:#64748b; color:#fff; }
+
+  .postup li { list-style:none; padding:8px 0; border-bottom:1px solid var(--border); font-size:13px; }
+  .postup li:last-child { border-bottom:none; }
+  .tag { font-size:10px; font-weight:700; padding:2px 7px; border-radius:10px; margin-left:6px; background:var(--green-light); color:var(--green); }
+  .tag.neov { background:var(--orange-light); color:var(--orange); }
+
+  /* spodní lišta */
+  .lista { position:fixed; left:0; right:0; bottom:0; background:var(--white); box-shadow:0 -4px 16px rgba(0,0,0,.08); padding:12px 20px; }
+  .lista .in { max-width:700px; margin:0 auto; display:flex; gap:12px; align-items:center; }
+  .lista .sum { flex:1; font-size:13px; color:var(--text-muted); } .lista .sum b { font-size:18px; color:var(--text); display:block; }
+  .btn { padding:14px 18px; background:var(--blue); color:#fff; border:none; border-radius:14px; font:700 15px 'Inter',sans-serif; cursor:pointer; }
+  .btn.zel { background:var(--green); }
+  .btn:disabled { opacity:.5; cursor:not-allowed; }
+  .lightbox { position:fixed; inset:0; background:rgba(15,23,42,.85); display:none; align-items:center; justify-content:center; padding:16px; z-index:9; }
+  .lightbox img { max-width:100%; max-height:100%; background:#fff; border-radius:10px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="header">
+    <div><h1>🧰 Zakázky</h1><div class="sub">Olejový servis – podklady, schválení, košík</div></div>
+    <button class="back" onclick="location.href='admin.html'">← Admin</button>
+  </div>
+  <div class="demo" id="demo-info" style="display:none">Náhled s ukázkovými daty – nic se neukládá ani neobjednává.</div>
+  <div class="card"><div class="h">Čekající zakázky</div><div id="seznam"></div></div>
+  <div id="detail"></div>
+</div>
+<div class="lista" id="lista"><div class="in"><div class="sum" id="sum"></div><button class="btn" id="akce"></button></div></div>
+<div class="lightbox" id="lb" onclick="this.style.display='none'"><img id="lb-img" alt="schéma"></div>
+
+<script>
+const GAS_URL = 'https://script.google.com/macros/s/AKfycbzytqpchcUuufLG6G56OhK6NtBMWwudBH4aZMDVFK8PRXt7x4dOeWFxqwP1Ab4E67c0rw/exec';
+const KROKY = [
+  ['podklady','Podklady'], ['schvaleno','Schváleno'], ['kosik','V košíku'],
+  ['objednano','Objednáno'], ['montaz','Montáž'], ['sparovano','Výdaje']
+];
+const PEGAS_IMG = id => 'https://pegasdily.cz/files/vin/' + id + '.png';
+const DEMO = /[?&]demo\b/.test(location.search);
+let zakazky = [], aktivni = -1, detail = null, prace = false;
+
+function esc(s){ return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function kc(n){ return (n == null || n === '') ? 'cena ?' : Math.round(n).toLocaleString('cs-CZ') + ' Kč'; }
+function idxKroku(st){ const i = KROKY.findIndex(k => k[0] === st); return i < 0 ? 0 : i; }
+function token(){ return sessionStorage.getItem('admin_token') || ''; }
+
+async function gas(payload){
+  const r = await fetch(GAS_URL, { method:'POST', redirect:'follow', body: JSON.stringify(Object.assign({ token: token() }, payload)) });
+  const j = await r.json();
+  if (j.error === 'bad_token') { alert('Přihlášení vypršelo – přihlas se v adminu znovu.'); location.href = 'admin.html'; throw new Error('bad_token'); }
+  if (j.error) throw new Error(j.message || j.error);
+  return j;
+}
+
+function chipStavu(z){
+  const t = KROKY[idxKroku(z.stav)][1];
+  const warn = (z.kontrola || []).some(k => k.ok === false);
+  const bezPodkladu = z.stav === 'podklady' && z.ma_podklady === false;
+  return '<span class="chip ' + (warn || bezPodkladu ? 'warn' : z.stav === 'sparovano' ? 'ok' : '') + '">' +
+         esc(warn ? '⚠ nesrovnalost' : bezPodkladu ? 'bez podkladů' : t) + '</span>';
+}
+
+function zvolenaNabidka(v){ return v.nabidky.find(n => n.zvolena) || v.nabidky.find(n => n.dop) || v.nabidky[0]; }
+function vybraneNabidky(z){
+  const out = [];
+  (z.dily || []).forEach(s => s.varianty.forEach(v => { if (v.vybrano) out.push({ s, v, n: zvolenaNabidka(v) }); }));
+  return out;
+}
+
+function renderSeznam(){
+  document.getElementById('seznam').innerHTML = zakazky.map((z, i) =>
+    '<div class="zk' + (i === aktivni ? ' on' : '') + '" onclick="vyber(' + i + ')"><div><b>' + esc(z.prijmeni) + ' – ' + esc(z.auto) +
+    '</b><div class="muted">' + esc(z.termin) + ' · ' + esc(z.sluzba) + (z.cislo ? ' · ' + esc(z.cislo.split(' (')[0]) : '') + '</div></div>' + chipStavu(z) + '</div>'
+  ).join('') || '<div class="muted">Žádné čekající olejové rezervace.</div>';
+}
+
+function renderDetail(){
+  const z = detail; const el = document.getElementById('detail');
+  if (!z) { el.innerHTML = ''; document.getElementById('lista').style.display = 'none'; return; }
+  document.getElementById('lista').style.display = '';
+  const ik = idxKroku(z.stav);
+  const poMontazi = ik >= idxKroku('montaz');
+  let h = '';
+
+  h += '<div class="card"><div class="h"><span>' + esc(z.prijmeni) + ' – ' + esc(z.auto) + '</span>' + (z.cislo ? '<span class="chip ok">' + esc(z.cislo.split(' (')[0]) + '</span>' : '') + '</div>';
+  h += '<div class="muted">VIN ' + esc(z.vin) + ' · ' + esc(z.termin) + (z.cislo ? '<br>' + esc(z.cislo) : '') + '</div>';
+  h += '<div class="kroky" style="margin-top:12px">' + KROKY.map((k, i) =>
+        '<div class="krok ' + (i < ik ? 'hotovo' : i === ik ? 'ted' : '') + '"><i></i>' + k[1] + '</div>').join('') + '</div></div>';
+
+  if (z.vychozi) h += '<div class="demo">Podklady zatím nejsou doplněné – vidíš jen díly z nacenění (bez variant a pravděpodobnosti).</div>';
+
+  if ((z.kontrola || []).length) {
+    h += '<div class="card"><div class="h">TP × párování</div><table><tr><th></th><th>Údaj</th><th>TP</th><th>Párování</th></tr>';
+    z.kontrola.forEach(k => {
+      const ikona = k.ok === true ? '✅' : k.ok === 'pozn' ? 'ℹ️' : '⚠️';
+      h += '<tr class="' + (k.ok === true ? '' : 'pozn') + '"><td class="st">' + ikona + '</td><td>' + esc(k.pole) + '</td><td>' + esc(k.tp) + '</td><td>' + esc(k.par) +
+           (k.pozn ? '<div class="muted">' + esc(k.pozn) + '</div>' : '') + '</td></tr>';
+    });
+    h += '</table></div>';
+  }
+
+  if (z.olej && z.olej.nazev) {
+    h += '<div class="card"><div class="h">Olej <span class="chip">' + (z.olej.zdroj === 'sud' ? 'ze sudu – nekupuje se' : 'objednat') + '</span></div>' +
+         '<div style="font-size:14px">' + esc(z.olej.nazev) + (z.olej.mnozstvi ? ' · ' + esc(z.olej.mnozstvi) : '') + '</div>' +
+         '<div class="muted" style="margin-top:4px">' + (z.olej.zdroj === 'sud' ? 'Náklad se zapíše k příjmu jako „náklady sklad“.' : 'Objednává se s filtry.') + '</div></div>';
+  }
+
+  h += '<div class="card"><div class="h">Díly <span class="muted">' + (poMontazi ? 'označ, co pasovalo' : 'zaškrtni, co objednat') + '</span></div>';
+  if (!(z.dily || []).length) h += '<div class="muted">K rezervaci nejsou uložené žádné díly.</div>';
+  (z.dily || []).forEach((s, si) => {
+    const sch = s.schema ? [s.schema].concat(s.schema.dalsi || []) : [];
+    h += '<div class="skup"><div class="skup-h"><div><b>' + esc(s.skupina) + '</b>' + (s.povinny ? '' : ' <span class="muted">(volitelné)</span>') + '</div>' +
+         '<div class="schemata">' + sch.map(x => '<a href="#" onclick="ukaz(' + Number(x.img) + ');return false" title="schéma ' + esc(x.kod) + '"><img loading="lazy" src="' + PEGAS_IMG(Number(x.img)) + '" alt=""><span>' + esc(x.kod) + '</span></a>').join('') + '</div></div>';
+    s.varianty.forEach((v, vi) => {
+      const zam = ik > 0;
+      h += '<div class="var' + (v.vybrano ? ' on' : '') + '"><div class="var-h"><input type="checkbox" ' + (v.vybrano ? 'checked' : '') + (zam ? ' disabled' : '') +
+           ' onchange="prepni(' + si + ',' + vi + ',this.checked)"><div class="t"><b>' + (v.oe ? 'OE ' + esc(v.oe) : esc(zvolenaNabidka(v) ? zvolenaNabidka(v).z + ' ' + zvolenaNabidka(v).c : '')) + '</b><div class="muted">' + esc(v.popis) + '</div>' +
+           (v.pst != null ? '<div class="bar"><div style="width:' + Number(v.pst) + '%"></div></div>' : '') + '</div><div class="pst">' + (v.pst != null ? '~' + Number(v.pst) + ' %' : '') + '</div></div>';
+      if (v.nabidky.length) {
+        const zvol = zvolenaNabidka(v);
+        h += '<div class="nab">' + v.nabidky.map((n, ni) => '<button class="' + (n === zvol ? 'on' : '') + '"' + (zam ? ' disabled' : '') +
+             ' onclick="zvol(' + si + ',' + vi + ',' + ni + ')">' + esc(n.z) + ' ' + esc(n.c) + '<small>' + kc(n.k) + (n.dop ? ' · doporučeno' : '') + '</small></button>').join('') + '</div>';
+      } else if (v.chybi) h += '<div class="chybi">⚠ ' + esc(v.chybi) + '</div>';
+      if (poMontazi && v.vybrano) {
+        const vys = (z.vysledky || {})[v.id];
+        h += '<div class="montaz"><button class="m' + (vys === 'm' ? ' on' : '') + '" onclick="vysledek(' + si + ',' + vi + ',\'m\')">✅ Namontováno</button>' +
+             '<button class="s' + (vys === 's' ? ' on' : '') + '" onclick="vysledek(' + si + ',' + vi + ',\'s\')">📦 Na sklad</button></div>';
+      }
+      h += '</div>';
+    });
+    if (s.overit) h += '<div class="overit">🔍 Ověřit na autě: ' + esc(s.overit) + '</div>';
+    h += '</div>';
+  });
+  h += '</div>';
+
+  if ((z.postup || []).length) {
+    h += '<div class="card"><div class="h">Postup a momenty</div><ul class="postup">' + z.postup.map(p =>
+         '<li>' + esc(p.t) + '<span class="tag' + (p.jist === 'ověřeno' ? '' : ' neov') + '">' + esc(p.jist) + '</span><div class="muted">' + esc(p.zdroj) + '</div></li>').join('') + '</ul></div>';
+  }
+
+  const sklad = z.sklad || [];
+  h += '<div class="card"><div class="h">Sklad</div>' + (sklad.length
+       ? '<ul class="postup">' + sklad.map(d => '<li><b>' + esc(d.znacka) + ' ' + esc(d.dil) + '</b> – ' + esc(d.nazev) + ' · ' + kc(d.cena) + '<div class="muted">' + esc(d.skupina) + ' · zbylo ze zakázky ' + esc(String(d.z_zakazky || '').split(' (')[0]) + '</div></li>').join('') + '</ul>'
+       : '<div class="muted">Na skladě není nic, co by na toto auto pasovalo.</div>') + '</div>';
+
+  el.innerHTML = h;
+  renderLista();
+}
+
+function renderLista(){
+  const z = detail; if (!z) return;
+  const vyb = vybraneNabidky(z);
+  const soucet = vyb.reduce((a, x) => a + (x.n && x.n.k ? x.n.k : 0), 0);
+  const bezNabidky = vyb.filter(x => !x.n).length;
+  const bezCeny = vyb.filter(x => x.n && x.n.k == null).length;
+  const vys = z.vysledky || {};
+  const sklad = vyb.filter(x => vys[x.v.id] === 's');
+  const doSkladu = sklad.reduce((a, x) => a + (x.n && x.n.k ? x.n.k : 0), 0);
+  document.getElementById('sum').innerHTML = sklad.length
+    ? '<b>' + kc(soucet - doSkladu) + '</b>do zakázky · ' + kc(doSkladu) + ' na sklad'
+    : '<b>' + kc(soucet) + '</b>' + vyb.length + ' položek' + (bezCeny ? ' · ' + bezCeny + ' bez ceny' : '') + (bezNabidky ? ' · ' + bezNabidky + ' bez nabídky' : '');
+  const b = document.getElementById('akce');
+  const akce = {
+    podklady:  ['Schválit a přidělit číslo', 'btn'],
+    schvaleno: ['Vloženo do košíku Pegas', 'btn'],
+    kosik:     ['Objednáno (odeslal jsem)', 'btn'],
+    objednano: ['Auto hotové → montáž', 'btn'],
+    montaz:    ['Uložit výsledek montáže', 'btn zel'],
+    sparovano: ['Hotovo', 'btn zel'],
+  }[z.stav] || ['—', 'btn'];
+  b.textContent = prace ? 'Ukládám…' : akce[0]; b.className = akce[1];
+  b.disabled = prace || z.stav === 'sparovano' || (z.stav === 'podklady' && (!vyb.length || bezNabidky > 0)) ||
+               (z.stav === 'montaz' && vyb.some(x => !vys[x.v.id]));
+  b.title = (z.stav === 'podklady' && bezNabidky) ? 'Odškrtni varianty bez nabídky, nebo je doplň' : '';
+}
+
+window.vyber = async i => {
+  aktivni = i; renderSeznam();
+  if (DEMO) { detail = zakazky[i]; renderDetail(); return; }
+  detail = null; renderDetail();
+  document.getElementById('detail').innerHTML = '<div class="card muted">Načítám podklady…</div>';
+  try { detail = (await gas({ akce: 'zakazka_detail', id: zakazky[i].id })).zakazka; }
+  catch (e) { document.getElementById('detail').innerHTML = '<div class="card" style="color:var(--red)">Chyba: ' + esc(e.message) + '</div>'; return; }
+  renderDetail();
+};
+window.prepni = (si, vi, on) => { detail.dily[si].varianty[vi].vybrano = on; renderDetail(); };
+window.zvol = (si, vi, ni) => { const v = detail.dily[si].varianty[vi]; v.nabidky.forEach((n, i) => n.zvolena = i === ni); renderDetail(); };
+window.vysledek = (si, vi, r) => { detail.vysledky = detail.vysledky || {}; detail.vysledky[detail.dily[si].varianty[vi].id] = r; renderDetail(); };
+window.ukaz = id => { document.getElementById('lb-img').src = PEGAS_IMG(id); document.getElementById('lb').style.display = 'flex'; };
+
+document.getElementById('akce').onclick = async () => {
+  const z = detail; if (!z || prace) return;
+  const dalsi = KROKY[Math.min(idxKroku(z.stav) + 1, KROKY.length - 1)][0];
+  const vyb = vybraneNabidky(z);
+  prace = true; renderLista();
+  try {
+    if (z.stav === 'podklady') {
+      const polozky = vyb.map(x => ({ dil: x.n.c, znacka: x.n.z, nazev: x.s.skupina, ks: 1, cena: x.n.k }));
+      if (DEMO) z.cislo = 'Z-2026-0XX (' + z.prijmeni + ' – ' + z.auto + ')';
+      else z.cislo = (await gas({ akce: 'zakazka_schval', id: z.id, polozky })).cislo;
+    } else if (z.stav === 'montaz') {
+      const vys = z.vysledky || {};
+      const naSklad = vyb.filter(x => vys[x.v.id] === 's').map(x => ({ dil: x.n.c, znacka: x.n.z, nazev: x.s.skupina, oe: x.v.oe || '', cena: x.n.k }));
+      if (!DEMO) await gas({ akce: 'zakazka_stav', id: z.id, stav: dalsi, vysledky: vys, na_sklad: naSklad });
+    } else if (!DEMO) {
+      await gas({ akce: 'zakazka_stav', id: z.id, stav: dalsi });
+    }
+    z.stav = dalsi;
+    const s = zakazky[aktivni]; if (s) { s.stav = z.stav; s.cislo = z.cislo; }
+  } catch (e) { alert('Nepodařilo se uložit: ' + e.message); }
+  prace = false; renderSeznam(); renderDetail();
+};
+
+async function start(){
+  document.getElementById('lista').style.display = 'none';
+  if (DEMO) {
+    if (!window.ZAKAZKY_DEMO) { document.getElementById('seznam').innerHTML = '<div class="muted">Ukázková data nejsou k dispozici.</div>'; return; }
+    zakazky = window.ZAKAZKY_DEMO; document.getElementById('demo-info').style.display = 'block';
+    renderSeznam(); if (zakazky.length) vyber(0); return;
+  }
+  if (!token()) { location.href = 'admin.html'; return; }
+  document.getElementById('seznam').innerHTML = '<div class="muted">Načítám rezervace…</div>';
+  try { zakazky = (await gas({ akce: 'zakazky_seznam' })).zakazky || []; }
+  catch (e) { document.getElementById('seznam').innerHTML = '<div style="color:var(--red)">Chyba: ' + esc(e.message) + '</div>'; return; }
+  renderSeznam();
+  if (zakazky.length) vyber(0);
+}
+</script>
+<script>
+// Ukázková data (zakazka-demo.js) existují jen lokálně – v repu nejsou. Otevři zakazka.html?demo
+if (DEMO) { const s = document.createElement('script'); s.src = 'zakazka-demo.js'; s.onload = start; s.onerror = start; document.body.appendChild(s); }
+else start();
+</script>
+</body>
+</html>
