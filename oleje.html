@@ -126,8 +126,10 @@ window.GAS_NACTENO.then(odesliMereniOleje);
   .nac-text{font-size:14px;font-weight:600;color:var(--text);min-height:20px;transition:opacity .25s;}
   .nac-text.mizi{opacity:0;}
   .nac-pruh{height:6px;max-width:260px;margin:14px auto 0;border-radius:99px;background:#e8eef7;overflow:hidden;}
-  .nac-pruh-plneni{height:100%;width:0;border-radius:99px;background:var(--blue);transition:width .6s ease;}
-  @media (prefers-reduced-motion:reduce){.nac-loga img{animation:none}.nac-loga img:nth-child(1){opacity:1}}
+  /* Načítání bez falešného postupu: pruh jen běží dokola, dokud není nabídka hotová (2026-12-10) */
+  .nac-pruh-plneni{height:100%;width:35%;border-radius:99px;background:var(--blue);animation:nacBezi 1.3s ease-in-out infinite;}
+  @keyframes nacBezi{0%{transform:translateX(-100%)}100%{transform:translateX(290%)}}
+  @media (prefers-reduced-motion:reduce){.nac-loga img{animation:none}.nac-loga img:nth-child(1){opacity:1}.nac-pruh-plneni{animation:none;width:100%;opacity:.5}}
 /* Značka dílu na dlaždici: logo na vlastním řádku, pod ním název.
    Samotné logo nestačí — u Blue Print z obrázku není poznat, o koho jde.
    Číslo dílu se zákazníkovi NEUKAZUJE, na rozdíl od testovací stránky. */
@@ -239,13 +241,7 @@ window.GAS_NACTENO.then(odesliMereniOleje);
   .olej-norma.olej-norma-vyrobce{background:var(--blue);color:#fff;}
   .olej-norma-stitek{display:inline-block;font-size:12px;font-weight:700;color:#15803d;background:#dcfce7;padding:2px 8px;border-radius:999px;margin-bottom:8px;}
   .olej-normy-zadna{font-size:12px;color:var(--text-muted);}
-  .olej-normy-dalsi{margin:-2px 0 8px;}
-  .olej-normy-dalsi summary{font-size:12.5px;font-weight:600;color:var(--blue);cursor:pointer;padding:4px 0;list-style:none;}
-  .olej-normy-dalsi summary::-webkit-details-marker{display:none;}
-  .olej-normy-dalsi summary::after{content:"";display:inline-block;width:5px;height:5px;margin-left:6px;vertical-align:2px;
     border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);transition:transform .2s;}
-  .olej-normy-dalsi[open] summary::after{transform:rotate(-135deg);vertical-align:-1px;}
-  .olej-normy-dalsi .olej-normy{margin:4px 0 0;}
   .olej-proc{font-size:12.5px;font-weight:600;color:#15803d;}
   .olej-naplne{display:block;margin-top:3px;}   /* stejná barva a tloušťka jako řádek s intervalem */
   /* Animace nabídky olejů: otevření = jemné objevení, zavření = sbalení ostatních */
@@ -509,7 +505,7 @@ window.GAS_NACTENO.then(odesliMereniOleje);
         <img src="logoq8.svg" alt="" onerror="this.remove()">
       </div>
       <div id="loadingText" style="display:none;"></div>
-      <div class="nac-text" id="nacText" aria-live="polite">Hledáme oleje doporučené pro váš motor…</div>
+      <div class="nac-text" id="nacText" aria-live="polite">Připravujeme nabídku olejů pro váš vůz…</div>
       <div class="nac-pruh"><div class="nac-pruh-plneni" id="nacPruh"></div></div>
     </div>
     <div class="kategorie-item" id="katStandard" role="button" tabindex="0" onclick="vyberKategorii('standard')" style="display:none;">
@@ -1645,8 +1641,12 @@ function seznamOleju_() {
     }
   });
   seznam.forEach(function(o) { if (vyber.length < max && vyber.indexOf(o) < 0) vyber.push(o); });
-  // pořadí jako v nabídce (doporučený první), ne v pořadí výběru
-  return seznam.filter(function(o) { return vyber.indexOf(o) >= 0; });
+  // Doporučený první, zbylých 5 od nejlevnějšího (pokyn 2026-12-10). Které oleje se
+  // do pětice dostanou, určuje dál priorita/dostupnost/pestrost značek výše.
+  var dop = seznam.filter(function(o) { return vyber.indexOf(o) >= 0; });
+  return dop.slice(0, 1).concat(dop.slice(1).sort(function(a, b) {
+    return (Number(a.cenaOleje) || 0) - (Number(b.cenaOleje) || 0);
+  }));
 }
 
 var OLEJU_NA_ZNACKU = 2;
@@ -1746,7 +1746,7 @@ function normyOleje_(olej) {
 }
 /**
  * „Splňuje“: jen normy pro značku auta (obecné ACEA/API/ILSAC + normy výrobce auta),
- * ostatní pod rozbalovacím „Další normy (n)“. Dokud se modul nenačte nebo když
+ * ostatní normy se neukazují (pokyn 2026-12-10). Dokud se modul nenačte nebo když
  * značku nezná, ukážou se všechny normy jako dřív (2026-12-10).
  */
 function normyOlejeHtml_(normy) {
@@ -1764,9 +1764,7 @@ function normyOlejeHtml_(normy) {
     '<div class="olej-normy"><span class="olej-normy-nadpis">Splňuje</span>' +
       (k.relevantni.length
         ? k.relevantni.map(function(n) { return stitek(n, k.normyVyrobceAuta.indexOf(n) >= 0); }).join('')
-        : '<span class="olej-normy-zadna">žádná norma pro tuto značku</span>') + '</div>' +
-    (k.ostatni.length ? '<details class="olej-normy-dalsi"><summary>Další normy (' + k.ostatni.length + ')</summary>' +
-      '<div class="olej-normy">' + k.ostatni.map(function(n) { return stitek(n, false); }).join('') + '</div></details>' : '');
+        : '<span class="olej-normy-zadna">žádná norma pro tuto značku</span>') + '</div>';   // ostatní normy se neukazují
 }
 
 function prepniPopisOleje(btn) {
@@ -1881,28 +1879,16 @@ function loadingLogoChybi(img) {
 }
 
 /**
- * Načítání nabídky olejů (Castrol API + nacenění trvá ~8–10 s): střídající se text
- * a ukazatel, který se plní k 92 % – dojede až zmizením načítání.
+ * Načítání nabídky olejů (Castrol API + nacenění, různě dlouho): jeden neměnný text
+ * a pruh, který jen běží dokola (CSS). Žádné procento ani kroky podle času – dřív
+ * to podle rychlosti vypadalo, že je hotovo předčasně nebo se zaseklo (2026-12-10).
  */
-var NAC_TEXTY = ['Hledáme oleje doporučené pro váš motor…', 'Ověřujeme dostupnost u dodavatele…',
-                 'Počítáme cenu výměny a filtrů…', 'Porovnáváme oleje podle ceny…', 'Ještě chvilku…'];
+var NAC_TEXT = 'Připravujeme nabídku olejů pro váš vůz…';
 var _nacCasovac = null;
 function spustNacitani_() {
   zastavNacitani_();
-  var text = document.getElementById('nacText'), pruh = document.getElementById('nacPruh');
-  if (!text || !pruh) return;
-  var i = 0, start = Date.now();
-  text.textContent = NAC_TEXTY[0]; text.classList.remove('mizi');
-  pruh.style.transition = 'none'; pruh.style.width = '0'; void pruh.offsetWidth; pruh.style.transition = '';
-  _nacCasovac = setInterval(function() {
-    var s = (Date.now() - start) / 1000;
-    pruh.style.width = Math.round(92 * (1 - Math.exp(-s / 4))) + '%';   // rychle na začátku, pak zpomaluje
-    if (Math.floor(s / 2.4) !== i && i < NAC_TEXTY.length - 1) {
-      i = Math.min(Math.floor(s / 2.4), NAC_TEXTY.length - 1);
-      text.classList.add('mizi');
-      setTimeout(function() { text.textContent = NAC_TEXTY[i]; text.classList.remove('mizi'); }, 250);
-    }
-  }, 300);
+  var text = document.getElementById('nacText');
+  if (text) { text.textContent = NAC_TEXT; text.classList.remove('mizi'); }
 }
 function zastavNacitani_() {
   if (_nacCasovac) { clearInterval(_nacCasovac); _nacCasovac = null; }
