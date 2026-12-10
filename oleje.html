@@ -112,26 +112,34 @@ window.GAS_NACTENO.then(odesliMereniOleje);
 </script>
 <style>
   @keyframes vinSpin{to{transform:rotate(360deg)}}
-  /* Načítání nabídky olejů: všechna loga značek naráz vedle sebe (jemně pulzují jedno po druhém),
-     text a běžící pruh (2026-12-10) */
-  .nac{text-align:center;padding:26px 8px 30px;}
-  .nac-loga{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:12px 18px;
-    max-width:340px;margin:0 auto 18px;}
-  .nac-loga img{height:26px;width:auto;max-width:110px;opacity:.45;animation:nacLogo 2.5s ease-in-out infinite;}
+  /* Načítání nabídky olejů (2026-12-10): loga všech značek jako dlaždice – postupně se
+     „prohledávají“ (rozsvítí se jedna po druhé), pod nimi text a běžící pruh. */
+  .nac{text-align:center;padding:26px 6px 30px;animation:olejObjevit .3s ease both;}
+  .nac-loga{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;max-width:330px;margin:0 auto 22px;}
+  .nac-loga img{grid-column:span 2;box-sizing:border-box;width:100%;height:50px;object-fit:contain;
+    padding:12px 10px;background:#fff;border:1px solid var(--border);border-radius:14px;
+    filter:grayscale(1);opacity:.45;animation:nacLogo 3s ease-in-out infinite;}
+  .nac-loga img:nth-child(4){grid-column:2 / span 2;}
+  .nac-loga img:nth-child(2),.nac-loga img:nth-child(4){padding:15px 8px;}   /* TotalEnergies a Shell jsou široké a nízké */
   .nac-loga img:nth-child(1){animation-delay:0s}
-  .nac-loga img:nth-child(2){animation-delay:.5s;height:15px}
-  .nac-loga img:nth-child(3){animation-delay:1s;height:22px}
-  .nac-loga img:nth-child(4){animation-delay:1.5s;height:15px}
-  .nac-loga img:nth-child(5){animation-delay:2s;height:24px}
-  @keyframes nacLogo{0%,100%{opacity:.45;transform:none}20%{opacity:1;transform:scale(1.06)}40%{opacity:.45;transform:none}}
-  @media (max-width:380px){.nac-loga{gap:10px 12px}.nac-loga img{height:22px}.nac-loga img:nth-child(2),.nac-loga img:nth-child(4){height:13px}}
+  .nac-loga img:nth-child(2){animation-delay:.6s}
+  .nac-loga img:nth-child(3){animation-delay:1.2s}
+  .nac-loga img:nth-child(4){animation-delay:1.8s}
+  .nac-loga img:nth-child(5){animation-delay:2.4s}
+  @keyframes nacLogo{
+    0%,100%{filter:grayscale(1);opacity:.45;transform:none;box-shadow:none;border-color:var(--border);}
+    12%,22%{filter:none;opacity:1;transform:translateY(-3px);box-shadow:0 6px 16px rgba(37,99,235,.15);border-color:#bfd3fb;}
+    36%{filter:grayscale(1);opacity:.45;transform:none;box-shadow:none;border-color:var(--border);}}
+  @media (min-width:560px){.nac-loga{grid-template-columns:repeat(5,1fr);max-width:480px;}
+    .nac-loga img,.nac-loga img:nth-child(4){grid-column:auto;}}
+  .nac-pod{font-size:12.5px;color:var(--text-muted);margin-top:4px;}
   .nac-text{font-size:14px;font-weight:600;color:var(--text);min-height:20px;transition:opacity .25s;}
   .nac-text.mizi{opacity:0;}
-  .nac-pruh{height:6px;max-width:260px;margin:14px auto 0;border-radius:99px;background:#e8eef7;overflow:hidden;}
+  .nac-pruh{height:4px;max-width:220px;margin:16px auto 0;border-radius:99px;background:#e8eef7;overflow:hidden;}
   /* Načítání bez falešného postupu: pruh jen běží dokola, dokud není nabídka hotová (2026-12-10) */
-  .nac-pruh-plneni{height:100%;width:35%;border-radius:99px;background:var(--blue);animation:nacBezi 1.3s ease-in-out infinite;}
+  .nac-pruh-plneni{height:100%;width:35%;border-radius:99px;background:linear-gradient(90deg,rgba(37,99,235,0),var(--blue),rgba(37,99,235,0));animation:nacBezi 1.3s ease-in-out infinite;}
   @keyframes nacBezi{0%{transform:translateX(-100%)}100%{transform:translateX(290%)}}
-  @media (prefers-reduced-motion:reduce){.nac-loga img{animation:none;opacity:1}.nac-pruh-plneni{animation:none;width:100%;opacity:.5}}
+  @media (prefers-reduced-motion:reduce){.nac{animation:none}.nac-loga img{animation:none;opacity:1;filter:none}.nac-pruh-plneni{animation:none;width:100%;opacity:.5}}
 /* Značka dílu na dlaždici: logo na vlastním řádku, pod ním název.
    Samotné logo nestačí — u Blue Print z obrázku není poznat, o koho jde.
    Číslo dílu se zákazníkovi NEUKAZUJE, na rozdíl od testovací stránky. */
@@ -508,6 +516,7 @@ window.GAS_NACTENO.then(odesliMereniOleje);
       </div>
       <div id="loadingText" style="display:none;"></div>
       <div class="nac-text" id="nacText" aria-live="polite">Připravujeme nabídku olejů pro váš vůz…</div>
+      <div class="nac-pod">Porovnáváme doporučení výrobců olejů a dostupnost u dodavatele</div>
       <div class="nac-pruh"><div class="nac-pruh-plneni" id="nacPruh"></div></div>
     </div>
     <div class="kategorie-item" id="katStandard" role="button" tabindex="0" onclick="vyberKategorii('standard')" style="display:none;">
@@ -1177,15 +1186,19 @@ function nactiCenik() {
         stav.castrolVarianty = data.varianty || [];
         stav.totalData   = t;
         stav.naceneni    = n;
-        nastavCenyFiltru();
-        zobrazKategorieOleje(data);
+        poMinNacitani_(function() {
+          nastavCenyFiltru();
+          zobrazKategorieOleje(data);
+        });
       });
     })
     .catch(function() { selhalo('olej_chyba'); });
 
   function selhalo(duvod) {
-    document.getElementById('olejLoading').style.display = 'none'; zastavNacitani_();
-    zobrazNaceneni(duvod);
+    poMinNacitani_(function() {
+      document.getElementById('olejLoading').style.display = 'none'; zastavNacitani_();
+      zobrazNaceneni(duvod);
+    });
   }
 }
 
@@ -1887,10 +1900,17 @@ function loadingLogoChybi(img) {
  */
 var NAC_TEXT = 'Připravujeme nabídku olejů pro váš vůz…';
 var _nacCasovac = null;
+var NAC_MIN_MS = 1500;   // načítání je vidět vždy aspoň takhle dlouho, i když je nabídka už hotová
 function spustNacitani_() {
   zastavNacitani_();
+  stav.nacStart = Date.now();
   var text = document.getElementById('nacText');
   if (text) { text.textContent = NAC_TEXT; text.classList.remove('mizi'); }
+}
+/** Spustí fn, až načítání běží aspoň NAC_MIN_MS (nabídka nepřeskočí rovnou bez načítání). */
+function poMinNacitani_(fn) {
+  var zbyva = NAC_MIN_MS - (Date.now() - (stav.nacStart || 0));
+  if (zbyva > 0) setTimeout(fn, zbyva); else fn();
 }
 function zastavNacitani_() {
   if (_nacCasovac) { clearInterval(_nacCasovac); _nacCasovac = null; }
