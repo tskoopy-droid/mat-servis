@@ -112,24 +112,26 @@ window.GAS_NACTENO.then(odesliMereniOleje);
 </script>
 <style>
   @keyframes vinSpin{to{transform:rotate(360deg)}}
-  /* Načítání nabídky olejů: střídající se loga značek, text a plnící se ukazatel */
+  /* Načítání nabídky olejů: všechna loga značek naráz vedle sebe (jemně pulzují jedno po druhém),
+     text a běžící pruh (2026-12-10) */
   .nac{text-align:center;padding:26px 8px 30px;}
-  .nac-loga{position:relative;height:44px;margin:0 auto 16px;max-width:200px;}
-  .nac-loga img{position:absolute;inset:0;margin:auto;max-height:34px;max-width:150px;opacity:0;
-    animation:nacLogo 7.5s infinite;}
+  .nac-loga{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:12px 18px;
+    max-width:340px;margin:0 auto 18px;}
+  .nac-loga img{height:26px;width:auto;max-width:110px;opacity:.45;animation:nacLogo 2.5s ease-in-out infinite;}
   .nac-loga img:nth-child(1){animation-delay:0s}
-  .nac-loga img:nth-child(2){animation-delay:1.5s;max-height:18px}
-  .nac-loga img:nth-child(3){animation-delay:3s;max-height:26px}
-  .nac-loga img:nth-child(4){animation-delay:4.5s;max-height:18px}
-  .nac-loga img:nth-child(5){animation-delay:6s;max-height:30px}
-  @keyframes nacLogo{0%{opacity:0;transform:translateY(6px) scale(.96)}5%,17%{opacity:1;transform:none}22%,100%{opacity:0;transform:translateY(-6px) scale(.96)}}
+  .nac-loga img:nth-child(2){animation-delay:.5s;height:15px}
+  .nac-loga img:nth-child(3){animation-delay:1s;height:22px}
+  .nac-loga img:nth-child(4){animation-delay:1.5s;height:15px}
+  .nac-loga img:nth-child(5){animation-delay:2s;height:24px}
+  @keyframes nacLogo{0%,100%{opacity:.45;transform:none}20%{opacity:1;transform:scale(1.06)}40%{opacity:.45;transform:none}}
+  @media (max-width:380px){.nac-loga{gap:10px 12px}.nac-loga img{height:22px}.nac-loga img:nth-child(2),.nac-loga img:nth-child(4){height:13px}}
   .nac-text{font-size:14px;font-weight:600;color:var(--text);min-height:20px;transition:opacity .25s;}
   .nac-text.mizi{opacity:0;}
   .nac-pruh{height:6px;max-width:260px;margin:14px auto 0;border-radius:99px;background:#e8eef7;overflow:hidden;}
   /* Načítání bez falešného postupu: pruh jen běží dokola, dokud není nabídka hotová (2026-12-10) */
   .nac-pruh-plneni{height:100%;width:35%;border-radius:99px;background:var(--blue);animation:nacBezi 1.3s ease-in-out infinite;}
   @keyframes nacBezi{0%{transform:translateX(-100%)}100%{transform:translateX(290%)}}
-  @media (prefers-reduced-motion:reduce){.nac-loga img{animation:none}.nac-loga img:nth-child(1){opacity:1}.nac-pruh-plneni{animation:none;width:100%;opacity:.5}}
+  @media (prefers-reduced-motion:reduce){.nac-loga img{animation:none;opacity:1}.nac-pruh-plneni{animation:none;width:100%;opacity:.5}}
 /* Značka dílu na dlaždici: logo na vlastním řádku, pod ním název.
    Samotné logo nestačí — u Blue Print z obrázku není poznat, o koho jde.
    Číslo dílu se zákazníkovi NEUKAZUJE, na rozdíl od testovací stránky. */
