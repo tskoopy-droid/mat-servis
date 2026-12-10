@@ -235,6 +235,17 @@ window.GAS_NACTENO.then(odesliMereniOleje);
   .olej-normy{display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin-bottom:8px;}
   .olej-normy-nadpis{font-size:12px;font-weight:700;color:var(--text-muted);margin-right:2px;}
   .olej-norma{font-size:12px;font-weight:600;padding:2px 7px;border-radius:6px;background:#f1f5f9;color:var(--navy);white-space:nowrap;}
+  /* Normy podle značky auta (normy-oleju.js): norma výrobce auta zvýrazněná, cizí normy pod „Další normy“ */
+  .olej-norma.olej-norma-vyrobce{background:var(--navy);color:#fff;}
+  .olej-norma-stitek{display:inline-block;font-size:12px;font-weight:700;color:#15803d;background:#dcfce7;padding:2px 8px;border-radius:999px;margin-bottom:8px;}
+  .olej-normy-zadna{font-size:12px;color:var(--text-muted);}
+  .olej-normy-dalsi{margin:-2px 0 8px;}
+  .olej-normy-dalsi summary{font-size:12.5px;font-weight:600;color:var(--blue);cursor:pointer;padding:4px 0;list-style:none;}
+  .olej-normy-dalsi summary::-webkit-details-marker{display:none;}
+  .olej-normy-dalsi summary::after{content:"";display:inline-block;width:5px;height:5px;margin-left:6px;vertical-align:2px;
+    border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);transition:transform .2s;}
+  .olej-normy-dalsi[open] summary::after{transform:rotate(-135deg);vertical-align:-1px;}
+  .olej-normy-dalsi .olej-normy{margin:4px 0 0;}
   .olej-proc{font-size:12.5px;font-weight:600;color:#15803d;}
   .olej-naplne{display:block;margin-top:3px;}   /* stejná barva a tloušťka jako řádek s intervalem */
   /* Animace nabídky olejů: otevření = jemné objevení, zavření = sbalení ostatních */
@@ -421,6 +432,12 @@ window.GAS_NACTENO.then(odesliMereniOleje);
 </head>
 <body>
 <script src="menu.js"></script>
+<script type="module">
+  // Normy oleje podle značky auta – po načtení překreslit nabídku, je-li už otevřená.
+  import * as normyOleju from './normy-oleju.js';
+  window.normyOleju = normyOleju;
+  if (typeof stav !== 'undefined' && stav.seznamOleju && typeof vykresliVolbuOleje === 'function') vykresliVolbuOleje();
+</script>
 
 
 <div class="progress-track"><div class="progress-fill" id="progressFill" style="width:6%"></div></div>
@@ -1591,7 +1608,11 @@ function seznamOleju_() {
   var c = stav.olejCastrol, seznam = [];
   if (c) seznam.push(c);
   else if (stav.olejTotal) seznam.push(stav.olejTotal);   // doporučený z nabídky (Castrol/Total podle priority)
-  var alt = podleNabidky_(stav.olejeAlt);
+  // Alternativy: oleje s normou výrobce auta dopředu (normy-oleju.js seradOleje),
+  // ale olej „na objednávku“ zůstává na konci. Doporučený olej se tím nemění.
+  var alt = stav.olejeAlt || [];
+  if (window.normyOleju) alt = window.normyOleju.seradOleje(vozidloProNormy_(), alt, normyOleje_);
+  alt = podleNabidky_(alt);
   alt.forEach(function(a) {
     if (c && klicOleje_(a.nazev) === klicOleje_(c.nazev)) {
       if (!c.obrazek) c.obrazek = a.obrazek;   // Castrol z API dostane fotku z nabídky
@@ -1710,10 +1731,42 @@ function popisOleje_(olej) {
   var normy = (r[1] || '').split(' · ').filter(Boolean);
   return '<div class="olej-popis" hidden onclick="event.stopPropagation()">' +
     '<p>' + escHtml(r[0]) + '</p>' +
-    (normy.length ? '<div class="olej-normy"><span class="olej-normy-nadpis">Splňuje</span>' +
-      normy.map(function(n) { return '<span class="olej-norma">' + escHtml(n) + '</span>'; }).join('') + '</div>' : '') +
+    normyOlejeHtml_(normy) +
     '<div class="olej-proc">✓ Výrobce oleje ho doporučuje pro váš motor</div>' +
     '</div>';
+}
+
+/** Normy oleje, které se týkají auta, jako u štítků (normy-oleju.js). */
+function vozidloProNormy_() {
+  return { znacka: stav.znacka || '', model: stav.model || '',
+           kodMotoru: stav.kodMotoruRegistr || stav.kodMotoru || '', rok: parseInt(stav.rokRegistrace, 10) || undefined };
+}
+function normyOleje_(olej) {
+  return (String((olej && olej.popis) || '').split('\n')[1] || '').split(' · ').filter(Boolean);
+}
+/**
+ * „Splňuje“: jen normy pro značku auta (obecné ACEA/API/ILSAC + normy výrobce auta),
+ * ostatní pod rozbalovacím „Další normy (n)“. Dokud se modul nenačte nebo když
+ * značku nezná, ukážou se všechny normy jako dřív (2026-12-10).
+ */
+function normyOlejeHtml_(normy) {
+  if (!normy.length) return '';
+  var stitek = function(n, vyrobce) {
+    return '<span class="olej-norma' + (vyrobce ? ' olej-norma-vyrobce' : '') + '">' + escHtml(n) + '</span>';
+  };
+  var N = window.normyOleju;
+  var k = N ? N.normyProKartu(vozidloProNormy_(), normy) : null;
+  if (!k || !k.znamaZnacka) {
+    return '<div class="olej-normy"><span class="olej-normy-nadpis">Splňuje</span>' +
+      normy.map(function(n) { return stitek(n, false); }).join('') + '</div>';
+  }
+  return (k.normaVyrobceAuta ? '<span class="olej-norma-stitek">Norma výrobce auta</span>' : '') +
+    '<div class="olej-normy"><span class="olej-normy-nadpis">Splňuje</span>' +
+      (k.relevantni.length
+        ? k.relevantni.map(function(n) { return stitek(n, k.normyVyrobceAuta.indexOf(n) >= 0); }).join('')
+        : '<span class="olej-normy-zadna">žádná norma pro tuto značku</span>') + '</div>' +
+    (k.ostatni.length ? '<details class="olej-normy-dalsi"><summary>Další normy (' + k.ostatni.length + ')</summary>' +
+      '<div class="olej-normy">' + k.ostatni.map(function(n) { return stitek(n, false); }).join('') + '</div></details>' : '');
 }
 
 function prepniPopisOleje(btn) {
