@@ -887,26 +887,26 @@
   }
   window.vzZmenaMesice=function(v){vzMesic=v;vzRender();};
   function vzRender(){
-    const V=vzVydaje.filter(x=>x.mk===vzMesic),P=vzPrijmy.filter(x=>x.mk===vzMesic);
-    const firm=V.filter(x=>x.typ!=='osobní'&&x.typ!=='storno');
+    // osobní výdaje (kupované z vlastních peněz) se v přehledu vůbec neukazují ani nepočítají
+    const V=vzVydaje.filter(x=>x.mk===vzMesic&&x.typ!=='osobní'),P=vzPrijmy.filter(x=>x.mk===vzMesic);
+    const firm=V.filter(x=>x.typ!=='storno');
     const sum=(a,f)=>a.reduce((s,x)=>s+f(x),0);
     const prijem=sum(P,x=>x.castka),zisk=sum(P.filter(x=>x.zisk!==null),x=>x.zisk);
-    const firmS=sum(firm,x=>x.cena),bezZak=sum(firm.filter(x=>!x.zak),x=>x.cena),osob=sum(V.filter(x=>x.typ==='osobní'),x=>x.cena);
+    const firmS=sum(firm,x=>x.cena),bezZak=sum(firm.filter(x=>!x.zak),x=>x.cena);
     const chybi=V.filter(vzChybi);
     let h='<div class="vz-kpis">'+[
       ['Příjmy',vzKc(prijem),P.length+' záznamů',''],
       ['Hrubý zisk',vzKc(zisk),'ze sloupce hruby_zisk','zisk'],
-      ['Firemní výdaje',vzKc(firmS),'bez osobních a storna',''],
-      ['Bez zakázky',vzKc(bezZak),'vybavení, sklad, režie',''],
-      ['Osobní',vzKc(osob),'nepočítá se do firmy','']
+      ['Firemní výdaje',vzKc(firmS),'bez storna',''],
+      ['Bez zakázky',vzKc(bezZak),'vybavení, sklad, režie','']
     ].map(k=>`<div class="vz-kpi ${k[3]}"><div class="l">${k[0]}</div><div class="v">${k[1]}</div><div class="s">${k[2]}</div></div>`).join('')+'</div>';
     h+=chybi.length
       ?`<div class="vz-alert"><span><b>${chybi.length} výdajů bez vyplněného účelu</b> (${vzKc(sum(chybi,x=>x.cena))}). Chybí Typ, nebo u firemních Kategorie.</span><button onclick="vzStart()">Vyplňovat</button></div>`
       :'<div class="vz-alert ok"><span><b>Vše vyplněno.</b> Všechny výdaje v měsíci mají Typ i Kategorii.</span></div>';
-    const sk={};firm.forEach(x=>{const k=x.kat||'nevyplněno';sk[k]=(sk[k]||0)+x.cena;});if(osob)sk['osobní']=osob;
+    const sk={};firm.forEach(x=>{const k=x.kat||'nevyplněno';sk[k]=(sk[k]||0)+x.cena;});
     const max=Math.max(1,...Object.values(sk));
     h+='<div class="vz-h">Výdaje podle účelu</div>'+(Object.keys(sk).length?Object.entries(sk).sort((a,b)=>b[1]-a[1]).map(([k,v])=>
-      `<div class="vz-bar ${k==='nevyplněno'?'warn':k==='osobní'?'muted':''}"><span>${vzEsc(k)}</span><div class="vz-track"><div class="vz-fill" style="width:${Math.max(2,v/max*100)}%"></div></div><span class="vz-num">${vzKc(v)}</span></div>`).join(''):'<div class="vz-note">V tomto měsíci nejsou žádné výdaje.</div>');
+      `<div class="vz-bar ${k==='nevyplněno'?'warn':''}"><span>${vzEsc(k)}</span><div class="vz-track"><div class="vz-fill" style="width:${Math.max(2,v/max*100)}%"></div></div><span class="vz-num">${vzKc(v)}</span></div>`).join(''):'<div class="vz-note">V tomto měsíci nejsou žádné výdaje.</div>');
     const J=P.filter(x=>x.zak);
     h+='<div class="vz-h" style="margin-top:16px">Zakázky v měsíci</div><div class="vz-tbl"><table><thead><tr><th>Zakázka</th><th>Popis</th><th class="r">Příjem</th><th class="r">Hrubý zisk</th></tr></thead><tbody>'+
       (J.length?J.map(x=>`<tr><td>${vzEsc(x.zak)}</td><td>${vzEsc(x.popis)}${x.jmeno?' · '+vzEsc(x.jmeno):''}</td><td class="r">${vzKc(x.castka)}</td><td class="r">${x.zisk===null?'–':vzKc(x.zisk)}</td></tr>`).join(''):'<tr><td colspan="4" class="vz-note">Žádné příjmy s číslem zakázky.</td></tr>')+'</tbody></table></div>';
