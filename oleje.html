@@ -172,21 +172,25 @@ window.GAS_NACTENO.then(odesliMereniOleje);
   .auto-obrazek{flex:0 0 46%;aspect-ratio:16/9;}
   .auto-obrazek img{display:block;width:100%;height:100%;object-fit:contain;opacity:0;transition:opacity .25s;}
   .auto-obrazek img.nacteno{opacity:1;}
-  /* S obrázkem: obrázek vlevo, vpravo nahoře logo a značka malým písmem, pod tím velký model.
-     Dlouhý model se zmenší (.mensi, .nejmensi) – viz prizpusobNazevVozu_(). */
+  /* S obrázkem: obrázek vlevo, vpravo logo v kroužku a „ZNAČKA MODEL“ v jednom řádku.
+     Když se nevejde (.rozdeleny): logo + značka, pod tím model. Značka i model mají vždy
+     stejné písmo; podle místa 19, 17 nebo 15 px (.p17, .p15) – viz prizpusobNazevVozu_(). */
   .s-obrazkem .auto-hlavicka{gap:16px;margin-bottom:10px;}
   .s-obrazkem .auto-obrazek{flex-basis:50%;}
-  .s-obrazkem .auto-nazev{flex:1;min-width:0;display:grid;grid-template-columns:auto 1fr;
-    grid-template-areas:"logo znacka" "model model";align-items:center;column-gap:8px;row-gap:6px;}
-  .s-obrazkem .auto-logo{grid-area:logo;width:28px;height:28px;max-width:none;padding:4px;box-sizing:border-box;
+  .s-obrazkem .auto-nazev{flex:1;min-width:0;gap:8px;}
+  .s-obrazkem .auto-logo{width:32px;height:32px;max-width:none;padding:5px;box-sizing:border-box;
     border:1.5px solid var(--border);border-radius:50%;background:#fff;object-position:center;}
-  .s-obrazkem .auto-nazev .section-title{display:contents;}
-  .s-obrazkem .auto-znacka{grid-area:znacka;min-width:0;font-size:12px;font-weight:700;letter-spacing:.08em;
-    text-transform:uppercase;color:var(--text-muted);line-height:1.2;}
-  .s-obrazkem .auto-model{grid-area:model;min-width:0;font-size:24px;font-weight:700;line-height:1.1;
-    letter-spacing:-.01em;color:var(--text);}
-  .s-obrazkem .auto-nazev.mensi .auto-model{font-size:19px;}
-  .s-obrazkem .auto-nazev.nejmensi .auto-model{font-size:16px;overflow-wrap:anywhere;}
+  .s-obrazkem .auto-nazev .section-title{flex:1;min-width:0;margin-bottom:0;font-size:19px;line-height:1.2;
+    white-space:nowrap;}
+  .s-obrazkem .auto-nazev.p17 .section-title{font-size:17px;}
+  .s-obrazkem .auto-nazev.p15 .section-title{font-size:15px;}
+  .s-obrazkem .auto-nazev.rozdeleny{display:grid;grid-template-columns:auto 1fr;
+    grid-template-areas:"logo znacka" "model model";align-items:center;column-gap:8px;row-gap:4px;}
+  .s-obrazkem .auto-nazev.rozdeleny .auto-logo{grid-area:logo;}
+  .s-obrazkem .auto-nazev.rozdeleny .section-title{display:contents;}
+  .s-obrazkem .auto-nazev.rozdeleny .auto-znacka{grid-area:znacka;min-width:0;white-space:nowrap;}
+  .s-obrazkem .auto-nazev.rozdeleny .auto-model{grid-area:model;min-width:0;white-space:normal;}
+  .s-obrazkem .auto-nazev.rozdeleny.p15 .auto-model{overflow-wrap:anywhere;}
   /* Cena je vždy o řádek níž a zarovnaná doprava — pod názvem
      a značkou, ne vedle nich. */
   .sluzba-item{flex-direction:column;align-items:stretch;}
@@ -1931,6 +1935,7 @@ function nastavNazevVozu_(model) {
   var zn = String(stav.znacka || '').trim(), md = String(model || '').trim();
   // Registr u některých značek vrací model i se značkou („MG ZS“) – v nadpisu by byla dvakrát.
   if (zn && md.toUpperCase().indexOf(zn.toUpperCase() + ' ') === 0) md = md.slice(zn.length + 1).trim();
+  else if (zn && md.toUpperCase().indexOf(zn.toUpperCase()) === 0) zn = '';   // „MG3“ značku už obsahuje
   var titul = document.getElementById('autoTitle');
   titul.textContent = '';
   [['auto-znacka', zn], ['auto-model', md]].forEach(function(c) {
@@ -1988,24 +1993,32 @@ function nastavObrazekVozu(slug) {
 }
 
 /**
- * Hlavička s obrázkem: model je velkým písmem pod značkou. Když se nevejde (víc než
- * dva řádky nebo jedno slovo přeteče), zmenší se na 19, pak 16 px. Měří se skutečná šířka.
+ * Hlavička s obrázkem: „ZNAČKA MODEL“ v jednom řádku vedle loga, když se vejde (19, pak 17 px).
+ * Jinak logo + značka v prvním řádku a model ve druhém (19, 17, pak 15 px; model nejvýš
+ * na dva řádky). Značka i model mají vždy stejné písmo. Měří se skutečná šířka.
  */
 function prizpusobNazevVozu_() {
   var nazev = document.querySelector('#cardAuto .auto-nazev'), t = document.getElementById('autoTitle');
   if (!nazev || !t) return;
-  nazev.classList.remove('mensi', 'nejmensi');
-  var model = t.querySelector('.auto-model');
-  if (!document.getElementById('cardAuto').classList.contains('s-obrazkem') || !model || !model.clientWidth) return;
-  function vejdeSe() {
-    var radek = parseFloat(getComputedStyle(model).lineHeight) || 24;
-    return model.scrollWidth <= model.clientWidth + 1 && model.scrollHeight <= radek * 2 + 2;
+  nazev.classList.remove('rozdeleny', 'p17', 'p15');
+  if (!document.getElementById('cardAuto').classList.contains('s-obrazkem') || !t.clientWidth) return;
+  function pretece(el) { return el.scrollWidth > el.clientWidth + 1; }
+  function velikost(v) { nazev.classList.remove('p17', 'p15'); if (v) nazev.classList.add(v); }
+  // 1) jeden řádek
+  if (!pretece(t)) return;
+  velikost('p17');
+  if (!pretece(t)) return;
+  // 2) značka nad modelem
+  var zn = t.querySelector('.auto-znacka'), md = t.querySelector('.auto-model');
+  nazev.classList.add('rozdeleny');
+  var velikosti = ['', 'p17', 'p15'];
+  for (var i = 0; i < velikosti.length; i++) {
+    velikost(velikosti[i]);
+    var radek = md ? (parseFloat(getComputedStyle(md).lineHeight) || 20) : 0;
+    var znOk = !zn || !pretece(zn);
+    var mdOk = !md || (!pretece(md) && md.scrollHeight <= radek * 2 + 2);
+    if (znOk && mdOk) return;
   }
-  if (vejdeSe()) return;
-  nazev.classList.add('mensi');
-  if (vejdeSe()) return;
-  nazev.classList.remove('mensi');
-  nazev.classList.add('nejmensi');
 }
 window.addEventListener('resize', prizpusobNazevVozu_);
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(prizpusobNazevVozu_);   // Inter mění šířku písma
