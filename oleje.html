@@ -166,6 +166,17 @@ window.GAS_NACTENO.then(odesliMereniOleje);
   .auto-hlavicka{display:flex;align-items:center;gap:10px;margin-bottom:6px;}
   .auto-logo{height:28px;max-width:74px;width:auto;object-fit:contain;
     object-position:left center;flex-shrink:0;}
+  .auto-nazev{display:flex;align-items:center;gap:10px;min-width:0;}
+  /* Ilustrační obrázek vozu (auta/<značka>/<model>/<barva>.webp, 16:9, průhledné pozadí).
+     Bez obrázku zůstane karta jako dřív: logo a název v řádku. */
+  .auto-obrazek{flex:0 0 46%;aspect-ratio:16/9;}
+  .auto-obrazek img{display:block;width:100%;height:100%;object-fit:contain;opacity:0;transition:opacity .25s;}
+  .auto-obrazek img.nacteno{opacity:1;}
+  .s-obrazkem .auto-hlavicka{gap:14px;margin-bottom:10px;}
+  .s-obrazkem .auto-nazev{flex-direction:column;align-items:flex-start;gap:6px;}
+  .s-obrazkem .auto-logo{width:40px;height:40px;max-width:none;padding:7px;box-sizing:border-box;
+    border:1.5px solid var(--border);border-radius:50%;background:#fff;object-position:center;}
+  .s-obrazkem .auto-nazev .section-title{margin-bottom:0;font-size:15px;line-height:1.25;overflow-wrap:anywhere;}
   /* Cena je vždy o řádek níž a zarovnaná doprava — pod názvem
      a značkou, ne vedle nich. */
   .sluzba-item{flex-direction:column;align-items:stretch;}
@@ -472,9 +483,14 @@ window.GAS_NACTENO.then(odesliMereniOleje);
   <!-- Krok 1b: Data vozidla -->
   <div class="card hidden" id="cardAuto">
     <div class="auto-hlavicka">
-      <img class="auto-logo" id="autoLogo" alt="" style="display:none;"
-        onerror="this.style.display='none'">
-      <div class="section-title" id="autoTitle">Vaše vozidlo</div>
+      <div class="auto-obrazek" id="autoObrazek" hidden>
+        <img id="autoObrazekImg" alt="" decoding="async">
+      </div>
+      <div class="auto-nazev">
+        <img class="auto-logo" id="autoLogo" alt="" style="display:none;"
+          onerror="this.style.display='none'">
+        <div class="section-title" id="autoTitle">Vaše vozidlo</div>
+      </div>
     </div>
     <table class="info-table" id="autoTable"></table>
     <div style="margin-top:14px;display:flex;gap:10px;">
@@ -723,6 +739,7 @@ window.GAS_NACTENO.then(odesliMereniOleje);
 
 </div>
 
+<script src="auta/obrazky.js"></script>
 <script>
 // ── Konfigurace ──────────────────────────────────────────────
 var VIN_PROXY  = window.GAS_URL;
@@ -887,7 +904,7 @@ function zmensiFotku(soubor) {
 // ── Stav ─────────────────────────────────────────────────────
 var stav = {
   vin:'', znacka:'', model:'', typ:'', varianta:'', karoserie:'', emisniUroven:'', kodMotoru:'',
-  palivo:'', objem:0, rok:'', vykon:'',
+  palivo:'', objem:0, rok:'', vykon:'', barva:'',
   castrolData: null,
   castrolPreloadPromise: null,
   naceneni: null,               // odpoved z ?action=naceneni
@@ -969,6 +986,7 @@ function nactiVin() {
       stav.rokRegistrace = data.rok || '';   // z registru — GAS ho potřebuje
                                              // pro značky, které rok do VINu nekódují
       stav.vykon        = data.vykon ? data.vykon.split('/')[0].trim() : '';
+      stav.barva        = data.barva || '';   // VozidloKaroserieBarva, např. „MODRÁ“
 
       // ── Preload Castrol na pozadí — výsledek je již JSON (ne Response) ──
       stav.castrolPreloadPromise = olejHned;
@@ -988,6 +1006,12 @@ function nactiVin() {
       stav.naceneniPromise.then(prednactiFotkyOleju_);
 
       zobrazAuto();
+
+      // Ilustrační obrázek vozu: model z párování v nacenění (slug), barva z registru.
+      // Přijde-li nacenění až po přepnutí na jiný vůz, obrázek se nenastaví.
+      naceneniHned.then(function(n) {
+        if (stav.vin === vin && n && n.slug) nastavObrazekVozu(n.slug);
+      }).catch(function() {});
     })
     .catch(function() {
       btn.innerHTML = 'Načíst ' + svgArrow;
@@ -1014,6 +1038,7 @@ function zobrazAuto() {
   document.getElementById('autoTitle').textContent =
     (zn && md.toUpperCase().indexOf(zn.toUpperCase() + ' ') === 0) ? md : (zn + ' ' + md).trim();
   nastavLogoVozu(stav.znacka);
+  skryjObrazekVozu();   // obrázek doplní nastavObrazekVozu(), až přijde nacenění
   var rows = [
     ['Tovární značka', stav.znacka],
     ['Obchodní označení', stav.model],
@@ -1038,7 +1063,8 @@ function resetVin() {
   // Všechny klíče, které nactiVin plní, musí být i tady — jinak by po
   // "Jiné vozidlo" a neúspěšném načtení zůstaly hodnoty z předchozího vozu
   // a odešly by v objednávce.
-  stav = { vin:'',znacka:'',model:'',typ:'',varianta:'',karoserie:'',emisniUroven:'',kodMotoru:'',palivo:'',objem:0,rok:'',vykon:'',rokRegistrace:'',kodMotoruRegistr:'',castrolVarianty:[],castrolData:null,castrolPreloadPromise:null,naceneni:null,naceneniPromise:null,olejeStandard:null,olejeLL:null,kabinaVarianta:null,olejVybrany:null,olejCastrol:null,olejTotal:null,totalData:null,doliti:false,cenik:null,sluzby:{vzduch:null,kabina:false,palivo:null,stk:null,reset:true},stkDo:'',stkDoIso:'',stkPromise:null,selDate:null,selTime:null,cenaCelkem:0,slevovyKod:'',slevaProcent:0,slevaKc:0,cenaPredSlevou:0 };
+  skryjObrazekVozu();
+  stav = { vin:'',znacka:'',model:'',typ:'',varianta:'',karoserie:'',emisniUroven:'',kodMotoru:'',palivo:'',objem:0,rok:'',vykon:'',barva:'',rokRegistrace:'',kodMotoruRegistr:'',castrolVarianty:[],castrolData:null,castrolPreloadPromise:null,naceneni:null,naceneniPromise:null,olejeStandard:null,olejeLL:null,kabinaVarianta:null,olejVybrany:null,olejCastrol:null,olejTotal:null,totalData:null,doliti:false,cenik:null,sluzby:{vzduch:null,kabina:false,palivo:null,stk:null,reset:true},stkDo:'',stkDoIso:'',stkPromise:null,selDate:null,selTime:null,cenaCelkem:0,slevovyKod:'',slevaProcent:0,slevaKc:0,cenaPredSlevou:0 };
   document.getElementById('vinInput').value = '';
   document.getElementById('vinError').classList.remove('visible');
   zobrazKartu('cardVin');
@@ -1864,6 +1890,65 @@ function nastavLogoVozu(znacka) {
   img.src = soubor;
   img.alt = znacka;
   img.style.display = '';
+}
+
+/**
+ * Ilustrační obrázek vozu na kartě: auta/<značka>/<model>/<barva>.webp.
+ * Model = spárovaný vůz z nacenění (slug „znacka--model--motor“; které modely mají
+ * obrázek, říká auta/obrazky.js), barva = barva z registru (stav.barva).
+ * Barva, kterou registr nevrátí nebo pro ni obrázek chybí, se ukáže modrá.
+ * Vůz bez obrázku má kartu přesně jako dřív (logo a název, bez řádku s barvou).
+ */
+var BARVY_VOZU = ['bila', 'cerna', 'seda', 'modra', 'cervena', 'zelena', 'hneda', 'zluta', 'oranzova', 'fialova'];
+
+function souborBarvyVozu_(barva) {
+  var b = String(barva || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .trim().split(/\s+/)[0];
+  return BARVY_VOZU.indexOf(b) >= 0 ? b : 'modra';
+}
+
+/** „MODRÁ“ -> „Modrá“; prázdná a „NEUVEDENÁ V SEZNAMU“ -> '' (řádek se nezobrazí). */
+function barvaHezky_(barva) {
+  var b = String(barva || '').trim();
+  if (!b || /NEUVEDEN/i.test(b)) return '';
+  b = b.toLowerCase();
+  return b.charAt(0).toUpperCase() + b.slice(1);
+}
+
+function skryjObrazekVozu() {
+  var radek = document.getElementById('autoRadekBarva');
+  if (radek) radek.remove();
+  document.getElementById('cardAuto').classList.remove('s-obrazkem');
+  document.getElementById('autoObrazek').hidden = true;
+  var img = document.getElementById('autoObrazekImg');
+  img.onload = img.onerror = null;
+  img.classList.remove('nacteno');
+  img.removeAttribute('src');
+}
+
+function nastavObrazekVozu(slug) {
+  var mapa = window.OBRAZKY_VOZU || {};
+  var slozka = mapa[String(slug || '').split('--').slice(0, 2).join('--')];
+  if (!slozka) return;
+  var img = document.getElementById('autoObrazekImg');
+  var barva = souborBarvyVozu_(stav.barva);
+  img.onload = function() { img.classList.add('nacteno'); };
+  img.onerror = function() {
+    if (barva !== 'modra') { barva = 'modra'; img.src = slozka + '/modra.webp'; }
+    else skryjObrazekVozu();
+  };
+  img.src = slozka + '/' + barva + '.webp';
+  document.getElementById('autoObrazek').hidden = false;
+  document.getElementById('cardAuto').classList.add('s-obrazkem');
+  // Verze s obrázkem (v2) má navíc řádek s barvou z TP; karta bez obrázku zůstává jako dřív.
+  var hezky = barvaHezky_(stav.barva), tab = document.getElementById('autoTable');
+  if (hezky && !document.getElementById('autoRadekBarva')) {
+    var tr = document.createElement('tr');
+    tr.id = 'autoRadekBarva';
+    tr.innerHTML = '<td>Barva (z TP)</td><td></td>';
+    tr.lastChild.textContent = hezky;
+    (tab.tBodies[0] || tab).appendChild(tr);
+  }
 }
 
 /** Logo Castrolu v hlášce o načítání se nenačetlo — nastoupí text. */
