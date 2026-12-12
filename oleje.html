@@ -1041,21 +1041,7 @@ function nactiVin() {
  * na to, co má zákazník v TP.
  */
 function zobrazAuto() {
-  // Registr u některých značek vrací model i se značkou ("MG ZS") —
-  // v nadpisu by pak byla dvakrát ("MG MG ZS").
-  // Značka a model zvlášť, aby se u dlouhého názvu daly dát pod sebe (karta s obrázkem).
-  var zn = String(stav.znacka || '').trim(), md = String(stav.model || '').trim();
-  if (zn && md.toUpperCase().indexOf(zn.toUpperCase() + ' ') === 0) md = md.slice(zn.length + 1).trim();
-  var titul = document.getElementById('autoTitle');
-  titul.textContent = '';
-  [['auto-znacka', zn], ['auto-model', md]].forEach(function(c) {
-    if (!c[1]) return;
-    if (titul.childNodes.length) titul.appendChild(document.createTextNode(' '));
-    var s = document.createElement('span');
-    s.className = c[0];
-    s.textContent = c[1];
-    titul.appendChild(s);
-  });
+  nastavNazevVozu_(stav.model);   // celé obchodní označení; s obrázkem se nahradí čistým modelem
   nastavLogoVozu(stav.znacka);
   skryjObrazekVozu();   // obrázek doplní nastavObrazekVozu(), až přijde nacenění
   var rows = [
@@ -1935,10 +1921,34 @@ function barvaHezky_(barva) {
   return b.charAt(0).toUpperCase() + b.slice(1);
 }
 
+/**
+ * Nadpis karty: značka + model. Bez obrázku celé obchodní označení z registru (jako dřív),
+ * s obrázkem jen čistý model z mapy obrázků (HS, FABIA) – celé označení je v tabulce.
+ * Značka a model jsou zvlášť, aby se u dlouhého názvu daly dát pod sebe.
+ */
+function nastavNazevVozu_(model) {
+  var zn = String(stav.znacka || '').trim(), md = String(model || '').trim();
+  // Registr u některých značek vrací model i se značkou („MG ZS“) – v nadpisu by byla dvakrát.
+  if (zn && md.toUpperCase().indexOf(zn.toUpperCase() + ' ') === 0) md = md.slice(zn.length + 1).trim();
+  else if (zn && md.toUpperCase().indexOf(zn.toUpperCase()) === 0) zn = '';   // „MG3“ značku už obsahuje
+  var titul = document.getElementById('autoTitle');
+  titul.textContent = '';
+  [['auto-znacka', zn], ['auto-model', md]].forEach(function(c) {
+    if (!c[1]) return;
+    if (titul.childNodes.length) titul.appendChild(document.createTextNode(' '));
+    var s = document.createElement('span');
+    s.className = c[0];
+    s.textContent = c[1];
+    titul.appendChild(s);
+  });
+}
+
 function skryjObrazekVozu() {
   var radek = document.getElementById('autoRadekBarva');
   if (radek) radek.remove();
-  document.getElementById('cardAuto').classList.remove('s-obrazkem');
+  var karta = document.getElementById('cardAuto');
+  if (karta.classList.contains('s-obrazkem')) nastavNazevVozu_(stav.model);   // zpět celý název
+  karta.classList.remove('s-obrazkem');
   prizpusobNazevVozu_();
   document.getElementById('autoObrazek').hidden = true;
   var img = document.getElementById('autoObrazekImg');
@@ -1949,7 +1959,10 @@ function skryjObrazekVozu() {
 
 function nastavObrazekVozu(slug) {
   var mapa = window.OBRAZKY_VOZU || {};
-  var slozka = mapa[String(slug || '').split('--').slice(0, 2).join('--')];
+  var zaznam = mapa[String(slug || '').split('--').slice(0, 2).join('--')];
+  if (!zaznam) return;
+  var slozka = typeof zaznam === 'string' ? zaznam : zaznam[0];
+  var cistyModel = typeof zaznam === 'string' ? '' : zaznam[1];
   if (!slozka) return;
   var img = document.getElementById('autoObrazekImg');
   var barva = souborBarvyVozu_(stav.barva);
@@ -1960,6 +1973,7 @@ function nastavObrazekVozu(slug) {
   };
   img.src = slozka + '/' + barva + '.webp';
   document.getElementById('autoObrazek').hidden = false;
+  if (cistyModel) nastavNazevVozu_(cistyModel);
   document.getElementById('cardAuto').classList.add('s-obrazkem');
   prizpusobNazevVozu_();
   // Verze s obrázkem (v2) má navíc řádek s barvou z TP; karta bez obrázku zůstává jako dřív.
