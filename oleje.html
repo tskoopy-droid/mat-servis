@@ -172,11 +172,16 @@ window.GAS_NACTENO.then(odesliMereniOleje);
   .auto-obrazek{flex:0 0 46%;aspect-ratio:16/9;}
   .auto-obrazek img{display:block;width:100%;height:100%;object-fit:contain;opacity:0;transition:opacity .25s;}
   .auto-obrazek img.nacteno{opacity:1;}
+  /* S obrázkem: obrázek vlevo, vpravo logo v kroužku a název v jednom řádku.
+     Delší název se zmenší (.stredni), nejdelší jde pod logo (.dlouhy) – viz prizpusobNazevVozu_(). */
   .s-obrazkem .auto-hlavicka{gap:14px;margin-bottom:10px;}
-  .s-obrazkem .auto-nazev{flex-direction:column;align-items:flex-start;gap:6px;}
-  .s-obrazkem .auto-logo{width:40px;height:40px;max-width:none;padding:7px;box-sizing:border-box;
+  .s-obrazkem .auto-nazev{flex:1;gap:8px;}
+  .s-obrazkem .auto-logo{width:32px;height:32px;max-width:none;padding:5px;box-sizing:border-box;
     border:1.5px solid var(--border);border-radius:50%;background:#fff;object-position:center;}
-  .s-obrazkem .auto-nazev .section-title{margin-bottom:0;font-size:15px;line-height:1.25;overflow-wrap:anywhere;}
+  .s-obrazkem .auto-nazev .section-title{flex:1;min-width:0;margin-bottom:0;font-size:17px;line-height:1.2;}
+  .s-obrazkem .auto-nazev.stredni .section-title{font-size:15px;}
+  .s-obrazkem .auto-nazev.dlouhy{flex-direction:column;align-items:flex-start;gap:6px;}
+  .s-obrazkem .auto-nazev.dlouhy .section-title{flex:none;width:100%;font-size:14px;overflow-wrap:anywhere;}
   /* Cena je vždy o řádek níž a zarovnaná doprava — pod názvem
      a značkou, ne vedle nich. */
   .sluzba-item{flex-direction:column;align-items:stretch;}
@@ -1920,6 +1925,7 @@ function skryjObrazekVozu() {
   var radek = document.getElementById('autoRadekBarva');
   if (radek) radek.remove();
   document.getElementById('cardAuto').classList.remove('s-obrazkem');
+  prizpusobNazevVozu_();
   document.getElementById('autoObrazek').hidden = true;
   var img = document.getElementById('autoObrazekImg');
   img.onload = img.onerror = null;
@@ -1941,6 +1947,7 @@ function nastavObrazekVozu(slug) {
   img.src = slozka + '/' + barva + '.webp';
   document.getElementById('autoObrazek').hidden = false;
   document.getElementById('cardAuto').classList.add('s-obrazkem');
+  prizpusobNazevVozu_();
   // Verze s obrázkem (v2) má navíc řádek s barvou z TP; karta bez obrázku zůstává jako dřív.
   var hezky = barvaHezky_(stav.barva), tab = document.getElementById('autoTable');
   if (hezky && !document.getElementById('autoRadekBarva')) {
@@ -1951,6 +1958,29 @@ function nastavObrazekVozu(slug) {
     (tab.tBodies[0] || tab).appendChild(tr);
   }
 }
+
+/**
+ * Název vedle obrázku podle délky: krátký (MG HS) zůstane v řádku s logem 17 px,
+ * delší se zmenší na 15 px, a když se ani tak nevejde do dvou řádků nebo se nevejde
+ * jedno slovo (VOLKSWAGEN), jde pod logo 14 px. Měří se skutečná šířka, ne počet znaků.
+ */
+function prizpusobNazevVozu_() {
+  var nazev = document.querySelector('#cardAuto .auto-nazev'), t = document.getElementById('autoTitle');
+  if (!nazev || !t) return;
+  nazev.classList.remove('stredni', 'dlouhy');
+  if (!document.getElementById('cardAuto').classList.contains('s-obrazkem') || !t.clientWidth) return;
+  function vejdeSe() {
+    var radek = parseFloat(getComputedStyle(t).lineHeight) || 20;
+    return t.scrollWidth <= t.clientWidth + 1 && t.scrollHeight <= radek * 2 + 2;
+  }
+  if (vejdeSe()) return;
+  nazev.classList.add('stredni');
+  if (vejdeSe()) return;
+  nazev.classList.remove('stredni');
+  nazev.classList.add('dlouhy');
+}
+window.addEventListener('resize', prizpusobNazevVozu_);
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(prizpusobNazevVozu_);   // Inter mění šířku písma
 
 /** Logo Castrolu v hlášce o načítání se nenačetlo — nastoupí text. */
 function loadingLogoChybi(img) {
