@@ -1901,17 +1901,18 @@ function nastavLogoVozu(znacka) {
  */
 var BARVY_VOZU = ['bila', 'cerna', 'seda', 'modra', 'cervena', 'zelena', 'hneda', 'zluta', 'oranzova', 'fialova'];
 
+/** Registr vrací „ŠEDÁ“, ale i „ŠEDÁ-METAL“ apod. – rozhoduje první slovo. */
 function souborBarvyVozu_(barva) {
   var b = String(barva || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-    .trim().split(/\s+/)[0];
+    .trim().split(/[\s\-\/,]+/)[0];
   return BARVY_VOZU.indexOf(b) >= 0 ? b : 'modra';
 }
 
-/** „MODRÁ“ -> „Modrá“; prázdná a „NEUVEDENÁ V SEZNAMU“ -> '' (řádek se nezobrazí). */
+/** „MODRÁ“ -> „Modrá“, „ŠEDÁ-METAL“ -> „Šedá metalíza“; prázdná a „NEUVEDENÁ V SEZNAMU“ -> '' (řádek se nezobrazí). */
 function barvaHezky_(barva) {
   var b = String(barva || '').trim();
   if (!b || /NEUVEDEN/i.test(b)) return '';
-  b = b.toLowerCase();
+  b = b.toLowerCase().replace(/-metal(\b|$)/, ' metalíza').replace(/\s*-\s*/g, ' ');
   return b.charAt(0).toUpperCase() + b.slice(1);
 }
 
