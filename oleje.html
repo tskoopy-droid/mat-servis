@@ -1033,6 +1033,11 @@ function nactiVin() {
       // Karta vozu počká na obrázek a ukáže se celá naráz (majitel 2026-12-14): obrázek z odhadu
       // podle registru, jinak z nacenění. Nejdéle OBRAZEK_MAX_MS, pak bez obrázku (doplní se).
       pripravObrazekVozu_(vin, naceneniHned).then(function(cesta) {
+        // pulzující logo je vidět aspoň NACITANI_MIN_MS od kliknutí (majitel 2026-12-14)
+        return new Promise(function(r) {
+          setTimeout(function() { r(cesta); }, Math.max(0, NACITANI_MIN_MS - (Date.now() - _vinStart)));
+        });
+      }).then(function(cesta) {
         if (stav.vin !== vin) return;
         btn.innerHTML = 'Načíst ' + svgArrow;
         btn.disabled = false;
@@ -2152,7 +2157,8 @@ async function odhadObrazekVozu_(vin) {
  * Připraví obrázek před ukázáním karty: odhad z registru, jinak cesta z nacenění; soubor stáhne
  * do mezipaměti (nejdéle OBRAZEK_MAX_MS). Vrací cestu (karta ho ukáže hned celý) nebo null.
  */
-var OBRAZEK_MAX_MS = 8000, _vinStart = 0;   // limit počítaný od kliknutí na Načíst
+var OBRAZEK_MAX_MS = 8000, _vinStart = 0;
+var NACITANI_MIN_MS = 2000;   // načítání s logem značky trvá aspoň 2 s   // limit počítaný od kliknutí na Načíst
 function pripravObrazekVozu_(vin, naceneniPromise) {
   if (!znackaMapy_(stav.znacka)) return Promise.resolve(null);   // značka bez obrázků → karta hned
   var zbyva = Math.max(300, OBRAZEK_MAX_MS - (Date.now() - _vinStart));
