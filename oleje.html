@@ -1096,7 +1096,7 @@ function vyplnKartuVozu_(sObrazkem) {
       .replace(/\s/g, '').replace(',', '.')) || 0);
     rows = [
       ['Rok 1. registrace', stav.rokRegistrace],
-      ['Kód motoru', stav.kodMotoruRegistr],
+      kodNeboTyp_(),
       ['Max. výkon', stav.vykon + ' kW'],
       ['Objem motoru', objemMotoru > 0 ? objemMotoru.toLocaleString('cs-CZ') + ' cm³' : ''],
     ];
@@ -1110,7 +1110,7 @@ function vyplnKartuVozu_(sObrazkem) {
       ['Tovární značka', stav.znacka],
       ['Obchodní označení', stav.model],
       ['Rok 1. registrace', stav.rokRegistrace],
-      ['Kód motoru', stav.kodMotoruRegistr],
+      kodNeboTyp_(),
       ['Max. výkon', stav.vykon + ' kW'],
     ];
   }
@@ -1121,6 +1121,22 @@ function vyplnKartuVozu_(sObrazkem) {
     }
   });
   document.getElementById('autoTable').innerHTML = html;
+}
+
+/**
+ * Kód motoru přesně z TP. Když ho registr nemá (častá u dovozů), ukáže se palivo – údaj, který
+ * zákazník zná a podle kterého pozná, že jde o jeho auto (majitel 2026-12-14).
+ */
+function kodNeboTyp_() {
+  if (String(stav.kodMotoruRegistr || '').trim()) return ['Kód motoru', stav.kodMotoruRegistr];
+  var p = String(stav.palivo || '').toUpperCase(), t = [];
+  if (/\bNM\b|NAFT|DIESEL/.test(p)) t.push('nafta');
+  if (/\bBA\b|BENZ/.test(p)) t.push('benzín');
+  if (/LPG/.test(p)) t.push('LPG');
+  if (/CNG/.test(p)) t.push('CNG');
+  if (/\bEL\b|ELEKT/.test(p)) t.push(t.length ? 'elektro (hybrid)' : 'elektro');
+  var text = t.length ? t.join(' + ') : String(stav.palivo || '').trim().toLowerCase();
+  return ['Palivo', text ? text.charAt(0).toUpperCase() + text.slice(1) : ''];
 }
 
 /** Karta „Načítám údaje o vozidle…“ s pulzujícím logem značky (dokud značku neznáme, kolečko). */
