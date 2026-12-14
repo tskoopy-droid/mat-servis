@@ -175,7 +175,6 @@ window.GAS_NACTENO.then(odesliMereniOleje);
   .auto-znacka-radek{display:flex;align-items:center;gap:6px;font-size:22px;font-weight:800;
     line-height:24px;color:var(--text);}
   .auto-znacka-radek span{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-  .auto-logo{width:24px;height:24px;object-fit:contain;flex-shrink:0;}
   .auto-model{margin-top:6px;font-size:clamp(14px,4.2vw,17px);font-weight:700;line-height:1.2;
     color:var(--text);min-width:0;overflow-wrap:anywhere;}
   #autoTable td:last-child{text-align:right;}
@@ -489,8 +488,7 @@ window.GAS_NACTENO.then(odesliMereniOleje);
         <img id="autoObrazekImg" alt="" decoding="async">
       </div>
       <div class="auto-nazev">
-        <div class="auto-znacka-radek"><span id="autoZnacka"></span><img class="auto-logo" id="autoLogo"
-          alt="" style="display:none;" onerror="this.style.display='none'"></div>
+        <div class="auto-znacka-radek"><span id="autoZnacka"></span></div>
         <div class="auto-model" id="autoModel">Vaše vozidlo</div>
       </div>
     </div>
