@@ -163,11 +163,11 @@ window.GAS_NACTENO.then(odesliMereniOleje);
     background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='14' viewBox='0 0 18 14'%3E%3Cg fill='%23ffffff'%3E%3Cpath d='M1 1h6l5 5.2H6z'/%3E%3Cpath d='M6 7.8h6L7 13H1z'/%3E%3C/g%3E%3C/svg%3E") 0 0/18px 14px repeat-x, var(--blue);
     border-radius:0 7px 7px 0;}
   .step-item{display:flex;align-items:center;flex-shrink:0;}
-  /* Hlavička karty vozu: vlevo ilustrační obrázek (když je), vpravo malá značka s logem
-     a pod ní velké obchodní označení z registru. */
-  .auto-hlavicka{display:flex;align-items:center;gap:8px;margin-bottom:10px;}
-  .auto-obrazek{flex:0 0 46%;aspect-ratio:3/2;}
-  .auto-obrazek img{display:block;width:100%;height:100%;object-fit:contain;object-position:right center;opacity:0;transition:opacity .25s;}
+  /* Hlavička karty vozu: vlevo malé auto (obrázky oříznuté těsně na auto, takže lícuje s levým
+     okrajem tabulky), hned za ním značka a pod ní obchodní označení z registru. */
+  .auto-hlavicka{display:flex;align-items:center;gap:14px;margin-bottom:10px;}
+  .auto-obrazek{flex:0 0 40%;}
+  .auto-obrazek img{display:block;width:100%;height:auto;opacity:0;transition:opacity .25s;}
   .auto-obrazek img.nacteno{opacity:1;}
   .auto-nazev{flex:1;min-width:0;}
   /* Písmo značky je velké jako logo (24 px); dlouhou značku zmenší prizpusobZnacku_() až na 13 px.
