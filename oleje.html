@@ -169,10 +169,10 @@ window.GAS_NACTENO.then(odesliMereniOleje);
   .auto-obrazek{flex:0 0 40%;}
   .auto-obrazek img{display:block;width:100%;height:auto;opacity:0;transition:opacity .25s;}
   .auto-obrazek img.nacteno{opacity:1;}
-  .auto-nazev{flex:1;min-width:0;}
+  .auto-nazev{flex:1;min-width:0;text-align:right;}   /* značka a model vpravo, lícují s hodnotami tabulky */
   /* Písmo značky je velké jako logo (24 px); dlouhou značku zmenší prizpusobZnacku_() až na 13 px.
      Obchodní označení je menší, ať se vejde. */
-  .auto-znacka-radek{display:flex;align-items:center;gap:6px;font-size:22px;font-weight:800;
+  .auto-znacka-radek{display:flex;align-items:center;justify-content:flex-end;gap:6px;font-size:22px;font-weight:800;
     line-height:24px;color:var(--text);}
   .auto-znacka-radek span{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
   .auto-model{margin-top:6px;font-size:clamp(14px,4.2vw,17px);font-weight:700;line-height:1.2;
@@ -1004,9 +1004,8 @@ function nactiVin() {
       // ── Fotky olejů z nabídky se načtou, hned jak přijde nacenění ──
       stav.naceneniPromise.then(prednactiFotkyOleju_);
 
-      // Karta vozu se ukáže až s připraveným obrázkem (majitel 2026-12-14): obrázek z odhadu
-      // podle registru, jinak z nacenění; auto bez obrázku se ukáže hned, jak je to jasné.
-      // Nejdéle OBRAZEK_MAX_MS – pak karta naskočí bez obrázku a ten se doplní později.
+      // Karta vozu počká na obrázek a ukáže se celá naráz (majitel 2026-12-14): obrázek z odhadu
+      // podle registru, jinak z nacenění. Nejdéle OBRAZEK_MAX_MS, pak bez obrázku (doplní se).
       pripravObrazekVozu_(vin, naceneniHned).then(function(cesta) {
         if (stav.vin !== vin) return;
         btn.innerHTML = 'Načíst ' + svgArrow;
@@ -1047,7 +1046,7 @@ function zobrazAuto() {
     .replace(/\s/g, '').replace(',', '.')) || 0);
   var rows = [
     ['Rok 1. registrace', stav.rokRegistrace],
-    ['Kód motoru', stav.kodMotoru],
+    ['Kód motoru', stav.kodMotoruRegistr],   // přesně jak je v TP (majitel 2026-12-14)
     ['Max. výkon', stav.vykon + ' kW'],
     ['Objem motoru', objemMotoru > 0 ? objemMotoru.toLocaleString('cs-CZ') + ' cm³' : ''],
   ];
@@ -2039,34 +2038,47 @@ async function odhadObrazekVozu_(vin) {
   if (!zn) return null;
   var m = await mapaObrazku_(zn);
   if (!m || !m.m || stav.vin !== vin) return null;
-  var kw = parseInt(stav.vykon, 10), kod = String(stav.kodMotoruRegistr || '').toUpperCase().split(/[\s,;\/]+/)[0];
-  if (!kw || !kod) return;
+  var kw = parseInt(stav.vykon, 10), kod = String(stav.kodMotoruRegistr || '').toUpperCase().trim();
+  if (!kw) return null;
+  // Kandidáti: kód motoru (registr ho píše jinak než Pegas, proto i bez mezer a zkrácený), jinak
+  // všechny vozy té značky se stejným kW (vybere je model z registru níž).
   var vozy = null;
-  [kod, kod.slice(0, 4), kod.slice(0, 3)].some(function(k) { return (vozy = m.m[k + '|' + kw]); });
-  if (!vozy) return null;
+  if (kod) [kod.replace(/\s+/g, ''), kod.split(/[\s,;\/]+/)[0], kod.slice(0, 4), kod.slice(0, 3)]
+    .some(function(k) { return (vozy = m.m[k + '|' + kw]); });
+  if (!vozy) vozy = Object.keys(m.z).filter(function(s) { return new RegExp('-' + kw + 'kw$').test(s); })
+    .map(function(s) { return [s, 1900, 2100]; });
+  function norm(x) { return String(x || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); }
   function zuz(f) { var x = vozy.filter(f); if (x.length) vozy = x; }
-  var slovo = String(stav.model || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').split(/\s+/)[0].replace(/[^a-z0-9]/g, '');
-  if (slovo) zuz(function(v) { return (v[0].split('--')[1] || '').replace(/[^a-z0-9]/g, '').indexOf(slovo) >= 0; });
+  var slovo = norm(stav.model).split(/\s+/)[0].replace(/[^a-z0-9]/g, '');
+  if (slovo) {
+    vozy = vozy.filter(function(v) { return (v[0].split('--')[1] || '').replace(/[^a-z0-9]/g, '').indexOf(slovo) >= 0; });
+    if (!vozy.length) return null;   // model z registru v mapě není → raději bez obrázku
+  }
   var rok = Number((/(?:19|20)\d{2}/.exec(String(stav.rokRegistrace || '')) || [0])[0]);
   if (rok) zuz(function(v) { return v[1] <= rok && rok <= v[2] + 1; });
-  var barva = souborBarvyVozu_(stav.barva), cesty = {};
-  vozy.forEach(function(v) { cesty[vyberObrazekVozu_(m, v[0], barva)] = 1; });
-  var k = Object.keys(cesty);
-  if (k.length !== 1 || k[0] === 'null') return null;
-  return k[0];
+  // Víc možností → nejpravděpodobnější: bez karoserie, kterou registr neuvádí (kupé, kombi, sedan…),
+  // pak nejužší rozsah let. Nacenění obrázek případně vymění.
+  var reg = norm(stav.model + ' ' + stav.karoserie);
+  var zvlast = /(coupe|kupe|cabrio|kabriolet|kombi|combi|grandtour|limuzina|sedan|karoserie|schranky|express|van|dodavka)/;
+  function body(v) {
+    var x = (v[0].split('--')[1] || '').match(zvlast);
+    return x && reg.indexOf(x[1].slice(0, 4)) < 0 ? 1 : 0;
+  }
+  vozy = vozy.slice().sort(function(a, b) { return body(a) - body(b) || (a[2] - a[1]) - (b[2] - b[1]); });
+  return vyberObrazekVozu_(m, vozy[0][0], souborBarvyVozu_(stav.barva));
 }
 
 /**
- * Připraví obrázek před ukázáním karty: odhad z registru, jinak cesta z nacenění; soubor
- * stáhne do mezipaměti. Vrací cestu (karta ho ukáže hned celý) nebo null = karta bez obrázku.
+ * Připraví obrázek před ukázáním karty: odhad z registru, jinak cesta z nacenění; soubor stáhne
+ * do mezipaměti (nejdéle OBRAZEK_MAX_MS). Vrací cestu (karta ho ukáže hned celý) nebo null.
  */
 var OBRAZEK_MAX_MS = 8000;
 function pripravObrazekVozu_(vin, naceneniPromise) {
-  var limit = new Promise(function(r) { setTimeout(function() { r(null); }, OBRAZEK_MAX_MS); });
   if (!znackaMapy_(stav.znacka)) return Promise.resolve(null);   // značka bez obrázků → karta hned
+  var limit = new Promise(function(r) { setTimeout(function() { r(null); }, OBRAZEK_MAX_MS); });
   var priprava = (async function() {
     var cesta = await odhadObrazekVozu_(vin).catch(function() { return null; });
-    if (!cesta) {
+    if (!cesta) {   // odhad nevyšel → počká se na nacenění
       var n = await naceneniPromise.catch(function() { return null; });
       if (!n || !n.slug || stav.vin !== vin) return null;
       var m = await mapaObrazku_(String(n.slug).split('--')[0]);
