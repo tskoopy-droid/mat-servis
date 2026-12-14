@@ -11,6 +11,3 @@ jednotlivých stránek).
   vzhled nepředělávej po svém.
 - Do repozitáře nepatří jména zákazníků, ceny z nákupních zdrojů ani přístupové údaje.
 - Commity pod identitou `tskoopy-droid <tskoopy-droid@users.noreply.github.com>`.
-
-Podrobný kontext projektu (data, Apps Script, rozpracované věci) je v soukromém repozitáři
-majitele `tskoopy-droid/claude-code-respository` (`KONTEXT.md`, `CLAUDE.md`).
