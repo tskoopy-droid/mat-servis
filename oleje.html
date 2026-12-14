@@ -969,10 +969,8 @@ function nactiVin() {
 
   gasJson(VIN_PROXY + '?vin=' + vin + '&trvale=1', 'registr', vin)
     .then(function(data) {
-      btn.innerHTML = 'Načíst ' + svgArrow;
-      btn.disabled = false;
       if (!data) throw new Error('spojeni');   // ani po opakování nic → hláška o spojení dole
-      if (data.error) { merOlej('olej_vin_nenalezen'); err.textContent = data.error; err.classList.add('visible'); return; }
+      if (data.error) { btn.innerHTML = 'Načíst ' + svgArrow; btn.disabled = false; merOlej('olej_vin_nenalezen'); err.textContent = data.error; err.classList.add('visible'); return; }
 
       stav.vin          = vin;
       stav.znacka       = data.znacka;
@@ -1008,14 +1006,21 @@ function nactiVin() {
       // ── Fotky olejů z nabídky se načtou, hned jak přijde nacenění ──
       stav.naceneniPromise.then(prednactiFotkyOleju_);
 
-      zobrazAuto();
-      odhadObrazekVozu_(vin);   // obrázek hned z registru (kód motoru + kW), nacenění ho jen potvrdí
-
-      // Ilustrační obrázek vozu: model z párování v nacenění (slug), barva z registru.
-      // Přijde-li nacenění až po přepnutí na jiný vůz, obrázek se nenastaví.
-      naceneniHned.then(function(n) {
-        if (stav.vin === vin && n && n.slug) nastavObrazekVozu(n.slug);
-      }).catch(function() {});
+      // Karta vozu se ukáže až s připraveným obrázkem (majitel 2026-12-14): obrázek z odhadu
+      // podle registru, jinak z nacenění; auto bez obrázku se ukáže hned, jak je to jasné.
+      // Nejdéle OBRAZEK_MAX_MS – pak karta naskočí bez obrázku a ten se doplní později.
+      pripravObrazekVozu_(vin, naceneniHned).then(function(cesta) {
+        if (stav.vin !== vin) return;
+        btn.innerHTML = 'Načíst ' + svgArrow;
+        btn.disabled = false;
+        zobrazAuto();
+        if (cesta) { stav.obrazekOdhad = cesta; ukazObrazekVozu_(cesta); }
+        // Ilustrační obrázek vozu: model z párování v nacenění (slug), barva z registru.
+        // Přijde-li nacenění až po přepnutí na jiný vůz, obrázek se nenastaví.
+        naceneniHned.then(function(n) {
+          if (stav.vin === vin && n && n.slug) nastavObrazekVozu(n.slug);
+        }).catch(function() {});
+      });
     })
     .catch(function() {
       btn.innerHTML = 'Načíst ' + svgArrow;
@@ -2007,7 +2012,6 @@ async function nastavObrazekVozu(slug) {
   slug = String(slug || '');
   var vin = stav.vin, m = await mapaObrazku_(slug.split('--')[0]);
   if (!m || stav.vin !== vin) return;
-  stav.obrazekPotvrzen = vin;   // odhad z registru už nic nepřepíše
   var vyber = vyberObrazekVozu_(m, slug, souborBarvyVozu_(stav.barva));
   if (!vyber) { if (stav.obrazekOdhad) { stav.obrazekOdhad = ''; skryjObrazekVozu(); } return; }
   ukazObrazekVozu_(vyber);
@@ -2034,14 +2038,14 @@ function znackaMapy_(znacka) {
  */
 async function odhadObrazekVozu_(vin) {
   var zn = znackaMapy_(stav.znacka);
-  if (!zn) return;
+  if (!zn) return null;
   var m = await mapaObrazku_(zn);
-  if (!m || !m.m || stav.vin !== vin || stav.obrazekPotvrzen === vin) return;
+  if (!m || !m.m || stav.vin !== vin) return null;
   var kw = parseInt(stav.vykon, 10), kod = String(stav.kodMotoruRegistr || '').toUpperCase().split(/[\s,;\/]+/)[0];
   if (!kw || !kod) return;
   var vozy = null;
   [kod, kod.slice(0, 4), kod.slice(0, 3)].some(function(k) { return (vozy = m.m[k + '|' + kw]); });
-  if (!vozy) return;
+  if (!vozy) return null;
   function zuz(f) { var x = vozy.filter(f); if (x.length) vozy = x; }
   var slovo = String(stav.model || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').split(/\s+/)[0].replace(/[^a-z0-9]/g, '');
   if (slovo) zuz(function(v) { return (v[0].split('--')[1] || '').replace(/[^a-z0-9]/g, '').indexOf(slovo) >= 0; });
@@ -2050,9 +2054,35 @@ async function odhadObrazekVozu_(vin) {
   var barva = souborBarvyVozu_(stav.barva), cesty = {};
   vozy.forEach(function(v) { cesty[vyberObrazekVozu_(m, v[0], barva)] = 1; });
   var k = Object.keys(cesty);
-  if (k.length !== 1 || k[0] === 'null') return;
-  stav.obrazekOdhad = k[0];
-  ukazObrazekVozu_(k[0]);
+  if (k.length !== 1 || k[0] === 'null') return null;
+  return k[0];
+}
+
+/**
+ * Připraví obrázek před ukázáním karty: odhad z registru, jinak cesta z nacenění; soubor
+ * stáhne do mezipaměti. Vrací cestu (karta ho ukáže hned celý) nebo null = karta bez obrázku.
+ */
+var OBRAZEK_MAX_MS = 8000;
+function pripravObrazekVozu_(vin, naceneniPromise) {
+  var limit = new Promise(function(r) { setTimeout(function() { r(null); }, OBRAZEK_MAX_MS); });
+  if (!znackaMapy_(stav.znacka)) return Promise.resolve(null);   // značka bez obrázků → karta hned
+  var priprava = (async function() {
+    var cesta = await odhadObrazekVozu_(vin).catch(function() { return null; });
+    if (!cesta) {
+      var n = await naceneniPromise.catch(function() { return null; });
+      if (!n || !n.slug || stav.vin !== vin) return null;
+      var m = await mapaObrazku_(String(n.slug).split('--')[0]);
+      cesta = m ? vyberObrazekVozu_(m, String(n.slug), souborBarvyVozu_(stav.barva)) : null;
+      if (!cesta) return null;
+    }
+    return await new Promise(function(r) {
+      var im = new Image();
+      im.onload = function() { r(cesta); };
+      im.onerror = function() { r(null); };
+      im.src = cesta;
+    });
+  })().catch(function() { return null; });
+  return Promise.race([priprava, limit]);
 }
 
 function ukazObrazekVozu_(vyber) {
