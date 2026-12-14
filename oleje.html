@@ -753,7 +753,6 @@ window.GAS_NACTENO.then(odesliMereniOleje);
 
 </div>
 
-<script src="auta/obrazky.js"></script>
 <script>
 // ── Konfigurace ──────────────────────────────────────────────
 var VIN_PROXY  = window.GAS_URL;
@@ -1903,9 +1902,9 @@ function nastavLogoVozu(znacka) {
 }
 
 /**
- * Ilustrační obrázek vozu na kartě: auta/<značka>/<model>/<barva>.webp.
- * Model = spárovaný vůz z nacenění (slug „znacka--model--motor“; které modely mají
- * obrázek, říká auta/obrazky.js), barva = barva z registru (stav.barva).
+ * Ilustrační obrázek vozu na kartě: auta/<značka>/<klíč>--<barva>.webp.
+ * Model = spárovaný vůz z nacenění (slug „znacka--model--motor“; které vozy mají
+ * obrázek, říká auta/mapa/<značka>.json), barva = barva z registru (stav.barva).
  * Barva, kterou registr nevrátí nebo pro ni obrázek chybí, se ukáže modrá.
  * Vůz bez obrázku má kartu přesně jako dřív (logo a název, bez řádku s barvou).
  */
@@ -1962,21 +1961,70 @@ function skryjObrazekVozu() {
   img.removeAttribute('src');
 }
 
-function nastavObrazekVozu(slug) {
-  var mapa = window.OBRAZKY_VOZU || {};
-  var zaznam = mapa[String(slug || '').split('--').slice(0, 2).join('--')];
-  if (!zaznam) return;
-  var slozka = typeof zaznam === 'string' ? zaznam : zaznam[0];
-  var cistyModel = typeof zaznam === 'string' ? '' : zaznam[1];
-  if (!slozka) return;
+/** Mapy obrázků po značkách (auta/mapa/<značka>.json, generuje do_webu_vse.py), načtené jednou. */
+var MAPY_OBRAZKU_ = {};
+function mapaObrazku_(znacka) {
+  if (!MAPY_OBRAZKU_[znacka]) {
+    MAPY_OBRAZKU_[znacka] = fetch('auta/mapa/' + znacka + '.json')
+      .then(function(r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .catch(function() { delete MAPY_OBRAZKU_[znacka]; return null; });
+  }
+  return MAPY_OBRAZKU_[znacka];
+}
+
+/** Je vůz combi? Pravidla převzatá z párování od Codexu (a = obecné, b = navíc TOURER, s = Škoda). */
+function jeCombi_(pravidlo, slug, oznaceni, karoserie) {
+  function norm(x) { return String(x || '').trim().toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
+  var body = norm(karoserie), name = norm(oznaceni), model = String(slug).split('--')[1] || '';
+  if (pravidlo === 's') {
+    if (/^(SEDAN|LIFTBACK|HATCHBACK|KABRIOLET|KUPE)$/.test(body)) return false;
+    return /^(KOMBI|COMBI|AC)$/.test(body) || /(^|\s)[CK]OMBI\b/.test(name) || /-[ck]ombi$/.test(model);
+  }
+  body = body.replace(/[-_]+/g, ' '); name = name.replace(/[-_]+/g, ' ');
+  var modelN = norm(model).replace(/[-_]+/g, ' ');
+  if (/\b(SEDAN|LIFTBACK|HATCHBACK|KABRIOLET|CABRIOLET|KUPE|COUPE|SUV|MPV|PICK UP|CC|SPORTSVAN|PLUS|C MAX)\b/.test(body + ' ' + name)) return false;
+  var tag = pravidlo === 'b'
+    ? /\b(KOMBI|COMBI|SW|VARIANT|AVANT|TURNIER|GRANDTOUR|GRAND TOUR|BREAK|MCV|CARAVAN|TOURER|SPORTS TOURER|SPORTSWAGON|TOURING|CW|VARIO|ESTATE)\b/
+    : /\b(KOMBI|COMBI|SW|VARIANT|AVANT|TURNIER|GRANDTOUR|GRAND TOUR|BREAK|MCV|CARAVAN|SPORTS TOURER|SPORTSWAGON|TOURING|CW|VARIO|ESTATE)\b/;
+  return body === 'AC' || tag.test(body + ' ' + name + ' ' + modelN) || (slug.indexOf('seat--leon-') === 0 && /\bST\b/.test(name));
+}
+
+/**
+ * Vybere soubor obrázku: klíč podle slugu (combi, když to karoserie/název říká), pak facelift
+ * podle roku 1. registrace. Přednost má správná barva: facelift v barvě vozu, jinak základní
+ * obrázek v barvě vozu, jinak facelift (zatím jen šedé), jinak modrá. Vrací [soubor, čistý název].
+ */
+function vyberObrazekVozu_(m, slug, barva) {
+  var klic = m.z[slug], model = String(slug).split('--')[1] || '';
+  if (klic === 'skoda--fabia-i' && (model === 'fabia-i-sedan' || String(stav.karoserie).trim().toUpperCase() === 'SEDAN')) klic = 'skoda--fabia-i--sedan';
+  if (klic === 'skoda--rapid-2012' && (model === 'rapid-spaceback' || /\bSPACEBACK\b/i.test(stav.model))) klic = 'skoda--rapid-spaceback';
+  var c = m.c[slug];
+  if (c && m.b[c[0]] && jeCombi_(c[1], slug, stav.model, stav.karoserie)) klic = c[0];
+  if (!klic || !m.b[klic]) return null;
+  var nazev = m.n[klic.replace(/--(combi|sedan)$/, '')] || m.n[klic] || '';
+  var fl = null, rok = /(?:^|\D)((?:19|20)\d{2})(?=\D|$)/.exec(String(stav.rokRegistrace || ''));
+  if (rok && m.f[klic]) {
+    m.f[klic].some(function(v) { if (Number(rok[1]) >= v[0]) { fl = v[1]; return true; } return false; });
+    if (!fl) fl = m.p[klic] || null;
+    if (fl && !m.b[fl]) fl = null;
+  }
+  function ma(k, b) { return k && m.b[k] && m.b[k].indexOf(b) >= 0; }
+  var k = ma(fl, barva) ? fl : ma(klic, barva) ? klic : fl || klic;
+  var b = m.b[k].indexOf(barva) >= 0 ? barva : m.b[k].indexOf('modra') >= 0 ? 'modra' : m.b[k][0];
+  return ['auta/' + k.split('--')[0] + '/' + k + '--' + b + '.webp', nazev];
+}
+
+async function nastavObrazekVozu(slug) {
+  slug = String(slug || '');
+  var vin = stav.vin, m = await mapaObrazku_(slug.split('--')[0]);
+  if (!m || stav.vin !== vin) return;
+  var vyber = vyberObrazekVozu_(m, slug, souborBarvyVozu_(stav.barva));
+  if (!vyber) return;
+  var cistyModel = vyber[1];
   var img = document.getElementById('autoObrazekImg');
-  var barva = souborBarvyVozu_(stav.barva);
   img.onload = function() { img.classList.add('nacteno'); };
-  img.onerror = function() {
-    if (barva !== 'modra') { barva = 'modra'; img.src = slozka + '/modra.webp'; }
-    else skryjObrazekVozu();
-  };
-  img.src = slozka + '/' + barva + '.webp';
+  img.onerror = function() { skryjObrazekVozu(); };
+  img.src = vyber[0];
   document.getElementById('autoObrazek').hidden = false;
   if (cistyModel) nastavNazevVozu_(cistyModel);
   document.getElementById('cardAuto').classList.add('s-obrazkem');
