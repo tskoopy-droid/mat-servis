@@ -165,9 +165,9 @@ window.GAS_NACTENO.then(odesliMereniOleje);
   .step-item{display:flex;align-items:center;flex-shrink:0;}
   /* Hlavička karty vozu: vlevo ilustrační obrázek (když je), vpravo malá značka s logem
      a pod ní velké obchodní označení z registru. */
-  .auto-hlavicka{display:flex;align-items:center;gap:12px;margin-bottom:10px;}
+  .auto-hlavicka{display:flex;align-items:center;gap:8px;margin-bottom:10px;}
   .auto-obrazek{flex:0 0 46%;aspect-ratio:3/2;}
-  .auto-obrazek img{display:block;width:100%;height:100%;object-fit:contain;opacity:0;transition:opacity .25s;}
+  .auto-obrazek img{display:block;width:100%;height:100%;object-fit:contain;object-position:right center;opacity:0;transition:opacity .25s;}
   .auto-obrazek img.nacteno{opacity:1;}
   .auto-nazev{flex:1;min-width:0;}
   /* Písmo značky je velké jako logo (24 px); dlouhou značku zmenší prizpusobZnacku_() až na 13 px.
