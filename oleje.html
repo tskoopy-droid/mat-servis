@@ -165,16 +165,18 @@ window.GAS_NACTENO.then(odesliMereniOleje);
   .step-item{display:flex;align-items:center;flex-shrink:0;}
   /* Hlavička karty vozu: vlevo ilustrační obrázek (když je), vpravo malá značka s logem
      a pod ní velké obchodní označení z registru. */
-  .auto-hlavicka{display:flex;align-items:center;gap:16px;margin-bottom:10px;}
-  .auto-obrazek{flex:0 0 50%;aspect-ratio:3/2;}
+  .auto-hlavicka{display:flex;align-items:center;gap:12px;margin-bottom:10px;}
+  .auto-obrazek{flex:0 0 46%;aspect-ratio:3/2;}
   .auto-obrazek img{display:block;width:100%;height:100%;object-fit:contain;opacity:0;transition:opacity .25s;}
   .auto-obrazek img.nacteno{opacity:1;}
   .auto-nazev{flex:1;min-width:0;}
-  .auto-znacka-radek{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:700;
-    line-height:1.2;color:var(--text);}
-  .auto-znacka-radek span{min-width:0;overflow-wrap:anywhere;}
+  /* Písmo značky je velké jako logo (24 px); dlouhou značku zmenší prizpusobZnacku_() až na 13 px.
+     Obchodní označení je menší, ať se vejde. */
+  .auto-znacka-radek{display:flex;align-items:center;gap:6px;font-size:22px;font-weight:800;
+    line-height:24px;color:var(--text);}
+  .auto-znacka-radek span{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
   .auto-logo{width:24px;height:24px;object-fit:contain;flex-shrink:0;}
-  .auto-model{margin-top:3px;font-size:clamp(17px,5vw,22px);font-weight:750;line-height:1.15;
+  .auto-model{margin-top:6px;font-size:clamp(14px,4.2vw,17px);font-weight:700;line-height:1.2;
     color:var(--text);min-width:0;overflow-wrap:anywhere;}
   #autoTable td:last-child{text-align:right;}
   /* Cena je vždy o řádek níž a zarovnaná doprava — pod názvem
@@ -1052,6 +1054,7 @@ function zobrazAuto() {
   document.getElementById('autoTable').innerHTML = html;
   document.getElementById('cardAuto').classList.remove('hidden');
   document.getElementById('cardVin').classList.add('hidden');
+  prizpusobZnacku_();
   updateSteps(1);
   try { if (typeof gtag === 'function') gtag('event', 'rezervace_krok_vin'); } catch (x) {}
 }
@@ -1915,10 +1918,26 @@ function nastavNazevVozu_(model) {
   if (zn && norm(md).indexOf(norm(zn) + ' ') === 0) md = md.slice(zn.length).trim();
   document.getElementById('autoZnacka').textContent = zn;
   document.getElementById('autoModel').textContent = md || 'Vaše vozidlo';
+  prizpusobZnacku_();
 }
+
+/** Značka v jednom řádku: od 22 px dolů, dokud se nevejde vedle loga (nejméně 13 px). */
+function prizpusobZnacku_() {
+  var el = document.getElementById('autoZnacka');
+  if (!el || !el.clientWidth) return;
+  var logo = document.getElementById('autoLogo');
+  var volno = el.parentNode.clientWidth - (logo && logo.offsetWidth ? logo.offsetWidth + 6 : 0);
+  for (var v = 22; v >= 13; v--) {
+    el.parentNode.style.fontSize = v + 'px';
+    if (el.scrollWidth + 2 <= volno) break;   // rezerva na zaokrouhlení, jinak „…“
+  }
+}
+window.addEventListener('resize', prizpusobZnacku_);
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(prizpusobZnacku_);
 
 function skryjObrazekVozu() {
   document.getElementById('cardAuto').classList.remove('s-obrazkem');
+  prizpusobZnacku_();
   document.getElementById('autoObrazek').hidden = true;
   var img = document.getElementById('autoObrazekImg');
   img.onload = img.onerror = null;
@@ -1988,8 +2007,10 @@ async function nastavObrazekVozu(slug) {
   img.onload = function() { img.classList.add('nacteno'); };
   img.onerror = function() { skryjObrazekVozu(); };
   img.src = vyber;
+  if (img.complete && img.naturalWidth) img.classList.add('nacteno');   // z mezipaměti
   document.getElementById('autoObrazek').hidden = false;
   document.getElementById('cardAuto').classList.add('s-obrazkem');
+  prizpusobZnacku_();
 }
 
 
