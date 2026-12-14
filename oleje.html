@@ -1947,9 +1947,11 @@ function skryjObrazekVozu() {
 
 /** Mapy obrázků po značkách (auta/mapa/<značka>.json, generuje do_webu_vse.py), načtené jednou. */
 var MAPY_OBRAZKU_ = {};
+/** Kde jsou obrázky a mapy; testovací stránka mimo web si ho nastaví na GitHub větve obrazky-aut. */
+var AUTA_URL = window.AUTA_URL || 'auta/';
 function mapaObrazku_(znacka) {
   if (!MAPY_OBRAZKU_[znacka]) {
-    MAPY_OBRAZKU_[znacka] = fetch('auta/mapa/' + znacka + '.json')
+    MAPY_OBRAZKU_[znacka] = fetch(AUTA_URL + 'mapa/' + znacka + '.json')
       .then(function(r) { if (!r.ok) throw new Error(r.status); return r.json(); })
       .catch(function() { delete MAPY_OBRAZKU_[znacka]; return null; });
   }
@@ -1994,7 +1996,7 @@ function vyberObrazekVozu_(m, slug, barva) {
   function ma(k, b) { return k && m.b[k] && m.b[k].indexOf(b) >= 0; }
   var k = ma(fl, barva) ? fl : ma(klic, barva) ? klic : fl || klic;
   var b = m.b[k].indexOf(barva) >= 0 ? barva : m.b[k].indexOf('modra') >= 0 ? 'modra' : m.b[k][0];
-  return 'auta/' + k.split('--')[0] + '/' + k + '--' + b + '.webp';
+  return AUTA_URL + k.split('--')[0] + '/' + k + '--' + b + '.webp';
 }
 
 async function nastavObrazekVozu(slug) {
