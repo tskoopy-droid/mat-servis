@@ -959,6 +959,8 @@ function nactiVin() {
 
   // Nacenění a vozidlo (STK) se spouští hned s VINem, ne až po registru — GAS si
   // údaje z registru načte sám, takže cena je hotová o dobu dotazu na VIN dřív (2026-12-09).
+  // Mapa obrázků se stahuje hned podle výrobce z VINu, ať je obrázek vidět dřív (2026-12-14).
+  if (znackaZVinu_(vin)) mapaObrazku_(znackaZVinu_(vin));
   var naceneniHned = gasJson(VIN_PROXY + '?vin=' + vin + '&action=naceneni&trvale=1', 'naceneni', vin);
   var vozidloHned = gasJson(VIN_PROXY + '?action=vozidlo&vin=' + vin, 'vozidlo', vin);
   // Castrol se spouští taky hned s VINem — rok registrace si GAS vezme z registru sám,
@@ -1007,6 +1009,7 @@ function nactiVin() {
       stav.naceneniPromise.then(prednactiFotkyOleju_);
 
       zobrazAuto();
+      odhadObrazekVozu_(vin);   // obrázek hned z registru (kód motoru + kW), nacenění ho jen potvrdí
 
       // Ilustrační obrázek vozu: model z párování v nacenění (slug), barva z registru.
       // Přijde-li nacenění až po přepnutí na jiný vůz, obrázek se nenastaví.
@@ -1941,6 +1944,7 @@ function skryjObrazekVozu() {
   document.getElementById('autoObrazek').hidden = true;
   var img = document.getElementById('autoObrazekImg');
   img.onload = img.onerror = null;
+  stav.obrazekOdhad = '';
   img.classList.remove('nacteno');
   img.removeAttribute('src');
 }
@@ -2003,9 +2007,57 @@ async function nastavObrazekVozu(slug) {
   slug = String(slug || '');
   var vin = stav.vin, m = await mapaObrazku_(slug.split('--')[0]);
   if (!m || stav.vin !== vin) return;
+  stav.obrazekPotvrzen = vin;   // odhad z registru už nic nepřepíše
   var vyber = vyberObrazekVozu_(m, slug, souborBarvyVozu_(stav.barva));
-  if (!vyber) return;
+  if (!vyber) { if (stav.obrazekOdhad) { stav.obrazekOdhad = ''; skryjObrazekVozu(); } return; }
+  ukazObrazekVozu_(vyber);
+}
+
+/** Výrobce podle prvních znaků VINu (WMI) → název mapy obrázků; jen kvůli dřívějšímu stažení mapy. */
+var WMI_ZNACKY_ = { TMB:'skoda', VSS:'seat', WVW:'vw', WV1:'vw', WV2:'vw', WV3:'vw', WAU:'audi', WUA:'audi',
+  TRU:'audi', WBA:'bmw', WBS:'bmw', WBX:'bmw', VF3:'peugeot', VR3:'peugeot', VF7:'citroen', VR7:'citroen',
+  VF1:'renault', VF6:'renault', UU1:'dacia', ZFA:'fiat', WF0:'ford', KMH:'hyundai', TMA:'hyundai',
+  KNA:'kia', KNE:'kia', U5Y:'kia', W0L:'opel', W0V:'opel', SB1:'toyota', JTD:'toyota', JTN:'toyota',
+  JTE:'toyota', VNK:'toyota', LSJ:'mg' };
+function znackaZVinu_(vin) { return WMI_ZNACKY_[String(vin || '').slice(0, 3).toUpperCase()] || ''; }
+/** Značka z registru (ŠKODA, VOLKSWAGEN, CITROËN…) → název mapy obrázků. */
+function znackaMapy_(znacka) {
+  var n = String(znacka || '').toLowerCase().normalize('NFD').replace(/[^a-z]/g, '');
+  if (n.indexOf('volkswagen') === 0 || n === 'vw') return 'vw';
+  return /^(audi|bmw|citroen|dacia|fiat|ford|hyundai|kia|mg|opel|peugeot|renault|seat|skoda|toyota)$/.test(n) ? n : '';
+}
+
+/**
+ * Odhad obrázku hned z registru, bez čekání na nacenění (~3 s dřív): rejstřík m.m
+ * „KÓD|kW“ → vozy z párování, zúžený podle modelu a roku 1. registrace. Ukáže se jen,
+ * když všem zbylým vozům vychází stejný obrázek; nacenění ho pak potvrdí nebo vymění.
+ */
+async function odhadObrazekVozu_(vin) {
+  var zn = znackaMapy_(stav.znacka);
+  if (!zn) return;
+  var m = await mapaObrazku_(zn);
+  if (!m || !m.m || stav.vin !== vin || stav.obrazekPotvrzen === vin) return;
+  var kw = parseInt(stav.vykon, 10), kod = String(stav.kodMotoruRegistr || '').toUpperCase().split(/[\s,;\/]+/)[0];
+  if (!kw || !kod) return;
+  var vozy = null;
+  [kod, kod.slice(0, 4), kod.slice(0, 3)].some(function(k) { return (vozy = m.m[k + '|' + kw]); });
+  if (!vozy) return;
+  function zuz(f) { var x = vozy.filter(f); if (x.length) vozy = x; }
+  var slovo = String(stav.model || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').split(/\s+/)[0].replace(/[^a-z0-9]/g, '');
+  if (slovo) zuz(function(v) { return (v[0].split('--')[1] || '').replace(/[^a-z0-9]/g, '').indexOf(slovo) >= 0; });
+  var rok = Number((/(?:19|20)\d{2}/.exec(String(stav.rokRegistrace || '')) || [0])[0]);
+  if (rok) zuz(function(v) { return v[1] <= rok && rok <= v[2] + 1; });
+  var barva = souborBarvyVozu_(stav.barva), cesty = {};
+  vozy.forEach(function(v) { cesty[vyberObrazekVozu_(m, v[0], barva)] = 1; });
+  var k = Object.keys(cesty);
+  if (k.length !== 1 || k[0] === 'null') return;
+  stav.obrazekOdhad = k[0];
+  ukazObrazekVozu_(k[0]);
+}
+
+function ukazObrazekVozu_(vyber) {
   var img = document.getElementById('autoObrazekImg');
+  if (img.getAttribute('src') === vyber) return;   // odhad z registru sedí, nic se nemění
   img.onload = function() { img.classList.add('nacteno'); };
   img.onerror = function() { skryjObrazekVozu(); };
   img.src = vyber;
