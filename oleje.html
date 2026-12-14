@@ -163,34 +163,20 @@ window.GAS_NACTENO.then(odesliMereniOleje);
     background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='14' viewBox='0 0 18 14'%3E%3Cg fill='%23ffffff'%3E%3Cpath d='M1 1h6l5 5.2H6z'/%3E%3Cpath d='M6 7.8h6L7 13H1z'/%3E%3C/g%3E%3C/svg%3E") 0 0/18px 14px repeat-x, var(--blue);
     border-radius:0 7px 7px 0;}
   .step-item{display:flex;align-items:center;flex-shrink:0;}
-  .auto-hlavicka{display:flex;align-items:center;gap:10px;margin-bottom:6px;}
-  .auto-logo{height:28px;max-width:74px;width:auto;object-fit:contain;
-    object-position:left center;flex-shrink:0;}
-  .auto-nazev{display:flex;align-items:center;gap:10px;min-width:0;}
-  /* Ilustrační obrázek vozu (auta/<značka>/<model>/<barva>.webp, 16:9, průhledné pozadí).
-     Bez obrázku zůstane karta jako dřív: logo a název v řádku. */
-  .auto-obrazek{flex:0 0 46%;aspect-ratio:16/9;}
+  /* Hlavička karty vozu: vlevo ilustrační obrázek (když je), vpravo malá značka s logem
+     a pod ní velké obchodní označení z registru. */
+  .auto-hlavicka{display:flex;align-items:center;gap:16px;margin-bottom:10px;}
+  .auto-obrazek{flex:0 0 50%;aspect-ratio:3/2;}
   .auto-obrazek img{display:block;width:100%;height:100%;object-fit:contain;opacity:0;transition:opacity .25s;}
   .auto-obrazek img.nacteno{opacity:1;}
-  /* S obrázkem: obrázek vlevo, vpravo logo v kroužku a „ZNAČKA MODEL“ v jednom řádku.
-     Když se nevejde (.rozdeleny): logo + značka, pod tím model. Značka i model mají vždy
-     stejné písmo; podle místa 19, 17 nebo 15 px (.p17, .p15) – viz prizpusobNazevVozu_(). */
-  .s-obrazkem .auto-hlavicka{gap:16px;margin-bottom:10px;}
-  .s-obrazkem .auto-obrazek{flex-basis:50%;}
-  .s-obrazkem .auto-nazev{flex:1;min-width:0;gap:8px;}
-  .s-obrazkem .auto-logo{width:32px;height:32px;max-width:none;padding:5px;box-sizing:border-box;
-    border:1.5px solid var(--border);border-radius:50%;background:#fff;object-position:center;}
-  .s-obrazkem .auto-nazev .section-title{flex:1;min-width:0;margin-bottom:0;font-size:19px;line-height:1.2;
-    white-space:nowrap;}
-  .s-obrazkem .auto-nazev.p17 .section-title{font-size:17px;}
-  .s-obrazkem .auto-nazev.p15 .section-title{font-size:15px;}
-  .s-obrazkem .auto-nazev.rozdeleny{display:grid;grid-template-columns:auto 1fr;
-    grid-template-areas:"logo znacka" "model model";align-items:center;column-gap:8px;row-gap:4px;}
-  .s-obrazkem .auto-nazev.rozdeleny .auto-logo{grid-area:logo;}
-  .s-obrazkem .auto-nazev.rozdeleny .section-title{display:contents;}
-  .s-obrazkem .auto-nazev.rozdeleny .auto-znacka{grid-area:znacka;min-width:0;white-space:nowrap;}
-  .s-obrazkem .auto-nazev.rozdeleny .auto-model{grid-area:model;min-width:0;white-space:normal;}
-  .s-obrazkem .auto-nazev.rozdeleny.p15 .auto-model{overflow-wrap:anywhere;}
+  .auto-nazev{flex:1;min-width:0;}
+  .auto-znacka-radek{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:700;
+    line-height:1.2;color:var(--text);}
+  .auto-znacka-radek span{min-width:0;overflow-wrap:anywhere;}
+  .auto-logo{width:24px;height:24px;object-fit:contain;flex-shrink:0;}
+  .auto-model{margin-top:3px;font-size:clamp(17px,5vw,22px);font-weight:750;line-height:1.15;
+    color:var(--text);min-width:0;overflow-wrap:anywhere;}
+  #autoTable td:last-child{text-align:right;}
   /* Cena je vždy o řádek níž a zarovnaná doprava — pod názvem
      a značkou, ne vedle nich. */
   .sluzba-item{flex-direction:column;align-items:stretch;}
@@ -501,9 +487,9 @@ window.GAS_NACTENO.then(odesliMereniOleje);
         <img id="autoObrazekImg" alt="" decoding="async">
       </div>
       <div class="auto-nazev">
-        <img class="auto-logo" id="autoLogo" alt="" style="display:none;"
-          onerror="this.style.display='none'">
-        <div class="section-title" id="autoTitle">Vaše vozidlo</div>
+        <div class="auto-znacka-radek"><span id="autoZnacka"></span><img class="auto-logo" id="autoLogo"
+          alt="" style="display:none;" onerror="this.style.display='none'"></div>
+        <div class="auto-model" id="autoModel">Vaše vozidlo</div>
       </div>
     </div>
     <table class="info-table" id="autoTable"></table>
@@ -1045,15 +1031,17 @@ function nactiVin() {
  * na to, co má zákazník v TP.
  */
 function zobrazAuto() {
-  nastavNazevVozu_(stav.model);   // celé obchodní označení; s obrázkem se nahradí čistým modelem
+  nastavNazevVozu_(stav.model);
   nastavLogoVozu(stav.znacka);
   skryjObrazekVozu();   // obrázek doplní nastavObrazekVozu(), až přijde nacenění
+  // Značka i obchodní označení jsou v hlavičce, v tabulce už nejsou.
+  var objemMotoru = Math.round(Number(String(stav.objem || '').replace(/(?:cm[³3]|ccm)$/i, '')
+    .replace(/\s/g, '').replace(',', '.')) || 0);
   var rows = [
-    ['Tovární značka', stav.znacka],
-    ['Obchodní označení', stav.model],
     ['Rok 1. registrace', stav.rokRegistrace],
     ['Kód motoru', stav.kodMotoru],
     ['Max. výkon', stav.vykon + ' kW'],
+    ['Objem motoru', objemMotoru > 0 ? objemMotoru.toLocaleString('cs-CZ') + ' cm³' : ''],
   ];
   var html = '';
   rows.forEach(function(r) {
@@ -1906,7 +1894,7 @@ function nastavLogoVozu(znacka) {
  * Model = spárovaný vůz z nacenění (slug „znacka--model--motor“; které vozy mají
  * obrázek, říká auta/mapa/<značka>.json), barva = barva z registru (stav.barva).
  * Barva, kterou registr nevrátí nebo pro ni obrázek chybí, se ukáže modrá.
- * Vůz bez obrázku má kartu přesně jako dřív (logo a název, bez řádku s barvou).
+ * Vůz bez obrázku má kartu bez obrázku (jen značka, logo a název).
  */
 var BARVY_VOZU = ['bila', 'cerna', 'seda', 'modra', 'cervena', 'zelena', 'hneda', 'zluta', 'oranzova', 'fialova'];
 
@@ -1917,43 +1905,20 @@ function souborBarvyVozu_(barva) {
   return BARVY_VOZU.indexOf(b) >= 0 ? b : 'modra';
 }
 
-/** „MODRÁ“ -> „Modrá“, „ŠEDÁ-METAL“ -> „Šedá metalíza“; prázdná a „NEUVEDENÁ V SEZNAMU“ -> '' (řádek se nezobrazí). */
-function barvaHezky_(barva) {
-  var b = String(barva || '').trim();
-  if (!b || /NEUVEDEN/i.test(b)) return '';
-  b = b.toLowerCase().replace(/-metal(\b|$)/, ' metalíza').replace(/\s*-\s*/g, ' ');
-  return b.charAt(0).toUpperCase() + b.slice(1);
-}
-
 /**
- * Nadpis karty: značka + model. Bez obrázku celé obchodní označení z registru (jako dřív),
- * s obrázkem jen čistý model z mapy obrázků (HS, FABIA) – celé označení je v tabulce.
- * Značka a model jsou zvlášť, aby se u dlouhého názvu daly dát pod sebe.
+ * Hlavička karty: malá značka (s logem) a pod ní velké obchodní označení z registru.
+ * Registr u některých značek vrací označení i se značkou („MG ZS“) – značka se z něj odebere.
  */
 function nastavNazevVozu_(model) {
-  var zn = String(stav.znacka || '').trim(), md = String(model || '').trim();
-  // Registr u některých značek vrací model i se značkou („MG ZS“) – v nadpisu by byla dvakrát.
-  if (zn && md.toUpperCase().indexOf(zn.toUpperCase() + ' ') === 0) md = md.slice(zn.length + 1).trim();
-  else if (zn && md.toUpperCase().indexOf(zn.toUpperCase()) === 0) zn = '';   // „MG3“ značku už obsahuje
-  var titul = document.getElementById('autoTitle');
-  titul.textContent = '';
-  [['auto-znacka', zn], ['auto-model', md]].forEach(function(c) {
-    if (!c[1]) return;
-    if (titul.childNodes.length) titul.appendChild(document.createTextNode(' '));
-    var s = document.createElement('span');
-    s.className = c[0];
-    s.textContent = c[1];
-    titul.appendChild(s);
-  });
+  var zn = String(stav.znacka || '').trim().normalize('NFC'), md = String(model || '').trim().normalize('NFC');
+  function norm(x) { return x.toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
+  if (zn && norm(md).indexOf(norm(zn) + ' ') === 0) md = md.slice(zn.length).trim();
+  document.getElementById('autoZnacka').textContent = zn;
+  document.getElementById('autoModel').textContent = md || 'Vaše vozidlo';
 }
 
 function skryjObrazekVozu() {
-  var radek = document.getElementById('autoRadekBarva');
-  if (radek) radek.remove();
-  var karta = document.getElementById('cardAuto');
-  if (karta.classList.contains('s-obrazkem')) nastavNazevVozu_(stav.model);   // zpět celý název
-  karta.classList.remove('s-obrazkem');
-  prizpusobNazevVozu_();
+  document.getElementById('cardAuto').classList.remove('s-obrazkem');
   document.getElementById('autoObrazek').hidden = true;
   var img = document.getElementById('autoObrazekImg');
   img.onload = img.onerror = null;
@@ -1992,7 +1957,7 @@ function jeCombi_(pravidlo, slug, oznaceni, karoserie) {
 /**
  * Vybere soubor obrázku: klíč podle slugu (combi, když to karoserie/název říká), pak facelift
  * podle roku 1. registrace. Přednost má správná barva: facelift v barvě vozu, jinak základní
- * obrázek v barvě vozu, jinak facelift (zatím jen šedé), jinak modrá. Vrací [soubor, čistý název].
+ * obrázek v barvě vozu, jinak facelift (zatím jen šedé), jinak modrá. Vrací cestu k souboru.
  */
 function vyberObrazekVozu_(m, slug, barva) {
   var klic = m.z[slug], model = String(slug).split('--')[1] || '';
@@ -2001,7 +1966,6 @@ function vyberObrazekVozu_(m, slug, barva) {
   var c = m.c[slug];
   if (c && m.b[c[0]] && jeCombi_(c[1], slug, stav.model, stav.karoserie)) klic = c[0];
   if (!klic || !m.b[klic]) return null;
-  var nazev = m.n[klic.replace(/--(combi|sedan)$/, '')] || m.n[klic] || '';
   var fl = null, rok = /(?:^|\D)((?:19|20)\d{2})(?=\D|$)/.exec(String(stav.rokRegistrace || ''));
   if (rok && m.f[klic]) {
     m.f[klic].some(function(v) { if (Number(rok[1]) >= v[0]) { fl = v[1]; return true; } return false; });
@@ -2011,7 +1975,7 @@ function vyberObrazekVozu_(m, slug, barva) {
   function ma(k, b) { return k && m.b[k] && m.b[k].indexOf(b) >= 0; }
   var k = ma(fl, barva) ? fl : ma(klic, barva) ? klic : fl || klic;
   var b = m.b[k].indexOf(barva) >= 0 ? barva : m.b[k].indexOf('modra') >= 0 ? 'modra' : m.b[k][0];
-  return ['auta/' + k.split('--')[0] + '/' + k + '--' + b + '.webp', nazev];
+  return 'auta/' + k.split('--')[0] + '/' + k + '--' + b + '.webp';
 }
 
 async function nastavObrazekVozu(slug) {
@@ -2020,56 +1984,14 @@ async function nastavObrazekVozu(slug) {
   if (!m || stav.vin !== vin) return;
   var vyber = vyberObrazekVozu_(m, slug, souborBarvyVozu_(stav.barva));
   if (!vyber) return;
-  var cistyModel = vyber[1];
   var img = document.getElementById('autoObrazekImg');
   img.onload = function() { img.classList.add('nacteno'); };
   img.onerror = function() { skryjObrazekVozu(); };
-  img.src = vyber[0];
+  img.src = vyber;
   document.getElementById('autoObrazek').hidden = false;
-  if (cistyModel) nastavNazevVozu_(cistyModel);
   document.getElementById('cardAuto').classList.add('s-obrazkem');
-  prizpusobNazevVozu_();
-  // Verze s obrázkem (v2) má navíc řádek s barvou z TP; karta bez obrázku zůstává jako dřív.
-  var hezky = barvaHezky_(stav.barva), tab = document.getElementById('autoTable');
-  if (hezky && !document.getElementById('autoRadekBarva')) {
-    var tr = document.createElement('tr');
-    tr.id = 'autoRadekBarva';
-    tr.innerHTML = '<td>Barva (z TP)</td><td></td>';
-    tr.lastChild.textContent = hezky;
-    (tab.tBodies[0] || tab).appendChild(tr);
-  }
 }
 
-/**
- * Hlavička s obrázkem: „ZNAČKA MODEL“ v jednom řádku vedle loga, když se vejde (19, pak 17 px).
- * Jinak logo + značka v prvním řádku a model ve druhém (19, 17, pak 15 px; model nejvýš
- * na dva řádky). Značka i model mají vždy stejné písmo. Měří se skutečná šířka.
- */
-function prizpusobNazevVozu_() {
-  var nazev = document.querySelector('#cardAuto .auto-nazev'), t = document.getElementById('autoTitle');
-  if (!nazev || !t) return;
-  nazev.classList.remove('rozdeleny', 'p17', 'p15');
-  if (!document.getElementById('cardAuto').classList.contains('s-obrazkem') || !t.clientWidth) return;
-  function pretece(el) { return el.scrollWidth > el.clientWidth + 1; }
-  function velikost(v) { nazev.classList.remove('p17', 'p15'); if (v) nazev.classList.add(v); }
-  // 1) jeden řádek
-  if (!pretece(t)) return;
-  velikost('p17');
-  if (!pretece(t)) return;
-  // 2) značka nad modelem
-  var zn = t.querySelector('.auto-znacka'), md = t.querySelector('.auto-model');
-  nazev.classList.add('rozdeleny');
-  var velikosti = ['', 'p17', 'p15'];
-  for (var i = 0; i < velikosti.length; i++) {
-    velikost(velikosti[i]);
-    var radek = md ? (parseFloat(getComputedStyle(md).lineHeight) || 20) : 0;
-    var znOk = !zn || !pretece(zn);
-    var mdOk = !md || (!pretece(md) && md.scrollHeight <= radek * 2 + 2);
-    if (znOk && mdOk) return;
-  }
-}
-window.addEventListener('resize', prizpusobNazevVozu_);
-if (document.fonts && document.fonts.ready) document.fonts.ready.then(prizpusobNazevVozu_);   // Inter mění šířku písma
 
 /** Logo Castrolu v hlášce o načítání se nenačetlo — nastoupí text. */
 function loadingLogoChybi(img) {
