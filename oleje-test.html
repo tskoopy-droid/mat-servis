@@ -1094,7 +1094,7 @@ function nactiCenik() {
         stav.nabidka = nab;
         // Castroly z katalogu (fotka, popis, id) pro doporučený olej z Castrol API
         stav.castrolKatalog = (x.nab && x.nab.castrolKatalog) || [];
-        // Oleje, které dodavatel nemá skladem (ceník, skladem = NE) – neukážou se ani z Castrol API
+        // Oleje, které Pegas nemá skladem (ceník v Sheets, sloupec skladem = NE) – neukážou se ani z Castrol API
         stav.vyprodano = ((x.nab && x.nab.vyprodano) || []).map(klicOleje_);
         // Vlastní sklad (list oleje_sklad): klíč oleje -> { nazev (řádek skladu), volne (litry) }
         stav.nasSklad = {};
@@ -1196,7 +1196,7 @@ function zobrazKategorieOleje(data) {
     }
     return kopie;
   });
-  // Nedostupný (dodavatel nemá skladem a u nás není dost na náplň) se nabízí dál, jen „na objednávku“:
+  // Nedostupný (Pegas nemá skladem a u nás není dost na náplň) se nabízí dál, jen „na objednávku“:
   // zákazník nic nevidí, kalendář začne až za OBJEDNAVKA_MIN_DNI pracovních dní.
   standardOleje.forEach(function(o) { o.naObjednavku = !olejDostupny_(o.nazev); });
   var llOleje = [];
@@ -1509,8 +1509,8 @@ function klicOleje_(n) {
 
 /** Doporučený olej první (Castrol z API, jinak z nabídky), pak nejvýš 5 dalších z nabídky bez duplicit. */
 /**
- * Dostupnost oleje: skladem u nás (volné litry >= náplň) NEBO skladem u dodavatele.
- * Dodavatel: pegasSkladem z nabídky (false = není), jinak podle seznamu vyprodaných;
+ * Dostupnost oleje: skladem u nás (volné litry >= náplň) NEBO skladem na Pegasu.
+ * Pegas: pegasSkladem z nabídky (false = není), jinak podle seznamu vyprodaných;
  * stav starší než 2 dny posílá GAS jako neznámý -> olej je dostupný.
  */
 function skladZaznam_(nazev) {
@@ -1523,7 +1523,7 @@ function olejDostupny_(nazev, pegasSkladem) {
   return (stav.vyprodano || []).indexOf(klicOleje_(nazev)) < 0;
 }
 
-/** Pořadí pro doporučení: nejdřív skladem (u dodavatele nebo u nás), pak podle priority z ceníku. */
+/** Pořadí pro doporučení: nejdřív skladem (Pegas nebo u nás), pak podle priority z ceníku. */
 function porovnejDoporuceni_(a, b) {
   return ((a.naObjednavku ? 1 : 0) - (b.naObjednavku ? 1 : 0)) || ((a.priorita || 999) - (b.priorita || 999));
 }
@@ -2240,7 +2240,7 @@ var calState = { month: new Date().getMonth(), year: new Date().getFullYear(), s
 // nebo zobrazil hlášku bez šipek (slepá ulička).
 var calAutoSkipHotovo = false;
 
-var OBJEDNAVKA_MIN_DNI = 5;   // olej na objednávku (dodavatel nemá skladem, u nás není) -> nejdřív za 5 pracovních dní
+var OBJEDNAVKA_MIN_DNI = 5;   // olej na objednávku (Pegas nemá skladem, u nás není) -> nejdřív za 5 pracovních dní
 function minDniRezervace_() {
   var minDni = (stav.cenik && stav.cenik.minDniRezervace) ? stav.cenik.minDniRezervace : 3;
   if (stav.olejVybrany && stav.olejVybrany.naObjednavku) minDni = Math.max(minDni, OBJEDNAVKA_MIN_DNI);
@@ -2515,7 +2515,7 @@ function odeslat() {
     kodMotoruRegistr:stav.kodMotoruRegistr||stav.kodMotoru||'',
     castrolVarianty:stav.castrolVarianty||[],
     olejVybrany:stav.olejVybrany?stav.olejVybrany.nazev:'',
-    olejId:stav.olejVybrany&&stav.olejVybrany.id||'',   // id z oleje_katalog.json -> objednávka balení
+    olejId:stav.olejVybrany&&stav.olejVybrany.id||'',   // id z oleje_katalog.json -> objednávka balení v Pegasu
     datum:stav.selDate, cas:stav.selTime, polozky:polozky, cenaCelkem:stav.cenaCelkem,
     slevovy_kod:stav.slevovyKod||'',
     // Olej z vlastního skladu -> GAS zapíše rezervaci litrů do oleje_vydej (oleje_sklad.gs)
