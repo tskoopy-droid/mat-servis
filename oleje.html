@@ -163,19 +163,27 @@ window.GAS_NACTENO.then(odesliMereniOleje);
     background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='14' viewBox='0 0 18 14'%3E%3Cg fill='%23ffffff'%3E%3Cpath d='M1 1h6l5 5.2H6z'/%3E%3Cpath d='M6 7.8h6L7 13H1z'/%3E%3C/g%3E%3C/svg%3E") 0 0/18px 14px repeat-x, var(--blue);
     border-radius:0 7px 7px 0;}
   .step-item{display:flex;align-items:center;flex-shrink:0;}
-  /* Hlavička karty vozu: vlevo ilustrační obrázek (když je), vpravo malá značka s logem
-     a pod ní velké obchodní označení z registru. */
-  .auto-hlavicka{display:flex;align-items:center;gap:12px;margin-bottom:10px;}
-  .auto-obrazek{flex:0 0 46%;aspect-ratio:3/2;}
-  .auto-obrazek img{display:block;width:100%;height:100%;object-fit:contain;opacity:0;transition:opacity .25s;}
+  /* Hlavička karty vozu: vlevo malé auto (obrázky oříznuté těsně na auto, takže lícuje s levým
+     okrajem tabulky), hned za ním značka a pod ní obchodní označení z registru. */
+  .auto-hlavicka{display:flex;align-items:center;gap:14px;margin-bottom:10px;}
+  .auto-obrazek{flex:0 0 40%;}
+  /* Původní hlavička bez obrázku (logo + název, jako na ostré stránce). */
+  .auto-puvodni{display:flex;align-items:center;gap:10px;margin-bottom:6px;}
+  .auto-logo{height:28px;max-width:74px;width:auto;object-fit:contain;object-position:left center;flex-shrink:0;}
+  /* Načítání vozu: logo značky pulzuje, dokud není karta hotová. */
+  .vuz-nacitani{display:flex;flex-direction:column;align-items:center;gap:14px;padding:30px 0 22px;}
+  #nacLogoVozu{width:76px;height:76px;object-fit:contain;animation:logoPulz 2.2s ease-in-out infinite;}
+  #nacKolecko{width:40px;height:40px;stroke:var(--blue);fill:none;stroke-width:2.5;stroke-linecap:round;animation:vinSpin .8s linear infinite;}
+  .vuz-nac-text{font-size:14px;color:var(--text-muted);}
+  @keyframes logoPulz{0%,100%{transform:scale(.97);opacity:.7}50%{transform:scale(1);opacity:1}}
+  .auto-obrazek img{display:block;width:100%;height:auto;opacity:0;transition:opacity .25s;}
   .auto-obrazek img.nacteno{opacity:1;}
-  .auto-nazev{flex:1;min-width:0;}
+  .auto-nazev{flex:1;min-width:0;text-align:right;}   /* značka a model vpravo, lícují s hodnotami tabulky */
   /* Písmo značky je velké jako logo (24 px); dlouhou značku zmenší prizpusobZnacku_() až na 13 px.
      Obchodní označení je menší, ať se vejde. */
-  .auto-znacka-radek{display:flex;align-items:center;gap:6px;font-size:22px;font-weight:800;
+  .auto-znacka-radek{display:flex;align-items:center;justify-content:flex-end;gap:6px;font-size:22px;font-weight:800;
     line-height:24px;color:var(--text);}
   .auto-znacka-radek span{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-  .auto-logo{width:24px;height:24px;object-fit:contain;flex-shrink:0;}
   .auto-model{margin-top:6px;font-size:clamp(14px,4.2vw,17px);font-weight:700;line-height:1.2;
     color:var(--text);min-width:0;overflow-wrap:anywhere;}
   #autoTable td:last-child{text-align:right;}
@@ -483,14 +491,27 @@ window.GAS_NACTENO.then(odesliMereniOleje);
   </div>
 
   <!-- Krok 1b: Data vozidla -->
+  <!-- Načítání vozu: pulzující logo značky, než je karta i s obrázkem hotová -->
+  <div class="card hidden" id="cardNacitaniVozu">
+    <div class="vuz-nacitani">
+      <img id="nacLogoVozu" alt="" class="hidden">
+      <svg id="nacKolecko" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-6.2-8.6"/></svg>
+      <div class="vuz-nac-text">Načítám údaje o vozidle…</div>
+    </div>
+  </div>
+
   <div class="card hidden" id="cardAuto">
-    <div class="auto-hlavicka">
+    <!-- Původní hlavička (logo + název) – když se obrázek nestihne načíst -->
+    <div class="auto-puvodni" id="autoHlavickaPuv">
+      <img class="auto-logo" id="autoLogo" alt="" style="display:none;" onerror="this.style.display='none'">
+      <div class="section-title" id="autoTitle">Vaše vozidlo</div>
+    </div>
+    <div class="auto-hlavicka hidden" id="autoHlavickaObr">
       <div class="auto-obrazek" id="autoObrazek" hidden>
-        <img id="autoObrazekImg" alt="" decoding="async">
+        <img id="autoObrazekImg" alt="Ilustrační obrázek" decoding="async">
       </div>
       <div class="auto-nazev">
-        <div class="auto-znacka-radek"><span id="autoZnacka"></span><img class="auto-logo" id="autoLogo"
-          alt="" style="display:none;" onerror="this.style.display='none'"></div>
+        <div class="auto-znacka-radek"><span id="autoZnacka"></span></div>
         <div class="auto-model" id="autoModel">Vaše vozidlo</div>
       </div>
     </div>
@@ -954,11 +975,15 @@ function nactiVin() {
   var svgArrow = '<svg viewBox="0 0 24 24" style="width:20px;height:20px;stroke:#fff;fill:none;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>';
   var svgSpinW = '<svg viewBox="0 0 24 24" style="width:20px;height:20px;stroke:#fff;fill:none;stroke-width:2.5;stroke-linecap:round;animation:vinSpin 0.8s linear infinite"><path d="M21 12a9 9 0 1 1-6.2-8.6"/></svg>';
   var btn = document.getElementById('vinBtn');
+  _vinStart = Date.now();
+  ukazNacitaniVozu_(znackaZVinu_(vin));   // karta s pulzujícím logem značky (značka z VINu)
   btn.innerHTML = 'Načítám… ' + svgSpinW;
   btn.disabled = true;
 
   // Nacenění a vozidlo (STK) se spouští hned s VINem, ne až po registru — GAS si
   // údaje z registru načte sám, takže cena je hotová o dobu dotazu na VIN dřív (2026-12-09).
+  // Mapa obrázků se stahuje hned podle výrobce z VINu, ať je obrázek vidět dřív (2026-12-14).
+  if (znackaZVinu_(vin)) mapaObrazku_(znackaZVinu_(vin));
   var naceneniHned = gasJson(VIN_PROXY + '?vin=' + vin + '&action=naceneni&trvale=1', 'naceneni', vin);
   var vozidloHned = gasJson(VIN_PROXY + '?action=vozidlo&vin=' + vin, 'vozidlo', vin);
   // Castrol se spouští taky hned s VINem — rok registrace si GAS vezme z registru sám,
@@ -967,10 +992,8 @@ function nactiVin() {
 
   gasJson(VIN_PROXY + '?vin=' + vin + '&trvale=1', 'registr', vin)
     .then(function(data) {
-      btn.innerHTML = 'Načíst ' + svgArrow;
-      btn.disabled = false;
       if (!data) throw new Error('spojeni');   // ani po opakování nic → hláška o spojení dole
-      if (data.error) { merOlej('olej_vin_nenalezen'); err.textContent = data.error; err.classList.add('visible'); return; }
+      if (data.error) { btn.innerHTML = 'Načíst ' + svgArrow; btn.disabled = false; skryjNacitaniVozu_(); merOlej('olej_vin_nenalezen'); err.textContent = data.error; err.classList.add('visible'); return; }
 
       stav.vin          = vin;
       stav.znacka       = data.znacka;
@@ -988,6 +1011,7 @@ function nactiVin() {
                                              // pro značky, které rok do VINu nekódují
       stav.vykon        = data.vykon ? data.vykon.split('/')[0].trim() : '';
       stav.barva        = data.barva || '';   // VozidloKaroserieBarva, např. „MODRÁ“
+      ukazNacitaniVozu_(znackaMapy_(data.znacka) || znackaZVinu_(vin));   // logo podle registru
 
       // ── Preload Castrol na pozadí — výsledek je již JSON (ne Response) ──
       stav.castrolPreloadPromise = olejHned;
@@ -1006,17 +1030,31 @@ function nactiVin() {
       // ── Fotky olejů z nabídky se načtou, hned jak přijde nacenění ──
       stav.naceneniPromise.then(prednactiFotkyOleju_);
 
-      zobrazAuto();
-
-      // Ilustrační obrázek vozu: model z párování v nacenění (slug), barva z registru.
-      // Přijde-li nacenění až po přepnutí na jiný vůz, obrázek se nenastaví.
-      naceneniHned.then(function(n) {
-        if (stav.vin === vin && n && n.slug) nastavObrazekVozu(n.slug);
-      }).catch(function() {});
+      // Karta vozu počká na obrázek a ukáže se celá naráz (majitel 2026-12-14): obrázek z odhadu
+      // podle registru, jinak z nacenění. Nejdéle OBRAZEK_MAX_MS, pak bez obrázku (doplní se).
+      pripravObrazekVozu_(vin, naceneniHned).then(function(cesta) {
+        // pulzující logo je vidět aspoň NACITANI_MIN_MS od kliknutí (majitel 2026-12-14)
+        return new Promise(function(r) {
+          setTimeout(function() { r(cesta); }, Math.max(0, NACITANI_MIN_MS - (Date.now() - _vinStart)));
+        });
+      }).then(function(cesta) {
+        if (stav.vin !== vin) return;
+        btn.innerHTML = 'Načíst ' + svgArrow;
+        btn.disabled = false;
+        zobrazAuto(cesta);   // s obrázkem nová karta, bez obrázku původní (logo + název)
+        if (!cesta) return;
+        stav.obrazekOdhad = cesta;
+        ukazObrazekVozu_(cesta);
+        // Nacenění obrázek z odhadu potvrdí, nebo vymění za správný model (slug z párování).
+        naceneniHned.then(function(n) {
+          if (stav.vin === vin && n && n.slug) nastavObrazekVozu(n.slug);
+        }).catch(function() {});
+      });
     })
     .catch(function() {
       btn.innerHTML = 'Načíst ' + svgArrow;
       btn.disabled = false;
+      skryjNacitaniVozu_();
       merOlej('olej_vin_chyba_spojeni');
       err.textContent = 'Nepodařilo se připojit. Zkuste znovu.';
       err.classList.add('visible');
@@ -1032,31 +1070,97 @@ function nactiVin() {
  * protože to je jen odhad modelového roku/roku výroby a nemusí sedět
  * na to, co má zákazník v TP.
  */
-function zobrazAuto() {
-  nastavNazevVozu_(stav.model);
-  nastavLogoVozu(stav.znacka);
-  skryjObrazekVozu();   // obrázek doplní nastavObrazekVozu(), až přijde nacenění
-  // Značka i obchodní označení jsou v hlavičce, v tabulce už nejsou.
-  var objemMotoru = Math.round(Number(String(stav.objem || '').replace(/(?:cm[³3]|ccm)$/i, '')
-    .replace(/\s/g, '').replace(',', '.')) || 0);
-  var rows = [
-    ['Rok 1. registrace', stav.rokRegistrace],
-    ['Kód motoru', stav.kodMotoru],
-    ['Max. výkon', stav.vykon + ' kW'],
-    ['Objem motoru', objemMotoru > 0 ? objemMotoru.toLocaleString('cs-CZ') + ' cm³' : ''],
-  ];
+function zobrazAuto(sObrazkem) {
+  vyplnKartuVozu_(!!sObrazkem);
+  document.getElementById('cardAuto').classList.remove('hidden');
+  document.getElementById('cardVin').classList.add('hidden');
+  skryjNacitaniVozu_();
+  prizpusobZnacku_();
+  updateSteps(1);
+  try { if (typeof gtag === 'function') gtag('event', 'rezervace_krok_vin'); } catch (x) {}
+}
+
+/**
+ * Obsah karty vozu. S obrázkem: nová hlavička (auto vlevo, značka a model vpravo) a tabulka
+ * rok / kód / výkon / objem. Bez obrázku: původní karta z ostré stránky (logo + název a tabulka
+ * s tovární značkou a obchodním označením). Kód motoru vždy přesně jako v TP.
+ */
+function vyplnKartuVozu_(sObrazkem) {
+  skryjObrazekVozu();
+  document.getElementById('autoHlavickaObr').classList.toggle('hidden', !sObrazkem);
+  document.getElementById('autoHlavickaPuv').classList.toggle('hidden', sObrazkem);
+  var rows;
+  if (sObrazkem) {
+    nastavNazevVozu_(stav.model);
+    var objemMotoru = Math.round(Number(String(stav.objem || '').replace(/(?:cm[³3]|ccm)$/i, '')
+      .replace(/\s/g, '').replace(',', '.')) || 0);
+    rows = [
+      ['Rok 1. registrace', stav.rokRegistrace],
+      ['Kód motoru', stav.kodMotoruRegistr],   // přesně z TP; když chybí, řádek se nevypíše
+      ['Palivo', palivoText_()],               // vždy (majitel 2026-12-14)
+      ['Max. výkon', stav.vykon + ' kW'],
+      ['Objem motoru', objemMotoru > 0 ? objemMotoru.toLocaleString('cs-CZ') + ' cm³' : ''],
+    ];
+  } else {
+    // Registr u některých značek vrací model i se značkou ("MG ZS") — v nadpisu by byla dvakrát.
+    var zn = String(stav.znacka || '').trim(), md = String(stav.model || '').trim();
+    document.getElementById('autoTitle').textContent =
+      (zn && md.toUpperCase().indexOf(zn.toUpperCase() + ' ') === 0) ? md : (zn + ' ' + md).trim();
+    nastavLogoVozu(stav.znacka);
+    rows = [
+      ['Tovární značka', stav.znacka],
+      ['Obchodní označení', stav.model],
+      ['Rok 1. registrace', stav.rokRegistrace],
+      ['Kód motoru', stav.kodMotoruRegistr],   // přesně z TP; když chybí, řádek se nevypíše
+      ['Palivo', palivoText_()],               // vždy (majitel 2026-12-14)
+      ['Max. výkon', stav.vykon + ' kW'],
+    ];
+  }
   var html = '';
   rows.forEach(function(r) {
-    if (r[1] && r[1].trim() && r[1] !== ' kW' && r[1] !== ' cm³') {
+    if (r[1] && String(r[1]).trim() && r[1] !== ' kW' && r[1] !== ' cm³') {
       html += '<tr><td>' + r[0] + '</td><td>' + r[1] + '</td></tr>';
     }
   });
   document.getElementById('autoTable').innerHTML = html;
-  document.getElementById('cardAuto').classList.remove('hidden');
+}
+
+/** Palivo z registru lidsky („NM“ → Nafta). Zákazník ho zná, utvrdí ho, že jde o jeho auto. */
+function palivoText_() {
+  var p = String(stav.palivo || '').toUpperCase(), t = [];
+  if (/\bNM\b|NAFT|DIESEL/.test(p)) t.push('nafta');
+  if (/\bBA\b|BENZ/.test(p)) t.push('benzín');
+  if (/LPG/.test(p)) t.push('LPG');
+  if (/CNG/.test(p)) t.push('CNG');
+  if (/\bEL\b|ELEKT/.test(p)) t.push(t.length ? 'elektro (hybrid)' : 'elektro');
+  var text = t.length ? t.join(' + ') : String(stav.palivo || '').trim().toLowerCase();
+  return text ? text.charAt(0).toUpperCase() + text.slice(1) : '';
+}
+
+/** Karta „Načítám údaje o vozidle…“ s pulzujícím logem značky (dokud značku neznáme, kolečko). */
+function ukazNacitaniVozu_(znacka) {
+  var logo = document.getElementById('nacLogoVozu'), kolo = document.getElementById('nacKolecko');
+  if (znacka) {
+    var soubor = 'logo' + znacka + '.png';
+    if (logo.getAttribute('src') !== soubor) {
+      logo.onerror = function() { logo.classList.add('hidden'); kolo.classList.remove('hidden'); };
+      logo.src = soubor;
+    }
+    logo.classList.remove('hidden'); kolo.classList.add('hidden');
+  } else if (!logo.getAttribute('src')) {
+    logo.classList.add('hidden'); kolo.classList.remove('hidden');
+  }
   document.getElementById('cardVin').classList.add('hidden');
-  prizpusobZnacku_();
-  updateSteps(1);
-  try { if (typeof gtag === 'function') gtag('event', 'rezervace_krok_vin'); } catch (x) {}
+  document.getElementById('cardNacitaniVozu').classList.remove('hidden');
+}
+function skryjNacitaniVozu_() {
+  var karta = document.getElementById('cardNacitaniVozu');
+  if (karta.classList.contains('hidden')) return;
+  karta.classList.add('hidden');
+  var logo = document.getElementById('nacLogoVozu');
+  logo.removeAttribute('src'); logo.classList.add('hidden');
+  if (document.getElementById('cardAuto').classList.contains('hidden'))
+    document.getElementById('cardVin').classList.remove('hidden');   // chyba → zpět na zadání VINu
 }
 
 function resetVin() {
@@ -1941,6 +2045,7 @@ function skryjObrazekVozu() {
   document.getElementById('autoObrazek').hidden = true;
   var img = document.getElementById('autoObrazekImg');
   img.onload = img.onerror = null;
+  stav.obrazekOdhad = '';
   img.classList.remove('nacteno');
   img.removeAttribute('src');
 }
@@ -2004,8 +2109,96 @@ async function nastavObrazekVozu(slug) {
   var vin = stav.vin, m = await mapaObrazku_(slug.split('--')[0]);
   if (!m || stav.vin !== vin) return;
   var vyber = vyberObrazekVozu_(m, slug, souborBarvyVozu_(stav.barva));
-  if (!vyber) return;
+  if (!vyber) { if (stav.obrazekOdhad) { stav.obrazekOdhad = ''; vyplnKartuVozu_(false); } return; }
+  ukazObrazekVozu_(vyber);
+}
+
+/** Výrobce podle prvních znaků VINu (WMI) → název mapy obrázků; jen kvůli dřívějšímu stažení mapy. */
+var WMI_ZNACKY_ = { TMB:'skoda', VSS:'seat', WVW:'vw', WV1:'vw', WV2:'vw', WV3:'vw', WAU:'audi', WUA:'audi',
+  TRU:'audi', WBA:'bmw', WBS:'bmw', WBX:'bmw', VF3:'peugeot', VR3:'peugeot', VF7:'citroen', VR7:'citroen',
+  VF1:'renault', VF6:'renault', UU1:'dacia', ZFA:'fiat', WF0:'ford', KMH:'hyundai', TMA:'hyundai',
+  KNA:'kia', KNE:'kia', U5Y:'kia', W0L:'opel', W0V:'opel', SB1:'toyota', JTD:'toyota', JTN:'toyota',
+  JTE:'toyota', VNK:'toyota', LSJ:'mg' };
+function znackaZVinu_(vin) { return WMI_ZNACKY_[String(vin || '').slice(0, 3).toUpperCase()] || ''; }
+/** Značka z registru (ŠKODA, VOLKSWAGEN, CITROËN…) → název mapy obrázků. */
+function znackaMapy_(znacka) {
+  var n = String(znacka || '').toLowerCase().normalize('NFD').replace(/[^a-z]/g, '');
+  if (n.indexOf('volkswagen') === 0 || n === 'vw') return 'vw';
+  return /^(audi|bmw|citroen|dacia|fiat|ford|hyundai|kia|mg|opel|peugeot|renault|seat|skoda|toyota)$/.test(n) ? n : '';
+}
+
+/**
+ * Odhad obrázku hned z registru, bez čekání na nacenění (~3 s dřív): rejstřík m.m
+ * „KÓD|kW“ → vozy z párování, zúžený podle modelu a roku 1. registrace. Ukáže se jen,
+ * když všem zbylým vozům vychází stejný obrázek; nacenění ho pak potvrdí nebo vymění.
+ */
+async function odhadObrazekVozu_(vin) {
+  var zn = znackaMapy_(stav.znacka);
+  if (!zn) return null;
+  var m = await mapaObrazku_(zn);
+  if (!m || !m.m || stav.vin !== vin) return null;
+  var kw = parseInt(stav.vykon, 10), kod = String(stav.kodMotoruRegistr || '').toUpperCase().trim();
+  if (!kw) return null;
+  // Kandidáti: kód motoru (registr ho píše jinak než Pegas, proto i bez mezer a zkrácený), jinak
+  // všechny vozy té značky se stejným kW (vybere je model z registru níž).
+  var vozy = null;
+  if (kod) [kod.replace(/\s+/g, ''), kod.split(/[\s,;\/]+/)[0], kod.slice(0, 4), kod.slice(0, 3)]
+    .some(function(k) { return (vozy = m.m[k + '|' + kw]); });
+  if (!vozy) vozy = Object.keys(m.z).filter(function(s) { return new RegExp('-' + kw + 'kw$').test(s); })
+    .map(function(s) { return [s, 1900, 2100]; });
+  function norm(x) { return String(x || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); }
+  function zuz(f) { var x = vozy.filter(f); if (x.length) vozy = x; }
+  var slovo = norm(stav.model).split(/\s+/)[0].replace(/[^a-z0-9]/g, '');
+  if (slovo) {
+    vozy = vozy.filter(function(v) { return (v[0].split('--')[1] || '').replace(/[^a-z0-9]/g, '').indexOf(slovo) >= 0; });
+    if (!vozy.length) return null;   // model z registru v mapě není → raději bez obrázku
+  }
+  var rok = Number((/(?:19|20)\d{2}/.exec(String(stav.rokRegistrace || '')) || [0])[0]);
+  if (rok) zuz(function(v) { return v[1] <= rok && rok <= v[2] + 1; });
+  // Víc možností → nejpravděpodobnější: bez karoserie, kterou registr neuvádí (kupé, kombi, sedan…),
+  // pak nejužší rozsah let. Nacenění obrázek případně vymění.
+  var reg = norm(stav.model + ' ' + stav.karoserie);
+  var zvlast = /(coupe|kupe|cabrio|kabriolet|kombi|combi|grandtour|limuzina|sedan|karoserie|schranky|express|van|dodavka)/;
+  function body(v) {
+    var x = (v[0].split('--')[1] || '').match(zvlast);
+    return x && reg.indexOf(x[1].slice(0, 4)) < 0 ? 1 : 0;
+  }
+  vozy = vozy.slice().sort(function(a, b) { return body(a) - body(b) || (a[2] - a[1]) - (b[2] - b[1]); });
+  return vyberObrazekVozu_(m, vozy[0][0], souborBarvyVozu_(stav.barva));
+}
+
+/**
+ * Připraví obrázek před ukázáním karty: odhad z registru, jinak cesta z nacenění; soubor stáhne
+ * do mezipaměti (nejdéle OBRAZEK_MAX_MS). Vrací cestu (karta ho ukáže hned celý) nebo null.
+ */
+var OBRAZEK_MAX_MS = 8000, _vinStart = 0;
+var NACITANI_MIN_MS = 2000;   // načítání s logem značky trvá aspoň 2 s   // limit počítaný od kliknutí na Načíst
+function pripravObrazekVozu_(vin, naceneniPromise) {
+  if (!znackaMapy_(stav.znacka)) return Promise.resolve(null);   // značka bez obrázků → karta hned
+  var zbyva = Math.max(300, OBRAZEK_MAX_MS - (Date.now() - _vinStart));
+  var limit = new Promise(function(r) { setTimeout(function() { r(null); }, zbyva); });
+  var priprava = (async function() {
+    var cesta = await odhadObrazekVozu_(vin).catch(function() { return null; });
+    if (!cesta) {   // odhad nevyšel → počká se na nacenění
+      var n = await naceneniPromise.catch(function() { return null; });
+      if (!n || !n.slug || stav.vin !== vin) return null;
+      var m = await mapaObrazku_(String(n.slug).split('--')[0]);
+      cesta = m ? vyberObrazekVozu_(m, String(n.slug), souborBarvyVozu_(stav.barva)) : null;
+      if (!cesta) return null;
+    }
+    return await new Promise(function(r) {
+      var im = new Image();
+      im.onload = function() { r(cesta); };
+      im.onerror = function() { r(null); };
+      im.src = cesta;
+    });
+  })().catch(function() { return null; });
+  return Promise.race([priprava, limit]);
+}
+
+function ukazObrazekVozu_(vyber) {
   var img = document.getElementById('autoObrazekImg');
+  if (img.getAttribute('src') === vyber) return;   // odhad z registru sedí, nic se nemění
   img.onload = function() { img.classList.add('nacteno'); };
   img.onerror = function() { skryjObrazekVozu(); };
   img.src = vyber;
@@ -2295,7 +2488,7 @@ function odeslaPoptavku() {
 }
 
 // ── Navigace ──────────────────────────────────────────────────
-var VSECHNY_KARTY = ['cardVin','cardAuto','cardOlej','cardZaklad','cardVzduch','cardKabina','cardPalivo','cardStk','cardSouhrn','cardTermin','cardKontakt','cardHotovo'];
+var VSECHNY_KARTY = ['cardVin','cardNacitaniVozu','cardAuto','cardOlej','cardZaklad','cardVzduch','cardKabina','cardPalivo','cardStk','cardSouhrn','cardTermin','cardKontakt','cardHotovo'];
 
 function zobrazKartu(id) {
   VSECHNY_KARTY.forEach(function(k) { document.getElementById(k).classList.add('hidden'); });
