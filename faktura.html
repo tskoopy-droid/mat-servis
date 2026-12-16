@@ -309,6 +309,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       <button class="btn btn-light" id="koncept-btn" onclick="ulozKoncept()">📝 Uložit koncept</button>
       <button class="btn btn-light" onclick="zobrazNahled()">Náhled (bez uložení)</button>
       <button class="btn btn-karta" id="karta-btn" onclick="zaplatitKartou()" style="display:none">💳 Zaplatit na terminálu</button>
+      <button class="btn btn-light" id="jen-prijmy-btn" onclick="ulozJenDoPrijmu()" title="Bez faktury: zapíše jen příjem (popis = položky), nic netiskne">📥 Jen do příjmů</button>
       <button class="btn btn-save" id="save-btn" onclick="ulozAVytiskni()">💾 Uložit a vytisknout</button>
     </div>
 
@@ -882,6 +883,8 @@ function resetForm(bezDotazu) {
   setStatus('');
   const sb = document.getElementById('save-btn');
   sb.disabled = false; sb.onclick = ulozAVytiskni; sb.innerHTML = '💾 Uložit a vytisknout';
+  const jb = document.getElementById('jen-prijmy-btn');
+  jb.disabled = false; jb.innerHTML = '📥 Jen do příjmů';
   syncEet();
   document.getElementById('cislo').value = dalsiCislo || '';
   init();
@@ -991,6 +994,59 @@ async function ulozAVytiskni() {
   } catch (e) {
     setStatus('Chyba připojení k serveru.' + platbaPozn(), 'err');
     btn.disabled = false; btn.innerHTML = '💾 Uložit a vytisknout';
+  }
+}
+
+// ── Jen do příjmů (bez faktury) ──
+// Nic se nezapíše do listu faktury, nic se netiskne, bez EET. Do listu prijmy
+// přijde řádek s popisem = položky a bez čísla faktury.
+// Z rezervace → rezervace se rovnou archivuje (archivace zapíše příjem sama).
+async function ulozJenDoPrijmu() {
+  const cisteP = polozky.map(p => ({ popis:p.popis, jednotka:p.jednotka, mnozstvi: qOf(p), cena: unitPrice(p) }));
+  const platne = cisteP.filter(p => p.popis || p.cena > 0);
+  if (!platne.length || celkem() <= 0) { alert('Nejsou žádné položky s cenou.'); return; }
+  if (!confirm('Uložit ' + fmtKc(celkem()) + ' jen do příjmů?\n\nFaktura se nevystaví ani nevytiskne a do faktur se nic nezapíše.')) return;
+
+  const btn = document.getElementById('jen-prijmy-btn');
+  const sb = document.getElementById('save-btn');
+  btn.disabled = true; sb.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span>Ukládám…';
+  setStatus('');
+  const vratit = function(msg) {
+    setStatus(msg, 'err');
+    btn.disabled = false; sb.disabled = false; btn.innerHTML = '📥 Jen do příjmů';
+  };
+
+  try {
+    if (!davka && rezervaceId && rezervaceCol) {
+      const a = await gasPost({ akce:'admin_archive', token:getToken(), klic:KLIC + '_' + rezervaceId, id:rezervaceId, col:rezervaceCol, trzba: Math.round(celkem()) });
+      if (a.error === 'bad_token') { handleBadToken(); return; }
+      if (!a.ok) { vratit('Chyba: ' + (a.message || a.error || 'neznámá')); return; }
+    } else {
+      const faktura = {
+        datum: document.getElementById('datum').value,
+        odberatel: document.getElementById('odberatel_nazev').value.trim() || ODBERATEL_UNIVERZAL,
+        polozky: platne,
+        poznamka: document.getElementById('poznamka').value.trim(),
+        cislo_zakazky: document.getElementById('zakazka-cislo').value.trim(),
+        prijmy_auta: davka ? davka.auta : []
+      };
+      const r = await gasPost({ akce:'faktura_jen_prijmy', token:getToken(), klic:KLIC + '_jp_' + Date.now(), faktura });
+      if (r.error === 'bad_token') { handleBadToken(); return; }
+      if (!r.ok) { vratit('Chyba: ' + (r.message || r.error || 'neznámá')); return; }
+    }
+    ulozeno = true;
+    btn.innerHTML = '✓ V příjmech';
+    sb.innerHTML = '—'; sb.disabled = true;
+    setStatus('✓ Uloženo jen do příjmů (bez faktury). Pro návrat použij tlačítko Admin nahoře.', 'ok');
+    if (konceptId) {
+      const kid = konceptId; konceptId = '';
+      try { await gasPost({ akce:'faktura_koncept_smazat', token:getToken(), id:kid }); } catch(e) {}
+      nactiKoncepty();
+    }
+    if (davka) await archivujDavku('(jen příjmy)');
+  } catch (e) {
+    vratit('Chyba připojení k serveru. Zkontroluj v příjmech, jestli se řádek nezapsal, než to zkusíš znovu.');
   }
 }
 
