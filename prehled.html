@@ -332,14 +332,15 @@ function zobrazDetail(idx) {
 
   function radek(klic, hodnota, link) {
     if (!hodnota) return;
-    var v = link ? '<a href="' + link + '">' + esc(hodnota) + '</a>' : esc(hodnota);
+    var v = link ? '<a href="' + esc(link) + '">' + esc(hodnota) + '</a>' : esc(hodnota);
     html += '<div class="modal-row"><div class="modal-key">' + klic + '</div><div class="modal-val">' + v + '</div></div>';
   }
 
   radek('Datum', r.datum + ' · ' + fmtCas(r.cas));
   radek('Typ', typNazev(r.typ));
   radek('Jméno', r.jmeno);
-  radek('Telefon', r.telefon, r.telefon ? 'tel:' + r.telefon.replace(/\s/g, '') : '');
+  // do odkazu jen číslice a „+“ (telefon je text od zákazníka)
+  radek('Telefon', r.telefon, r.telefon ? 'tel:' + String(r.telefon).replace(/[^\d+]/g, '') : '');
   radek('Vozidlo', r.auto);
   if (r.typ === 'servis' && r.sluzby) radek('Úkon', r.sluzby);
   if (r.typ === 'prezuti' && r.sluzby) radek('Služby', r.sluzby);

@@ -31,6 +31,24 @@
   .header-sub { font-size:14px; color:var(--text); font-weight:600; }
   .header-sub-small { font-size:12px; color:var(--text-muted); margin-top:2px; }
 </style>
+<script>
+  // Odkaz obsahuje id, token a kolekci (stačí ke zrušení rezervace) → vyjmout z adresy dřív,
+  // než souhlas.js spustí měření (GA by jinak dostalo celou URL). Pro obnovení stránky zůstanou
+  // v history.state právě této položky historie (dva odkazy v jedné kartě se nepomíchají).
+  (function () {
+    try {
+      var q = new URLSearchParams(location.search);
+      if (q.get('id') || q.get('token')) {
+        var citlive = {};
+        ['id', 'token', 'collection', 'col'].forEach(function (k) {
+          if (q.has(k)) { citlive[k] = q.get(k); q.delete(k); }
+        });
+        var zbytek = q.toString();   // ostatní parametry (např. matdev=1) zůstanou
+        history.replaceState({ zrusit: citlive }, '', location.pathname + (zbytek ? '?' + zbytek : '') + location.hash);
+      }
+    } catch (x) {}
+  })();
+</script>
 <script src="souhlas.js"></script>
 </head>
 <body>
@@ -102,6 +120,10 @@
   const GAS_URL = 'https://script.google.com/macros/s/AKfycbzytqpchcUuufLG6G56OhK6NtBMWwudBH4aZMDVFK8PRXt7x4dOeWFxqwP1Ab4E67c0rw/exec';
 
   const params = new URLSearchParams(window.location.search);
+  try {
+    const ulozene = history.state && history.state.zrusit;
+    if (ulozene) Object.keys(ulozene).forEach(k => params.set(k, ulozene[k]));
+  } catch (x) {}
   const id    = params.get('id');
   const token = params.get('token');
   // Zpětná kompatibilita: starý odkaz používal "col", nový "collection". Podporujeme obojí.
@@ -113,12 +135,26 @@
     );
   }
 
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+
+  // výpadek serveru nebo sítě ≠ zrušená rezervace – termín může dál platit
+  function neovereno() {
+    show('error');
+    document.querySelector('#screen-error .title').textContent = 'Rezervaci se nepodařilo ověřit';
+    document.getElementById('error-message').textContent =
+      'Zkuste to prosím za chvíli, nebo zavolejte 731 885 825. Rezervace může dál platit.';
+  }
+
   function handleError(err) {
     if (err === 'no_token')       { show('legacy'); return; }
     if (err === 'rate_limit')     { show('ratelimit'); return; }
     if (err === 'bad_token')      { show('legacy'); return; }
     if (err === 'bad_collection') { show('legacy'); return; }
-    // not_found / system / ostatní
+    if (err === 'system') { neovereno(); return; }
+    // not_found / ostatní
     show('error');
   }
 
@@ -145,13 +181,13 @@
 
       document.getElementById('rez-detail').innerHTML = `
         <div>${typLabel}</div>
-        <div>🚙 <strong>${data.auto || '—'}</strong></div>
-        <div style="color:var(--blue)">📅 <strong>${datumCZ} · ${data.cas || '—'}</strong></div>
-        ${data.sluzby ? `<div style="color:#64748b">🔧 ${data.sluzby}</div>` : ''}
+        <div>🚙 <strong>${esc(data.auto || '—')}</strong></div>
+        <div style="color:var(--blue)">📅 <strong>${esc(datumCZ)} · ${esc(data.cas || '—')}</strong></div>
+        ${data.sluzby ? `<div style="color:#64748b">🔧 ${esc(data.sluzby)}</div>` : ''}
       `;
       show('confirm');
     } catch(e) {
-      show('error');
+      neovereno();
     }
   }
 
@@ -180,8 +216,7 @@
       if (data.ok)    { show('success'); return; }
       show('error');
     } catch(e) {
-      show('error');
-      document.getElementById('error-message').textContent = 'Nepodařilo se zrušit. Zavolejte prosím 731 885 825.';
+      neovereno();
     } finally {
       btn.disabled = false;
       btn.textContent = 'Ano, zrušit rezervaci';

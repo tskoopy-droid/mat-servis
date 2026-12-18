@@ -1217,6 +1217,8 @@ function submitForm() {
         window.GAS_BOOKED[datum].push(cas);
       } catch (x) {}   // jen lokální značka obsazenosti, úspěch nesmí shodit
       objednanaAuta.push({ datum: datum, cas: cas, auto: c });
+      // potvrzení z odeslaného termínu: během čekání mohl zákazník kliknout „Změnit čas“ a vybrat jiný
+      state.selDate = datum; state.selTime = cas;
       renderConfirm(n, p, e, c, u1, u2, data.sms);
       showView("confirm");
       window.scrollTo(0, 0);   // potvrzení od začátku i s logem

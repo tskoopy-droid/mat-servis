@@ -425,7 +425,6 @@
       <div class="tab" onclick="location.href='faktura.html'">📄 Faktura</div>
       <div class="tab" onclick="location.href='zakazka.html'">🧰 Zakázky</div>
       <div class="tab" onclick="location.href='prezuti-faktura.html'">🚗 Přezutí ihned</div>
-      <div class="tab" onclick="location.href='obd-test.html'">🩺 Diagnostika</div>
       <div class="tab" onclick="window.open('uctenka.html?t=AKstNCKhxcTsh1NrtciIfc0HtcSFYyw6','_blank')">🧾 Účtenka</div>
       <div class="tab" id="tab-servis" onclick="switchTab('servis')">🔧 Nový servis</div>
       <div class="tab" id="tab-trzba" onclick="switchTab('trzba')">💰 Přímá tržba</div>
@@ -1302,7 +1301,7 @@
     if(st.bezi)h+='<b style="color:#15803d">▶ Rozesílka běží</b><br>';
     if(st.celkem){
       h+='Odesláno <b>'+st.odeslano+'</b> z '+st.celkem+(st.ceka?' · čeká '+st.ceka:'')+(st.chyby?' · <span style="color:#b91c1c">chyby '+st.chyby+'</span>':'');
-      if(st.posledni)h+='<br>Poslední odeslaná: '+st.posledni;
+      if(st.posledni)h+='<br>Poslední odeslaná: '+escHtml(st.posledni);
       if(!st.bezi&&st.ceka)h+='<br><span style="color:#b45309">Rozesílka je zastavená.</span>';
       if(st.bezi||st.ceka)h+='<br><span style="color:var(--text-muted)">Posílá se: „'+escHtml(st.text||'')+'“</span>';
     }else h+='Zatím nic neodesláno.';
@@ -1441,7 +1440,7 @@
     bloky.forEach(b=>{if(!byDay[b.datum])byDay[b.datum]=[];byDay[b.datum].push(b.cas);});
     return Object.entries(byDay).map(([ds,casy])=>{
       const [,mo,dy]=ds.split('-');
-      return`<div class="rez-bloky-row"><span class="rez-bloky-date">${parseInt(dy)}.${parseInt(mo)}.</span><span class="rez-bloky-times">${casy.join(', ')}</span></div>`;
+      return`<div class="rez-bloky-row"><span class="rez-bloky-date">${parseInt(dy)}.${parseInt(mo)}.</span><span class="rez-bloky-times">${escHtml(casy.join(', '))}</span></div>`;
     }).join('');
   }
 
@@ -1499,25 +1498,25 @@
         </div>`;
       const datumBlok=jeServis
         ?`<div class="rez-bloky">${fmtBlokyHtml(r.bloky)}</div>`
-        :`<div class="rez-datetime">📅 ${r.datum||'—'} · ${r.cas||'—'}</div>`;
+        :`<div class="rez-datetime">📅 ${escHtml(r.datum||'—')} · ${escHtml(r.cas||'—')}</div>`;
       return`<div class="rez-item" id="rez-${r.id}">
         <div class="rez-header">
-          <div style="flex:1;padding-right:8px"><div class="rez-name">👤 ${r.jmeno||'—'}</div></div>
+          <div style="flex:1;padding-right:8px"><div class="rez-name">👤 ${escHtml(r.jmeno||'—')}</div></div>
           <div class="rez-badge ${badgeCls}">${badgeTxt}</div>
         </div>
         ${datumBlok}
         <div class="rez-info">
-          ${jeServis&&r.ukon?'🔧 '+r.ukon+'<br>':''}
-          📞 ${r.telefon||'—'}<br>
-          ${r.email?'✉️ '+r.email+'<br>':''}
-          🚙 ${r.auto||r.sluzba||'—'}
-          ${r.vin?'<br>🔑 VIN: '+r.vin:''}
+          ${jeServis&&r.ukon?'🔧 '+escHtml(r.ukon)+'<br>':''}
+          📞 ${escHtml(r.telefon||'—')}<br>
+          ${r.email?'✉️ '+escHtml(r.email)+'<br>':''}
+          🚙 ${escHtml(r.auto||r.sluzba||'—')}
+          ${r.vin?'<br>🔑 VIN: '+escHtml(r.vin):''}
           ${r.barva?'<br>🎨 '+escHtml(r.barva):''}
           ${r.cena_celkem?'<br>💰 '+fmtKc(r.cena_celkem)+' Kč':''}
-          ${r.sluzby?'<br>🔧 '+r.sluzby:''}
-          ${r.cena?'<br>💰 '+r.cena:''}
+          ${r.sluzby?'<br>🔧 '+escHtml(r.sluzby):''}
+          ${r.cena?'<br>💰 '+escHtml(r.cena):''}
           ${r.uskladneni?'<br>🛞 <strong>Pneu: '+escHtml(r.uskladneni.charAt(0).toLowerCase()+r.uskladneni.slice(1))+'</strong>':''}
-          ${r.poznamka?'<br>📝 '+r.poznamka:''}
+          ${r.poznamka?'<br>📝 '+escHtml(r.poznamka):''}
         </div>
         ${(r.naceneni_detail||r.vin)?`<button class="nac-toggle" onclick="otevriNac('${r.id}')">🔍 Detail nacenění</button>`:''}
         ${archivRowHtml}
@@ -1572,7 +1571,7 @@
 
   // ── DETAIL NACENĚNÍ ────────────────────────────────────────
   function escHtml(s){
-    return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
   }
 
   // Obarví hlášení (!) oranžově a tiché odhady (~) šedě.

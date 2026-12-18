@@ -328,7 +328,7 @@ function zpracuj(input) {
       return;
     }
     var chybaOdp = data && data.responses && data.responses[0] && data.responses[0].error;
-    if (chybaOdp) { chyba('Vision API vrátilo chybu', chybaOdp.message || ''); return; }
+    if (chybaOdp) { chyba('Vision API vrátilo chybu', esc(chybaOdp.message || '')); return; }
 
     var text = '';
     try { text = data.responses[0].fullTextAnnotation.text || ''; } catch (e) {}
@@ -499,7 +499,7 @@ function overVin(vin) {
       }
 
       var nazev = [data.znacka, data.model].filter(Boolean).join(' ') || 'Vozidlo nalezeno';
-      overPanel('ok', nazev, d.join('') +
+      overPanel('ok', esc(nazev), d.join('') +
         '<div style="margin-top:5px;">Sedí-li s autem před tebou, je VIN přečtený správně.</div>');
       nactiZdroje(vin, data);
     })

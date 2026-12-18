@@ -661,9 +661,10 @@ function zobrazRezBanner(jmeno, vozidlo, typ) {
   const banner = document.createElement('div');
   banner.style.cssText = 'background:var(--blue-light);border:1px solid var(--blue-mid);border-radius:12px;padding:10px 16px;margin-bottom:16px;font-size:13px;color:var(--blue-dark);';
   const typLabel = { prezuti:'Přezutí', oleje:'Výměna oleje', servis:'Servis' }[typ] || typ;
-  banner.innerHTML = '📋 Faktura z rezervace — <strong>' + (jmeno||'—') + '</strong>' +
-    (vozidlo ? ' &nbsp;·&nbsp; ' + vozidlo : '') +
-    (typLabel ? ' &nbsp;·&nbsp; ' + typLabel : '');
+  // jméno a vozidlo jsou z rezervace (text od zákazníka) → escapovat
+  banner.innerHTML = '📋 Faktura z rezervace — <strong>' + esc(jmeno||'—') + '</strong>' +
+    (vozidlo ? ' &nbsp;·&nbsp; ' + esc(vozidlo) : '') +
+    (typLabel ? ' &nbsp;·&nbsp; ' + esc(typLabel) : '');
   document.querySelector('.wrap').insertBefore(banner, document.querySelector('.grid-2'));
 }
 
@@ -1128,7 +1129,7 @@ function generujPrint() {
       </div>
       <div>
         <div class="print-strana-title">Odběratel</div>
-        <div class="print-strana-content"><strong>${esc(nazev)}</strong>${adresa ? adresa.split('\n').join('<br>')+'<br>' : ''}${ico ? 'IČO: '+esc(ico) : ''}</div>
+        <div class="print-strana-content"><strong>${esc(nazev)}</strong>${adresa ? adresa.split('\n').map(esc).join('<br>')+'<br>' : ''}${ico ? 'IČO: '+esc(ico) : ''}</div>
       </div>
     </div>
     <div class="print-meta">

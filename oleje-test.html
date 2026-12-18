@@ -991,7 +991,7 @@ function zobrazAuto() {
   var html = '';
   rows.forEach(function(r) {
     if (r[1] && r[1].trim() && r[1] !== ' kW' && r[1] !== ' cm³') {
-      html += '<tr><td>' + r[0] + '</td><td>' + r[1] + '</td></tr>';
+      html += '<tr><td>' + r[0] + '</td><td>' + escHtml(String(r[1])) + '</td></tr>';   // údaje z registru
     }
   });
   document.getElementById('autoTable').innerHTML = html;
