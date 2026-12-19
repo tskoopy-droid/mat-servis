@@ -770,7 +770,7 @@ function renderCalendar() {
   }
 
   let html = `
-    <div id="slot-error-msg" class="slot-error">⚠️ Omlouváme se, tento termín byl právě obsazen. Vyberte prosím jiný čas.</div>
+    <div id="slot-error-msg" class="slot-error">⚠️ Vybraný termín už není aktuální – mezitím ho někdo obsadil nebo se změnil rozvrh. Kalendář jsme obnovili, vyberte prosím jiný čas.</div>
     <div class="card">
       <div id="plny-den-msg" class="plny-den-msg" role="status"></div>`;
   bloky.forEach((blok, bi) => {
@@ -1234,12 +1234,20 @@ function submitForm() {
     if (data && data.code === 'slot_obsazen') {
       merOdeslani(odeslaniMs, serverMs, 'obsazeno');
       merPrezuti('prezuti_termin_obsazen');
+      // Termín si stránka označí jako obsazený, jinak by ho kalendář nabízel dál
+      try {
+        if (!window.GAS_BOOKED) window.GAS_BOOKED = {};
+        if (!window.GAS_BOOKED[datum]) window.GAS_BOOKED[datum] = [];
+        if (window.GAS_BOOKED[datum].indexOf(cas) < 0) window.GAS_BOOKED[datum].push(cas);
+      } catch (x) {}
       // Zpět na kalendář — údaje zůstanou v state.kontakt a formulář je znovu vyplní
       state.selDate = null;
       state.selTime = null;
       state.step = 1;
       window._slotError = true;
       updateSteps();
+      // Kalendář může být starý (stránka dlouho otevřená) → načíst znovu rozvrh i obsazenost
+      try { loadGasData(false); } catch (x) {}
       renderCalendar();
       showView("date");
       return;

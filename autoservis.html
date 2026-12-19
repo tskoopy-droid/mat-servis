@@ -270,6 +270,10 @@
 (function () {
   var GAS_URL = 'https://script.google.com/macros/s/AKfycbzytqpchcUuufLG6G56OhK6NtBMWwudBH4aZMDVFK8PRXt7x4dOeWFxqwP1Ab4E67c0rw/exec';
   var LIMIT_MS = 25000;
+  // Klíč tohoto vyplnění: když odpověď nedorazí včas a zákazník odešle znovu,
+  // GAS pozná stejné odeslání a poptávku podruhé nezapíše. Nový klíč až po jasné chybě serveru.
+  function novyKlic() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 10); }
+  var klicOdeslani = novyKlic();
   var $ = function (id) { return document.getElementById(id); };
   var form = $('poptavkaForm'), btn = $('pOdeslat'), chyba = $('pChyba');
 
@@ -453,7 +457,7 @@
 
     fetch(GAS_URL, {
       method: 'POST', redirect: 'follow', signal: ctrl ? ctrl.signal : undefined,
-      body: JSON.stringify({ akce: 'poptavka_oprava', vin: vin, email: email, popis: popis, web: $('pWeb').value })
+      body: JSON.stringify({ akce: 'poptavka_oprava', vin: vin, email: email, popis: popis, web: $('pWeb').value, klic: klicOdeslani })
     })
     .then(function (r) { return r.text(); })
     .then(function (text) {
@@ -466,6 +470,8 @@
         mer('autoservis_poptavka_odeslana');
         return;
       }
+      // server jasně neuložil → příště nové odeslání; „zpracovává“ = první pokus ještě běží, klíč zůstává
+      if (resp && resp.message && resp.code !== 'zpracovava') klicOdeslani = novyKlic();
       throw new Error((resp && resp.message) || 'neplatna_odpoved');
     })
     .catch(function (err) {
@@ -473,7 +479,7 @@
       btn.disabled = false; btn.textContent = 'Odeslat k nacenění';
       var zprava = err && err.message && err.message !== 'neplatna_odpoved' && err.name !== 'AbortError' && err.name !== 'TypeError'
         ? err.message
-        : 'Poptávku se nepodařilo odeslat. Zkuste to prosím znovu, nebo napište na info@mat-servis.cz či volejte 731 885 825.';
+        : 'Nepodařilo se ověřit, jestli poptávka odešla. Můžete ji odeslat znovu – dvakrát ji nedostaneme. Případně napište na info@mat-servis.cz či volejte 731 885 825.';
       ukazChybu(zprava);
       mer('autoservis_poptavka_chyba');
     });

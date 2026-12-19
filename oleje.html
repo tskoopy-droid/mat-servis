@@ -724,7 +724,7 @@ window.GAS_NACTENO.then(odesliMereniOleje);
       <button class="back-btn-cal" onclick="zpetNa('cardSouhrn', 4)"><span class="zpet-sipka">←</span> Zpět</button>
       <div class="section-title">Vyberte termín</div>
     </div>
-    <div id="slot-error-msg" class="slot-error">⚠️ Omlouváme se, tento termín byl právě obsazen. Vyberte prosím jiný čas.</div>
+    <div id="slot-error-msg" class="slot-error">⚠️ Vybraný termín už není aktuální – mezitím ho někdo obsadil nebo se změnil rozvrh. Kalendář jsme obnovili, vyberte prosím jiný čas.</div>
     <div class="section-sub" id="terminSub">Nejbližší dostupný termín je za 3 pracovní dny.</div>
     <div id="calendarContainer"></div>
     <div id="timeSlotsContainer" style="display:none"></div>
@@ -2976,7 +2976,15 @@ function odeslat() {
 
     if (resp&&resp.code==='slot_obsazen') {
       merOlej('olej_termin_obsazen');
+      // Termín si stránka označí jako obsazený, jinak by ho kalendář nabízel dál
+      try {
+        if (!window.GAS_BOOKED) window.GAS_BOOKED={};
+        if (!window.GAS_BOOKED[stav.selDate]) window.GAS_BOOKED[stav.selDate]=[];
+        if (window.GAS_BOOKED[stav.selDate].indexOf(stav.selTime)<0) window.GAS_BOOKED[stav.selDate].push(stav.selTime);
+      } catch(e) {}
       calState.selDate=null; calState.selTime=null; window._slotError=true;
+      // Kalendář může být starý (stránka dlouho otevřená) → načíst znovu rozvrh i obsazenost
+      try { window.GAS_NACTENO = nactiKalendarGAS(false); } catch(e) {}
       zobrazKartu('cardTermin'); updateSteps(4); renderCalendar();
       btn.textContent='Odeslat rezervaci'; btn.classList.remove('odesila'); btn.removeAttribute('aria-busy'); btn.disabled=false;
       return;
