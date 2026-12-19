@@ -181,8 +181,9 @@ function polozkyAuta(a, i) {
   return pl;
 }
 function soucetAuta(a, i) { return polozkyAuta(a, i).reduce((s, p) => s + p.mnozstvi * p.cena, 0); }
-// do příjmů jde částka z kolonky, bez ní součet položek a tipu
-function castkaAuta(a, i) { return a.castka > 0 ? a.castka : soucetAuta(a, i); }
+// do příjmů: při fakturaci součet položek a tipu (příjem = co je na faktuře a v EET);
+// při archivaci bez faktury částka z kolonky, bez ní součet položek
+function castkaAuta(a, i) { return rezim !== 'faktura' && a.castka > 0 ? a.castka : soucetAuta(a, i); }
 function maPolozky(a) { return cenik.some((c, k) => (a.pocty[k] || 0) > 0); }
 
 function novaAuto(r) {

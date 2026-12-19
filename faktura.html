@@ -338,6 +338,9 @@ let ulozeno = false;
 let rezervaceId  = '';
 let rezervaceCol = '';
 let posledniEet  = null;   // odpověď EET z posledního uložení (pro tisk)
+let tiskZamceny  = false;
+let prijmyVarovani = '';  // příjem u uložené faktury se nezapsal celý (hláška ze serveru)
+let formular     = 0;      // pořadí formuláře na stránce (Vymazat → další); klíč Jen do příjmů je stejný při opakování, nový po vymazání  // po uložení se tiskne uložená podoba faktury, ne pozdější úpravy formuláře
 // Jednorázový klíč odeslání — Apps Script podle něj pozná opakovaný požadavek a nezapíše ho dvakrát
 const KLIC = Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
 let davka        = null;   // přezutí z dlaždic: { rezervace:[{id,col,trzba}], auta:[{polozky,castka,jmeno,vozidlo}] }
@@ -408,15 +411,28 @@ async function zaplatitKartou() {
   setStatus('');
   sumupBox('Posílám ' + fmtKc(castka) + ' na terminál…', false);
   try {
-    const r = await gasPost({ akce:'sumup_platba', token:getToken(), cislo, castka });
+    let r = await gasPost({ akce:'sumup_platba', token:getToken(), cislo, castka });
     if (r.error === 'bad_token') { handleBadToken(); return; }
+    // stejná částka zaplacená před chvílí k jiné faktuře (obnovená stránka = nové číslo) → zeptat se
+    if (r.mozna_dvakrat) {
+      if (!confirm(r.message + '\n\nPoslat na terminál NOVOU platbu ' + fmtKc(castka) + '?')) throw new Error('Platba se neposlala. ' + r.message);
+      r = await gasPost({ akce:'sumup_platba', token:getToken(), cislo, castka, znovu:true });
+      if (r.error === 'bad_token') { handleBadToken(); return; }
+    }
     if (!r.ok) throw new Error(r.message || 'Platbu se nepodařilo poslat na terminál.');
-    sumupBox('Terminál: zákazník platí ' + fmtKc(castka) + '…', true);
-    const v = await cekejNaPlatbu(r.checkout_id, r.client_transaction_id, cislo);
+    // Faktura už je zaplacená (minulý pokus, ztracená odpověď, obnovená stránka) → jen uložit
+    let v;
+    if (r.uz_zaplaceno) {
+      v = { stav:'zaplaceno', kod:r.kod || '' };
+    } else {
+      // obnoveno = platba ke stejné faktuře a částce už na terminálu čeká → sledovat ji, novou neposílat
+      sumupBox((r.obnoveno ? 'Terminál: platba ' + fmtKc(castka) + ' už čeká, sleduju ji…' : 'Terminál: zákazník platí ' + fmtKc(castka) + '…'), true);
+      v = await cekejNaPlatbu(r.checkout_id, r.client_transaction_id, cislo);
+    }
     if (v.stav === 'zaplaceno') {
       sumupKod = v.kod; sumupCastka = castka;
       document.getElementById('forma').disabled = true;
-      sumupBox('✅ Platba kartou proběhla: ' + fmtKc(castka) + ' · kód ' + sumupKod, false, false, true);
+      sumupBox((r.uz_zaplaceno ? '✅ Faktura už byla zaplacená kartou: ' : '✅ Platba kartou proběhla: ') + fmtKc(castka) + ' · kód ' + sumupKod, false, false, true);
       pipnuti(true);
       setStatus('Ukládám fakturu…', 'ok');
       sumupBezi = false;
@@ -425,7 +441,7 @@ async function zaplatitKartou() {
       return;
     }
     pipnuti(false);
-    if (v.stav === 'timeout') throw new Error('Výsledek platby nepřišel. Podívej se na terminál / do aplikace SumUp — pokud platba prošla, ulož fakturu tlačítkem Uložit bez terminálu.');
+    if (v.stav === 'timeout') throw new Error('Výsledek platby nepřišel. Klepni znovu na Zaplatit kartou – druhá platba se nepošle, jen se ověří ta první. Nebo se podívej na terminál / do aplikace SumUp a pokud platba prošla, ulož fakturu tlačítkem Uložit bez terminálu.');
     throw new Error(v.stav === 'zruseno' ? 'Platba byla zrušena.' : 'Platba neproběhla' + (v.duvod ? ' (' + v.duvod + ')' : '') + '. Můžeš to zkusit znovu.');
   } catch (e) {
     setStatus(e.message || 'Chyba platby.', 'err');
@@ -875,7 +891,8 @@ function resetForm(bezDotazu) {
   if (!bezDotazu && !confirm('Vymazat celý formulář?')) return;
   konceptId = '';
   ['odberatel_nazev','odberatel_ico','odberatel_adresa','poznamka','zakazka-cislo'].forEach(id => document.getElementById(id).value = '');
-  polozky = []; ulozeno = false; posledniEet = null;
+  polozky = []; ulozeno = false; posledniEet = null; tiskZamceny = false;
+  formular++;   // nový formulář = nový klíč pro Jen do příjmů
   sumupKod = ''; sumupCastka = 0; kartaSelhala = false;
   sumupBox('', false, true);
   document.getElementById('forma').disabled = false;
@@ -903,7 +920,7 @@ function zobrazNahled() {
 // Jediné místo, odkud se tiskne (Náhled i Uložit). Když se faktura vejde na jednu
 // stranu A4, zapne se pojistka html.tisk-1strana → prohlížeč nepřidá prázdnou 2. stranu.
 function tiskni() {
-  generujPrint();
+  if (!tiskZamceny) generujPrint();
   const box = document.getElementById('faktura-print');
   box.style.cssText = 'display:block;position:absolute;left:-10000px;top:0;';
   const vyska = document.getElementById('print-content').getBoundingClientRect().height; // px při šířce 210 mm
@@ -926,9 +943,25 @@ async function ulozAVytiskni() {
     return;
   }
 
+  // Přezutí z dlaždic: příjmy se zapíšou po autech podle rozpisu z dlaždic → položky faktury
+  // se od něj nesmí lišit (jinak by příjmy neseděly s fakturou a EET)
+  if (davka && davka.auta && davka.auta.length) {
+    const rozpis = Math.round(davka.auta.reduce((s, a) => s + (Number(a.castka) || 0), 0) * 100) / 100;
+    if (Math.abs(rozpis - Math.round(celkem() * 100) / 100) > 0.005) {
+      alert('Položky faktury (' + fmtKc(celkem()) + ') se liší od přezutí z dlaždic (' + fmtKc(rozpis) + ').\n\nPříjmy po autech by neseděly s fakturou. Vrať položky, nebo fakturu připrav znovu z dlaždic.');
+      return;
+    }
+  }
+
   const btn = document.getElementById('save-btn');
   btn.disabled = true; btn.innerHTML = '<span class="spinner"></span>Ukládám…';
   setStatus('');
+  // Během ukládání nejde formulář měnit (tisk po uložení se skládá z formuláře a musí
+  // odpovídat uložené faktuře): průhledná vrstva přes stránku, fokus pryč z políček.
+  if (document.activeElement) document.activeElement.blur();
+  const vrstva = document.createElement('div');
+  vrstva.style.cssText = 'position:fixed;inset:0;z-index:9999;cursor:progress;';
+  document.body.appendChild(vrstva);
 
   const faktura = {
     cislo: cislo,
@@ -947,13 +980,42 @@ async function ulozAVytiskni() {
   };
 
   try {
-    const r = await gasPost({ akce:'faktura_save', token:getToken(), klic:KLIC + '_' + cislo, faktura });
+    // klíč: stejný při opakování téhož formuláře, nový po Vymazat (jinak by server vrátil odpověď předchozí faktury)
+    let r = await gasPost({ akce:'faktura_save', token:getToken(), klic:KLIC + '_' + formular + '_' + cislo, faktura });
     if (r.error === 'bad_token') { handleBadToken(); return; }
+    // Stejná faktura uložená před chvílí pod jiným číslem (obnovená stránka dala nové číslo)
+    if (r.error === 'mozna_dvakrat') {
+      vrstva.remove();
+      const znovu = confirm(r.message + '\n\nOK = přesto uložit jako NOVOU fakturu ' + cislo + ' (druhá faktura i tržba EET).\nZrušit = neukládat.');
+      document.body.appendChild(vrstva);
+      if (znovu) {
+        faktura.znovu = true;
+        r = await gasPost({ akce:'faktura_save', token:getToken(), klic:KLIC + '_' + formular + '_' + cislo + '_z', faktura });
+        if (r.error === 'bad_token') { handleBadToken(); return; }
+      } else {
+        r = { error:'mozna_dvakrat', message:'Neuloženo – stejná faktura už je uložená pod číslem ' + (r.cislo_drive || '?') + ' (najdeš ji v adminu v Účetnictví).' };
+      }
+    }
+    // Tatáž faktura už se uložila při minulém pokusu (ztracená odpověď): stejné číslo, den,
+    // odběratel, částka i položky (porovnává server) → nevystavovat znovu pod jiným číslem
+    // (byla by druhá faktura i druhá tržba EET), jen dokončit (archivace, tisk).
+    const ex = r.error === 'duplicate' && r.existujici;
+    if (ex && ex.stejna) {
+      r = { ok:true, cislo:cislo, celkem:ex.celkem, eet:ex.eet, kod_prezuti:r.kod_prezuti || '', drive:true };
+    }
     if (r.ok) {
       ulozeno = true;
       posledniEet = r.eet || null;
-      setStatus('✓ Faktura ' + r.cislo + ' uložena.' + eetText(posledniEet) + ' Pro návrat použij tlačítko Admin nahoře.',
-                posledniEet && posledniEet.stav === 'CHYBA' ? 'err' : 'ok');
+      // další faktura na této stránce (po Vymazat) dostane další číslo, ne to právě uložené
+      const m = String(r.cislo || '').match(/^(\d{4})(\d+)$/);
+      if (m && r.cislo === dalsiCislo) { const n = parseInt(m[2], 10) + 1; dalsiCislo = m[1] + (n < 1000 ? String(n).padStart(3, '0') : String(n)); }
+      prijmyVarovani = r.prijmy_chyba || '';
+      setStatus('✓ Faktura ' + r.cislo + (r.drive ? ' se uložila už při minulém pokusu (znovu se neukládá).' : ' uložena.') +
+                eetText(posledniEet) + (r.prijmy_chyba ? ' ⚠️ ' + r.prijmy_chyba : '') + ' Pro návrat použij tlačítko Admin nahoře.',
+                (posledniEet && posledniEet.stav === 'CHYBA') || r.prijmy_chyba ? 'err' : 'ok');
+      // tisk odpovídá uložené faktuře: pozdější úprava formuláře už vytištěnou fakturu nezmění
+      generujPrint();
+      tiskZamceny = true;
       btn.innerHTML = '✓ Uloženo — tisknout znovu';
       btn.disabled = false;
       btn.onclick = function() { tiskni(); };
@@ -970,9 +1032,7 @@ async function ulozAVytiskni() {
       }
       // automatická archivace rezervace pokud faktura vznikla z rezervace
       else if (rezervaceId && rezervaceCol) {
-        try {
-          await gasPost({ akce:'admin_archive', token:getToken(), klic:KLIC + '_' + rezervaceId, id:rezervaceId, col:rezervaceCol, trzba:r.celkem || 0, kod_prezuti:r.kod_prezuti || '' });
-        } catch(e) { console.warn('Archivace selhala:', e); }
+        await archivujRezervaci(r.cislo, r.celkem || 0, r.kod_prezuti || '');
       }
       // tisk pro zákazníka
       // Prohlížeč otevře tisk jen pár sekund po klepnutí. Po platbě na terminálu
@@ -986,7 +1046,9 @@ async function ulozAVytiskni() {
         btn.scrollIntoView({ behavior:'smooth', block:'center' });
       }
     } else if (r.error === 'duplicate') {
-      setStatus('Faktura ' + cislo + ' už v evidenci je. Změň číslo (nebo použij Náhled bez uložení pro přetisk).' + platbaPozn(), 'err');
+      setStatus((r.message || ('Faktura ' + cislo + ' už v evidenci je.')) +
+        (ex && !ex.stornovana ? ' Pod tímto číslem je uložená faktura na ' + fmtKc(ex.celkem || 0) + ' (' + (ex.odberatel || '') + '). Pokud je to tahle faktura a jen jsi ji po uložení upravil(a), NEUKLÁDEJ ji pod jiným číslem – zkontroluj ji v Účetnictví. Jinak změň číslo.' : ' Změň číslo.') +
+        platbaPozn(), 'err');
       btn.disabled = false; btn.innerHTML = '💾 Uložit a vytisknout';
     } else {
       setStatus('Chyba: ' + (r.message || r.error || 'neznámá') + platbaPozn(), 'err');
@@ -995,6 +1057,8 @@ async function ulozAVytiskni() {
   } catch (e) {
     setStatus('Chyba připojení k serveru.' + platbaPozn(), 'err');
     btn.disabled = false; btn.innerHTML = '💾 Uložit a vytisknout';
+  } finally {
+    vrstva.remove();
   }
 }
 
@@ -1032,7 +1096,7 @@ async function ulozJenDoPrijmu() {
         cislo_zakazky: document.getElementById('zakazka-cislo').value.trim(),
         prijmy_auta: davka ? davka.auta : []
       };
-      const r = await gasPost({ akce:'faktura_jen_prijmy', token:getToken(), klic:KLIC + '_jp_' + Date.now(), faktura });
+      const r = await gasPost({ akce:'faktura_jen_prijmy', token:getToken(), klic:KLIC + '_jp' + formular, faktura });
       if (r.error === 'bad_token') { handleBadToken(); return; }
       if (!r.ok) { vratit('Chyba: ' + (r.message || r.error || 'neznámá')); return; }
     }
@@ -1051,6 +1115,28 @@ async function ulozJenDoPrijmu() {
   }
 }
 
+// Archivace rezervace, ze které vznikla faktura (zapíše i příjem). Když selže, faktura
+// zůstane uložená a tlačítko nabídne archivaci dokončit (opakování nic nezdvojí).
+async function archivujRezervaci(cislo, trzba, kod) {
+  let chyba = '';
+  try {
+    const a = await gasPost({ akce:'admin_archive', token:getToken(), klic:KLIC + '_' + rezervaceId, id:rezervaceId, col:rezervaceCol, trzba, kod_prezuti:kod });
+    if (a.error === 'not_found') chyba = 'rezervace už v seznamu není (zrušená?) – příjem doplň ručně v listu prijmy';
+    else if (!a.ok) chyba = a.message || a.error || 'neznámá chyba';
+  } catch (e) { chyba = 'chyba připojení'; }
+  const btn = document.getElementById('save-btn');
+  if (chyba) {
+    const st = document.getElementById('save-status').textContent.replace(' Pro návrat použij tlačítko Admin nahoře.', '');
+    setStatus(st + ' ⚠️ Rezervace se nearchivovala a příjem se nezapsal (' + chyba + '). Klepni na „Dokončit archivaci“.', 'err');
+    btn.innerHTML = '↻ Dokončit archivaci'; btn.disabled = false;
+    btn.onclick = async function() { btn.disabled = true; await archivujRezervaci(cislo, trzba, kod); };
+  } else if (btn.innerHTML.indexOf('Dokončit') >= 0) {
+    setStatus('✓ Faktura ' + cislo + ' uložena, rezervace archivována.', 'ok');
+    btn.innerHTML = '✓ Uloženo — tisknout znovu'; btn.disabled = false;
+    btn.onclick = function() { tiskni(); };
+  }
+}
+
 // Přesun rezervací z dávky do archivu (bez zápisu příjmu — ten zapsala faktura).
 // Když něco selže, tlačítko nabídne zkusit to znovu (nic se nezapíše dvakrát).
 async function archivujDavku(cislo) {
@@ -1064,12 +1150,12 @@ async function archivujDavku(cislo) {
   davka.rezervace = zbyva;
   try { sessionStorage.removeItem('admin_cache'); } catch(e) {}   // admin načte seznam znovu
   if (zbyva.length) {
-    setStatus('✓ Faktura ' + cislo + ' uložena, ale ' + zbyva.length + ' rezervace se nepřesunula do archivu. Klepni na „Dokončit archivaci“.', 'err');
+    setStatus('✓ Faktura ' + cislo + ' uložena, ale ' + zbyva.length + ' rezervace se nepřesunula do archivu. Klepni na „Dokončit archivaci“.' + (prijmyVarovani ? ' ⚠️ ' + prijmyVarovani : ''), 'err');
     const btn = document.getElementById('save-btn');
     btn.innerHTML = '↻ Dokončit archivaci'; btn.disabled = false;
     btn.onclick = async function() { btn.disabled = true; await archivujDavku(cislo); };
   } else if (document.getElementById('save-btn').innerHTML.indexOf('Dokončit') >= 0) {
-    setStatus('✓ Faktura ' + cislo + ' uložena, rezervace archivovány.', 'ok');
+    setStatus('✓ Faktura ' + cislo + ' uložena, rezervace archivovány.' + (prijmyVarovani ? ' ⚠️ ' + prijmyVarovani : ''), prijmyVarovani ? 'err' : 'ok');
     const btn = document.getElementById('save-btn');
     btn.innerHTML = '✓ Uloženo — tisknout znovu'; btn.disabled = false;
     btn.onclick = function() { tiskni(); };
@@ -1087,6 +1173,11 @@ function generujPrint() {
   const adresa = document.getElementById('odberatel_adresa').value.trim();
   const poznamka = document.getElementById('poznamka').value.trim();
   const total = celkem();
+  // Převodem vždy s QR i platebními údaji: i při platbě u pultu zákazník QR načte
+  // z vytištěné faktury (rozhodnutí majitele 19. 12. 2026)
+  // v hotovosti se platí zaokrouhleno na celé koruny (tolik jde i do EET a příjmů)
+  const kUhrade = forma === 'Hotově' ? Math.round(Math.round(total * 100) / 100) : total;   // jako server: nejdřív na haléře
+  const zaokrouhleni = Math.round((kUhrade - total) * 100) / 100;
   const vs = cislo.replace(/\D/g,'');
   const eet = (ulozeno && posledniEet && posledniEet.pok) ? posledniEet : null;
   const qrString = `SPD*1.0*ACC:${DODAVATEL.iban}*AM:${total.toFixed(2)}*CC:CZK*VS:${vs}*MSG:Faktura ${cislo}`;
@@ -1145,9 +1236,15 @@ function generujPrint() {
         <th style="width:14%;text-align:right">Cena/j</th><th style="width:16%;text-align:right">Celkem</th>
       </tr></thead>
       <tbody>${polozkyHTML}</tbody>
-      <tfoot><tr class="celkem-row">
-        <td colspan="5" style="text-align:right;padding-right:12px;">Celkem k úhradě:</td>
+      <tfoot>${zaokrouhleni ? `<tr>
+        <td colspan="5" style="text-align:right;padding-right:12px;">Celkem:</td>
         <td style="text-align:right;">${fmtKc(total)}</td>
+      </tr><tr>
+        <td colspan="5" style="text-align:right;padding-right:12px;">Zaokrouhlení:</td>
+        <td style="text-align:right;">${zaokrouhleni > 0 ? '+' : ''}${fmtKc(zaokrouhleni)}</td>
+      </tr>` : ''}<tr class="celkem-row">
+        <td colspan="5" style="text-align:right;padding-right:12px;">Celkem k úhradě:</td>
+        <td style="text-align:right;">${fmtKc(kUhrade)}</td>
       </tr></tfoot>
     </table>
     ${forma === 'Převodem' ? `
@@ -1168,7 +1265,7 @@ function generujPrint() {
       <div>
         <div class="print-platba-title">Úhrada</div>
         <div class="print-platba-row"><strong>${forma === 'Kartou' ? 'Uhrazeno platební kartou' : 'Uhrazeno v hotovosti'}</strong></div>
-        <div class="print-platba-row"><span class="lb">Částka:</span> <strong>${fmtKc(total)}</strong></div>
+        <div class="print-platba-row"><span class="lb">Částka:</span> <strong>${fmtKc(kUhrade)}</strong></div>
       </div>
     </div>`}
     ${poznamka ? `<div class="print-poznamka">${esc(poznamka)}</div>` : ''}

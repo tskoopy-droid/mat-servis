@@ -1022,7 +1022,7 @@
   const UC_HOLD_TXT='Storno – podrž 3 s';
   function ucKarta(f){
     const st=f.stav==='Stornováno',c=vzEsc(f.cislo),otevr=ucOtevrene.has(f.cislo);
-    const zbyva=Math.round((f.celkem-(f.vraceno||0))*100)/100;
+    const zbyva=Math.round(((f.zaplaceno!==undefined?f.zaplaceno:f.celkem)-(f.vraceno||0))*100)/100;   // hotově zaokrouhleno jako na serveru
     const chips=(st?'<span class="uc-chip storno">Stornováno</span>':'')+ucEetChip(f)+(f.vraceno&&!st?`<span class="uc-chip vrac">vráceno ${vzKc(f.vraceno)}</span>`:'');
     const pol=ucPolozky(f.polozky);
     let polH='';
@@ -1104,18 +1104,21 @@
     if(eet.stav==='CHYBA')return ' EET CHYBA: '+(eet.zprava||'neznámá')+' (zpráva šla na Telegram).';
     return '';
   }
+  // Vrací odpověď skriptu (při výpadku spojení null)
   async function ucPost(payload,okText){
-    const token=getToken();if(!token){handleBadToken();return;}
+    const token=getToken();if(!token){handleBadToken();return null;}
     ucZamek(true);
+    let r=null;
     try{
-      const r=await gasPost(Object.assign({token},payload));
-      if(r.error==='bad_token'){handleBadToken();return;}
+      r=await gasPost(Object.assign({token},payload));
+      if(r.error==='bad_token'){handleBadToken();return null;}
       ucZprava=r.ok?{text:okText(r)}:{text:r.message||'Nepovedlo se ('+(r.error||'neznámá chyba')+').',chyba:true};
       if(r.ok)vzNacteno=false;   // Výdaje a zisk se při dalším otevření načtou znovu
-    }catch(e){ucZprava={text:'Spojení se nepovedlo. Po Načíst znovu zkontroluj, jestli se změna provedla.',chyba:true};}
+    }catch(e){r=null;ucZprava={text:'Spojení se nepovedlo. Po Načíst znovu zkontroluj, jestli se změna provedla.',chyba:true};}
     finally{ucZamek(false);}
     await ucNacti();
     document.getElementById('section-ucetnictvi').scrollIntoView({behavior:'smooth'});
+    return r;
   }
   // ── Storno podržením ikony 3 s (pruh vedle se plní; puštění dřív = nic) ──
   let ucHold=null;
@@ -1155,7 +1158,7 @@
     const otevrit=el.style.display==='none';el.style.display=otevrit?'flex':'none';
     if(otevrit)document.getElementById('uc-vrat-castka-'+cislo).focus();
   };
-  window.ucVratit=function(cislo){
+  window.ucVratit=async function(cislo){
     const f=ucFaktury.find(x=>x.cislo===cislo);if(!f||ucBezi)return;
     const inp=document.getElementById('uc-vrat-castka-'+cislo);
     const castka=Math.round(parseFloat(String(inp.value).replace(/\s/g,'').replace(',','.'))*100)/100;
@@ -1163,8 +1166,19 @@
     let t='Vrátit zákazníkovi '+vzKc(castka)+' k faktuře '+cislo+'?\n\nV příjmech se zapíše −'+vzKc(castka)+'.';
     if(ucDoEet(f))t+='\nDo EET se pošle záporná tržba.';
     if(!confirm(t))return;
-    ucPost({akce:'admin_vraceni',cislo,castka,klic:'vraceni_'+cislo+'_'+Date.now()},r=>'K faktuře '+cislo+' vráceno '+vzKc(castka)+'. '+(r.info||'')+ucEetVysledek(r.eet));
+    // Klíč zůstává stejný, dokud vrácení této částky neprojde: opakovaný klik po ztracené
+    // odpovědi skript pozná a nezapíše vrácení (ani zápornou tržbu EET) podruhé.
+    const kk=cislo+'|'+castka,okText=r=>'K faktuře '+cislo+' vráceno '+vzKc(castka)+'. '+(r.info||'')+ucEetVysledek(r.eet);
+    if(!ucVratKlic[kk])ucVratKlic[kk]='vraceni_'+cislo+'_'+Date.now().toString(36);
+    let r=await ucPost({akce:'admin_vraceni',cislo,castka,klic:ucVratKlic[kk]},okText);
+    // stejná částka k faktuře dnes už vrácena (např. po obnovení stránky) → jen s potvrzením
+    if(r&&r.error==='mozna_dvakrat'&&confirm(r.message+'\n\nOpravdu vrátit '+vzKc(castka)+' ZNOVU?')){
+      ucVratKlic[kk]='vraceni_'+cislo+'_'+Date.now().toString(36);
+      r=await ucPost({akce:'admin_vraceni',cislo,castka,znovu:true,klic:ucVratKlic[kk]},okText);
+    }
+    if(r&&r.ok)delete ucVratKlic[kk];
   };
+  const ucVratKlic={};   // cislo|castka → klíč rozpracovaného vrácení
   window.ucEetAkce=function(porad,stav){
     if(ucBezi)return;
     if(stav==='VYŘEŠENO'&&!confirm('Tržbu '+porad+' už neposílat a nehlásit?\n\nPoužij, když je vyřešená jinak, nebo se poslat nemá.'))return;
@@ -1737,7 +1751,8 @@
     const itemEl=document.getElementById('rez-'+id),archivBtn=itemEl.querySelector('.archiv-btn');
     archivBtn.disabled=true;archivBtn.textContent='Archivuji...';
     try{
-      const r=await gasPost({akce:'admin_archive',token,id,col,trzba});
+      // klíč: opakovaný požadavek (pomalá odpověď) skript pozná a archivace běží pod zámkem
+      const r=await gasPost({akce:'admin_archive',token,id,col,trzba,klic:'arch_'+id});
       if(r.error==='bad_token'){handleBadToken();return;}
       if(r.ok){
         allData=allData.filter(x=>x.id!==id);ulozCache();
