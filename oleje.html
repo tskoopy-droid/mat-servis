@@ -265,10 +265,10 @@ window.GAS_NACTENO.then(odesliMereniOleje);
   .olej-volba.olej-nova:nth-of-type(4){animation-delay:.08s}
   .olej-volba.olej-nova:nth-of-type(5){animation-delay:.12s}
   .olej-volba.olej-nova:nth-of-type(n+6){animation-delay:.16s}
-  .olej-volba,.olej-dalsi-btn{transition:opacity .28s ease,max-height .3s ease,margin .3s ease,padding .3s ease,border-width .3s ease;}
-  .olej-mizi{opacity:0;max-height:0!important;margin-bottom:0!important;padding-top:0!important;padding-bottom:0!important;
-    border-width:0!important;overflow:hidden;}
-  @media (prefers-reduced-motion:reduce){.olej-nova{animation:none}.olej-volba,.olej-dalsi-btn{transition:none}}
+  .sluzba-item.olej-volba{transition:opacity .16s ease,max-height .32s ease .06s,margin .32s ease .06s,padding .32s ease .06s,border-width .32s ease .06s;}
+  .sluzba-item.olej-volba.olej-mizi{opacity:0;max-height:0!important;min-height:0;margin-bottom:0!important;padding-top:0;padding-bottom:0;
+    border-width:0;overflow:hidden;pointer-events:none;}
+  @media (prefers-reduced-motion:reduce){.olej-nova{animation:none}.sluzba-item.olej-volba,.olej-volba .sluzba-check{transition:none}}
   .zaklad-radek{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;
     padding:14px 0;border-bottom:1px solid var(--border);}
   .zaklad-radek:first-of-type{padding-top:4px;}
@@ -1667,13 +1667,16 @@ function vykresliVolbuOleje() {
     seznam.forEach(function(x, i) {
       html += dlazdiceOleje(i, x, x === o, x === doporuceny, x === o ? '' : (stav.dalsiAnimace ? ' olej-nova' : ''));
     });
-    html += '<button type="button" class="olej-dalsi-btn" onclick="prepniDalsiOleje()">Skrýt nabídku</button>';
+    html += '<button type="button" aria-expanded="true" class="olej-dalsi-btn" onclick="prepniDalsiOleje()">Skrýt nabídku</button>';
   } else {
     html += dlazdiceOleje(seznam.indexOf(o), o, true, o === doporuceny) +
-      '<button type="button" class="olej-dalsi-btn" onclick="prepniDalsiOleje()">Vybrat jiný vhodný olej (' + (seznam.length - 1) + ')</button>';
+      '<button type="button" aria-expanded="false" class="olej-dalsi-btn" onclick="prepniDalsiOleje()">Vybrat jiný vhodný olej (' + (seznam.length - 1) + ')</button>';
   }
   stav.dalsiAnimace = false;
+  clearTimeout(stav.sbalitCasovac);
+  var vratFokus = box.contains(document.activeElement);
   box.innerHTML = html;
+  if (vratFokus) box.querySelector('.selected').focus({ preventScroll: true });
   box.style.display = '';
 }
 
@@ -1785,22 +1788,33 @@ function prepniDalsiOleje() {
   vykresliVolbuOleje();
 }
 
-/** Plynule zavře nabídku: ostatní oleje zmizí, vybraný zůstane nahoře. */
+/** Tlačítko zůstává pod výběrem i během sbalování. */
 function sbalNabidkuOleju_() {
+  clearTimeout(stav.sbalitCasovac);
   var box = document.getElementById('zakladVolbaOleje');
   if (!box || !stav.dalsiOtevreno) return;
-  box.querySelectorAll('.olej-volba:not(.selected), .olej-dalsi-btn').forEach(function(el) {
+  var vybrany = box.querySelector('.olej-volba.selected');
+  var ostatni = box.querySelectorAll('.olej-volba:not(.selected)');
+  var btn = box.querySelector('.olej-dalsi-btn');
+  if (!vybrany || !btn) return;
+  stav.dalsiOtevreno = false;
+  btn.textContent = 'Vybrat jiný vhodný olej (' + ostatni.length + ')';
+  btn.setAttribute('aria-expanded', 'false');
+  var bezPohybu = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  ostatni.forEach(function(el) {
+    el.inert = true;
+    el.classList.remove('olej-nova');
     el.style.maxHeight = el.offsetHeight + 'px';
-    void el.offsetHeight;              // ať prohlížeč zná výchozí výšku animace
+  });
+  void box.offsetHeight;
+  ostatni.forEach(function(el) {
+    if (bezPohybu) { el.hidden = true; el.style.display = 'none'; return; }
     el.classList.add('olej-mizi');
   });
-  setTimeout(function() {
-    stav.dalsiOtevreno = false;
-    vykresliVolbuOleje();
-    var r = box.getBoundingClientRect();
-    if (r.top < 70) window.scrollBy({ top: r.top - 90, behavior: 'smooth' });
-  }, 320);
+  var r = box.getBoundingClientRect();
+  if (r.top < 70) window.scrollBy({ top: r.top - 90, behavior: bezPohybu ? 'instant' : 'smooth' });
 }
+
 
 /**
  * Název oleje pro zákazníka. Total/Elf se nabízí jen u pevného intervalu,
@@ -1827,7 +1841,7 @@ function dlazdiceOleje(index, olej, vybrano, doporuceny, trida) {
   var ln = olejLogoANazev_(nazev);
   var pop = popisOleje_(olej);
   return '<div class="sluzba-item olej-volba' + (vybrano ? ' selected' : '') + (trida || '') + '" ' +
-         'style="margin-bottom:10px;" role="button" tabindex="0" onclick="vyberOlejIndex(' + index + ')">' +
+         'style="margin-bottom:10px;" role="button" aria-pressed="' + vybrano + '" tabindex="0" onclick="vyberOlejIndex(' + index + ')">' +
          '<div class="sluzba-left">' +
          '<div class="sluzba-check">' + (vybrano ? '✓' : '') + '</div>' + foto +
          '<div class="olej-info">' +
@@ -1908,8 +1922,8 @@ function vyberOlejIndex(i) {
   stav.olejVybrany = novy;
   zobrazZaklad();                    // označí se na svém místě, ceny se přepočítají
   aktualizujSouhrn();
-  clearTimeout(stav.sbalitCasovac);
-  stav.sbalitCasovac = setTimeout(sbalNabidkuOleju_, 450);   // chvilku je vidět výběr, pak se nabídka zavře
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) sbalNabidkuOleju_();
+  else stav.sbalitCasovac = setTimeout(sbalNabidkuOleju_, 250);
 }
 
 /**
