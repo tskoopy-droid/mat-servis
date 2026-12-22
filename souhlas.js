@@ -5,6 +5,18 @@
   var GA_ID = 'G-Z3Z3QHH5T7';
   var GAS_URL = 'https://script.google.com/macros/s/AKfycbzytqpchcUuufLG6G56OhK6NtBMWwudBH4aZMDVFK8PRXt7x4dOeWFxqwP1Ab4E67c0rw/exec';
   var p = new URLSearchParams(location.search);
+
+  // VIN z odkazu (?vin=…) vyjmout z adresy dřív, než se spustí měření – GA by jinak dostalo celou URL.
+  // Stránky ho čtou z window.MT_VIN; pro obnovení stránky zůstává v history.state.
+  try {
+    window.MT_VIN = p.get('vin') || (history.state && history.state.mtVin) || '';
+    if (p.has('vin')) {
+      var bezVin = new URLSearchParams(location.search);
+      bezVin.delete('vin');
+      var zb = bezVin.toString();
+      history.replaceState({ mtVin: window.MT_VIN }, '', location.pathname + (zb ? '?' + zb : '') + location.hash);
+    }
+  } catch (e) {}
   if (p.get('matdev') === '1') { try { localStorage.setItem('matdev', '1'); } catch (e) {} }
   if (p.get('matdev') === '0') { try { localStorage.removeItem('matdev'); } catch (e) {} }
 
@@ -34,8 +46,9 @@
   } catch (e) {}
 
   function spustGA() {
-    if (vyvojar || window.gtag) return;
-    window['ga-disable-' + GA_ID] = false;
+    if (vyvojar) return;
+    window['ga-disable-' + GA_ID] = false;   // i když je GA načtené: po „Nesouhlasím“ a znovu „Souhlasím“ zase měří
+    if (window.gtag) return;
     var s = document.createElement('script');
     s.async = true;
     s.src = 'https://www.googletagmanager.com/gtag/js?id=' + GA_ID;

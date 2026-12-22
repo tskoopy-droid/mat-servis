@@ -475,10 +475,16 @@ async function cekejNaPlatbu(checkoutId, clientId, cislo) {
 }
 
 async function zrusitKartu() {
-  document.getElementById('sumup-zrusit').disabled = true;
-  sumupBox('Ruším platbu na terminálu…', false);
-  try { await gasPost({ akce:'sumup_zrusit', token:getToken() }); } catch (e) {}
-  // výsledek (zrušeno / zaplaceno) přijde dalším dotazem na stav
+  const z = document.getElementById('sumup-zrusit');
+  sumupBox('Ruším platbu na terminálu…', true);
+  z.disabled = true;
+  let r = null;
+  try { r = await gasPost({ akce:'sumup_zrusit', token:getToken() }); } catch (e) {}
+  if (r && r.error === 'bad_token') { handleBadToken(); return; }
+  if (r && r.ok) return;   // výsledek (zrušeno / zaplaceno) přijde dalším dotazem na stav
+  // Mezitím platba skončila nebo běží nová (sumupBox tlačítko znovu odemkl) → hlášku už neukazovat
+  if (!sumupBezi || !z.disabled) return;
+  sumupBox('Zrušení se nepovedlo, terminál pořád čeká. Zkus to znovu, nebo platbu zruš přímo na terminálu.', true);
 }
 
 // Krátký zvuk: vysoký dvojtón = zaplaceno, hluboký tón = neprošlo / zrušeno

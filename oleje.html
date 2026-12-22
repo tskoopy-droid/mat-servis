@@ -3060,7 +3060,7 @@ function odeslat() {
 // ── VIN z URL parametru ───────────────────────────────────────
 window.addEventListener('load', function() {
   var params=new URLSearchParams(window.location.search);
-  var vinParam=params.get('vin');
+  var vinParam=window.MT_VIN||params.get('vin');   // souhlas.js ho z adresy schoval (kvůli GA)
   if (vinParam&&vinParam.length===17) { document.getElementById('vinInput').value=vinParam.toUpperCase(); nactiVin(); }
 });
 

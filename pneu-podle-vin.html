@@ -534,7 +534,7 @@
     nastavLogo(d.znacka);
     vykresliKola(d.kola);
     nastavStk(d);
-    $('prezutiOdkaz').href = 'prezuti.html?' + new URLSearchParams({ vin: d.vin, utm_source: 'web', utm_medium: 'pneu-podle-vin' }).toString();
+    $('prezutiOdkaz').href = 'prezuti.html?' + new URLSearchParams({ utm_source: 'web', utm_medium: 'pneu-podle-vin' }).toString();
 
     var m = d.motor, s = d.spotreba;
     var vykon = m.vykonKw ? cislo(m.vykonKw, 'kW') + ' (' + m.vykonK + ' k)' + (m.otacky ? ' při ' + cislo(m.otacky) + ' ot./min' : '') : '';
@@ -601,7 +601,7 @@
         if (d.error) { udalost('pneu_vin_nenalezen'); return ukazChybu(d.error); }
         udalost('pneu_vin_nalezen', { znacka: d.znacka });
         vykresli(d);
-        try { history.replaceState(null, '', '?vin=' + vin); } catch (e) {}
+        try { history.replaceState({ mtVin: vin }, ''); } catch (e) {}   // pro obnovení stránky; do adresy ne (GA)
       })
       .catch(function () { ukazChybu('Nepodařilo se načíst data z registru. Zkuste to prosím znovu.'); })
       .then(function () { clearTimeout(casovac); btn.disabled = false; btn.innerHTML = 'Načíst ' + SVG_SIPKA; });
@@ -691,7 +691,7 @@
   });
   form.addEventListener('submit', function (e) { e.preventDefault(); nacti(input.value.trim().toUpperCase()); });
 
-  var q = new URLSearchParams(location.search).get('vin');
+  var q = window.MT_VIN || new URLSearchParams(location.search).get('vin');   // souhlas.js ho z adresy schoval
   if (q) { input.value = q.toUpperCase(); nacti(input.value); }
 })();
 </script>
