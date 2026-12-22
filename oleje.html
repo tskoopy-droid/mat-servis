@@ -1231,6 +1231,7 @@ function nactiCenik() {
     olejePromise = Promise.race([
       olejePromise,
       naceneniProLimit.then(function(n) {
+        if (n && n.dodavka) return null;   // dodávka → rovnou poptávka, na Castrol nečekat
         var maNabidku = !!(n && n.olejeNabidka && n.olejeNabidka.ok &&
                            n.olejeNabidka.oleje && n.olejeNabidka.oleje.length);
         if (!maNabidku) return new Promise(function() {});   // bez nabídky čekat na Castrol
@@ -1256,6 +1257,8 @@ function nactiCenik() {
         gasJson(VIN_PROXY + '?vin=' + stav.vin + '&action=naceneni&trvale=1', 'naceneni', stav.vin);
 
       return naceneniPromise.then(function(n) {
+        // Dodávky online nenaceňujeme, ani když olej známe (rozhoduje GAS, jeDodavka_)
+        if (n && n.dodavka) return selhalo('dodavka');
         // Nabídka olejů všech značek přichází přibalená k nacenění (olejeNabidka).
         var x = { n: n, nab: n && n.olejeNabidka };
         var nab = (x.nab && x.nab.ok && x.nab.oleje && x.nab.oleje.length) ? x.nab : null;
@@ -2337,6 +2340,10 @@ function znackaChybi(img) {
 var NACENENI_DUVODY = {
   vykon_nad_limit: {
     info: 'U vozidel s výkonem nad ' + MAX_KW_ONLINE + ' kW připravujeme cenu výměny oleje individuálně. Odešlete poptávku a my vám nabídku pošleme e-mailem.',
+    sub:  'Zadejte email a my vám pošleme cenovou nabídku přímo pro vaše vozidlo.'
+  },
+  dodavka: {
+    info: 'U dodávek připravujeme cenu výměny oleje individuálně. Odešlete poptávku a my vám nabídku pošleme e-mailem.',
     sub:  'Zadejte email a my vám pošleme cenovou nabídku přímo pro vaše vozidlo.'
   },
   olej_chybi: {
