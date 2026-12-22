@@ -395,6 +395,21 @@ function syncEet() {
   if (!ulozeno && !sbtn.disabled) sbtn.innerHTML = cekaKarta ? '💾 Uložit bez terminálu' : '💾 Uložit a vytisknout';
 }
 
+// Během platby na terminálu jde klepnout jen na „Zrušit platbu“. Změna úhrady, položek, čísla
+// nebo Vymazat by uložila zaplacenou kartu špatně (bez EET), nebo vůbec.
+let zamcenePrvky = [];
+function zamkniFormular(zamknout) {
+  zamcenePrvky.forEach(el => { el.inert = false; });
+  zamcenePrvky = [];
+  if (!zamknout) return;
+  if (document.activeElement) document.activeElement.blur();
+  for (let el = document.getElementById('sumup-box'); el !== document.body; el = el.parentElement) {
+    [...el.parentElement.children].forEach(x => {
+      if (x !== el && !x.inert) { x.inert = true; zamcenePrvky.push(x); }
+    });
+  }
+}
+
 // ── Platba kartou na terminálu SumUp Solo ──
 async function zaplatitKartou() {
   if (sumupBezi || sumupKod) return;
@@ -403,12 +418,15 @@ async function zaplatitKartou() {
   if (!cislo) { alert('Zadej číslo faktury.'); document.getElementById('cislo').focus(); return; }
   const castka = celkem();
   if (castka <= 0) { alert('Faktura nemá žádné položky s cenou.'); return; }
+  // načtené díly by změnily částku až po odeslání na terminál
+  if (document.getElementById('zakazka-btn').disabled) { alert('Počkej, až se načtou díly ze zakázky.'); return; }
 
   sumupBezi = true;
   const kbtn = document.getElementById('karta-btn');
   const sbtn = document.getElementById('save-btn');
   kbtn.disabled = true; sbtn.disabled = true;
   setStatus('');
+  zamkniFormular(true);
   sumupBox('Posílám ' + fmtKc(castka) + ' na terminál…', false);
   try {
     let r = await gasPost({ akce:'sumup_platba', token:getToken(), cislo, castka });
@@ -431,12 +449,15 @@ async function zaplatitKartou() {
     }
     if (v.stav === 'zaplaceno') {
       sumupKod = v.kod; sumupCastka = castka;
+      document.getElementById('forma').value = 'Kartou';
       document.getElementById('forma').disabled = true;
       sumupBox((r.uz_zaplaceno ? '✅ Faktura už byla zaplacená kartou: ' : '✅ Platba kartou proběhla: ') + fmtKc(castka) + ' · kód ' + sumupKod, false, false, true);
       pipnuti(true);
       setStatus('Ukládám fakturu…', 'ok');
       sumupBezi = false;
       syncEet();
+      zamkniFormular(false);   // ukládání má vlastní vrstvu přes stránku
+      sbtn.disabled = false;   // kdyby se uložení zastavilo na kontrole, jde po opravě uložit
       await ulozAVytiskni();
       return;
     }
@@ -447,6 +468,7 @@ async function zaplatitKartou() {
     setStatus(e.message || 'Chyba platby.', 'err');
     kartaSelhala = true;
   } finally {
+    zamkniFormular(false);
     if (sumupBezi) {
       sumupBezi = false;
       sumupBox('', false, true);
@@ -972,6 +994,7 @@ async function ulozAVytiskni() {
   const faktura = {
     cislo: cislo,
     datum: document.getElementById('datum').value,
+    splatnost: document.getElementById('splatnost').value,   // neukládá se; server podle celého obsahu pozná změněnou fakturu
     odberatel: document.getElementById('odberatel_nazev').value.trim() || ODBERATEL_UNIVERZAL,
     ico: document.getElementById('odberatel_ico').value.trim(),
     adresa: document.getElementById('odberatel_adresa').value.trim(),
@@ -996,7 +1019,7 @@ async function ulozAVytiskni() {
       document.body.appendChild(vrstva);
       if (znovu) {
         faktura.znovu = true;
-        r = await gasPost({ akce:'faktura_save', token:getToken(), klic:KLIC + '_' + formular + '_' + cislo + '_z', faktura });
+        r = await gasPost({ akce:'faktura_save', token:getToken(), klic:KLIC + '_' + formular + '_' + cislo, faktura });
         if (r.error === 'bad_token') { handleBadToken(); return; }
       } else {
         r = { error:'mozna_dvakrat', message:'Neuloženo – stejná faktura už je uložená pod číslem ' + (r.cislo_drive || '?') + ' (najdeš ji v adminu v Účetnictví).' };
