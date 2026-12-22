@@ -2019,11 +2019,27 @@ function nastavLogoVozu(znacka) {
  */
 var BARVY_VOZU = ['bila', 'cerna', 'seda', 'modra', 'cervena', 'zelena', 'hneda', 'zluta', 'oranzova', 'fialova'];
 
-/** Registr vrací „ŠEDÁ“, ale i „ŠEDÁ-METAL“ apod. – rozhoduje první slovo. */
+// Registr (dataovozidlech) píše barvu jako „ZÁKLAD-DOPLNĚK“: ŠEDÁ, ŠEDÁ-METAL, ČERVENÁ-TMAVÁ,
+// ČERVENÁ-ZÁKLADNÍ… Některé vozy ale mají odstín mimo 10 základních barev, nejčastěji STŘÍBRNÁ
+// (veřejná data registru ji vedou jako ŠEDÁ). Ty se převedou na nejbližší základní barvu (2026-12-22).
+var BARVY_ODSTINY_ = {
+  stribrna:'seda', antracitova:'seda', grafitova:'seda', titanova:'seda', platinova:'seda',
+  perletova:'bila', kremova:'bila', smetanova:'bila',
+  bezova:'hneda', bronzova:'hneda', medena:'hneda', kavova:'hneda', cokoladova:'hneda', karamelova:'hneda',
+  zlata:'zluta', citronova:'zluta',
+  vinova:'cervena', bordo:'cervena', bordova:'cervena', ruzova:'cervena', karminova:'cervena', rubinova:'cervena',
+  tyrkysova:'modra', azurova:'modra', petrolejova:'modra', namornicka:'modra',
+  khaki:'zelena', olivova:'zelena', mentolova:'zelena',
+  lilova:'fialova', purpurova:'fialova', levandulova:'fialova'
+};
+/** Barva z registru → soubor obrázku (první slovo, které je barvou); neznámá nebo chybějící → modrá. */
 function souborBarvyVozu_(barva) {
-  var b = String(barva || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-    .trim().split(/[\s\-\/,]+/)[0];
-  return BARVY_VOZU.indexOf(b) >= 0 ? b : 'modra';
+  var slova = String(barva || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').split(/[^a-z]+/);
+  for (var i = 0; i < slova.length; i++) {
+    if (BARVY_VOZU.indexOf(slova[i]) >= 0) return slova[i];
+    if (BARVY_ODSTINY_[slova[i]]) return BARVY_ODSTINY_[slova[i]];
+  }
+  return 'modra';
 }
 
 /**
