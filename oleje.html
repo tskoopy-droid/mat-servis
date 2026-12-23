@@ -1132,7 +1132,7 @@ function vyplnKartuVozu_(sObrazkem) {
 function palivoText_() {
   var p = String(stav.palivo || '').toUpperCase(), t = [];
   if (/\bNM\b|NAFT|DIESEL/.test(p)) t.push('nafta');
-  if (/\bBA\b|BENZ/.test(p)) t.push('benzín');
+  if (/\bBA\s*\d*\b|BENZ/.test(p)) t.push('benzín');
   if (/LPG/.test(p)) t.push('LPG');
   if (/CNG/.test(p)) t.push('CNG');
   if (/\bEL\b|ELEKT/.test(p)) t.push(t.length ? 'elektro (hybrid)' : 'elektro');
@@ -1288,7 +1288,10 @@ function nactiCenik() {
           // Castrol API nic nevrátilo -> doporučený olej z nabídky (JSON),
           // objem = kapacita + 10 % (stejné pravidlo jako u Totalu).
           var zaloha = nab || t;
-          data = { oleje: [], objem: nab ? nab.objemRezerva : t.objemRezerva, cenaPrace: zaloha.cenaPrace,
+          // Část vozů má v datech místo náplně motoru jen 0,15–0,5 l → takový objem nepoužít
+          var objemZalohy = [nab && nab.objemRezerva, t && t.objemRezerva].filter(function(x) { return x >= 2; })[0];
+          if (!objemZalohy) return selhalo(duvodBezCastrolu);
+          data = { oleje: [], objem: objemZalohy, cenaPrace: zaloha.cenaPrace,
                    minDniRezervace: zaloha.minDniRezervace, jenTotal: true };
         }
 
@@ -2142,13 +2145,19 @@ function vyberObrazekVozu_(m, slug, barva) {
   return AUTA_URL + k.split('--')[0] + '/' + k + '--' + b + '.webp';
 }
 
+/** Ukazuje VIN na jinou generaci, než má vůz (slug) z nacenění? */
+function jinaGenerace_(vin, slug) {
+  var model = String(slug || '').split('--')[1] || '';
+  var g = generaceZVinu_(vin, function(rodina) { return jeRodina_(model, rodina); });
+  return !!g && !jeGenerace_(slug, g[2]);
+}
+
 async function nastavObrazekVozu(slug) {
   slug = String(slug || '');
   var vin = stav.vin, m = await mapaObrazku_(slug.split('--')[0]);
   if (!m || stav.vin !== vin) return;
   // Nacenění vrátilo jinou generaci, než jakou má vůz podle VINu → obrázek neměnit
-  var g = generaceZVinu_(vin, function(rodina) { return jeGenerace_(slug, rodina); });
-  if (g && stav.obrazekOdhad && !jeGenerace_(slug, g[2])) return;
+  if (stav.obrazekOdhad && jinaGenerace_(vin, slug)) return;
   var vyber = vyberObrazekVozu_(m, slug, souborBarvyVozu_(stav.barva));
   if (!vyber) { if (stav.obrazekOdhad) { stav.obrazekOdhad = ''; vyplnKartuVozu_(false); } return; }
   ukazObrazekVozu_(vyber);
@@ -2157,6 +2166,7 @@ async function nastavObrazekVozu(slug) {
 /** Karta se ukázala bez obrázku (limit OBRAZEK_MAX_MS) → po nacenění se přepne na kartu s obrázkem. */
 async function doplnObrazekVozu_(vin, slug) {
   slug = String(slug || '');
+  if (jinaGenerace_(vin, slug)) return;   // raději karta bez obrázku než s jinou generací
   var m = await mapaObrazku_(slug.split('--')[0]);
   if (!m || stav.vin !== vin) return;
   var cesta = vyberObrazekVozu_(m, slug, souborBarvyVozu_(stav.barva));
@@ -2272,9 +2282,9 @@ var GENERACE_VIN_ = [
   [/^WF0.{7}[89AB]/, 'kuga', 'kuga-i'],
   [/^WF0.{7}[D-J]/, 'kuga', 'kuga-ii'],
   [/^WF0.{7}[L-S]/, 'kuga', 'kuga-iii'],
-  [/^WF0.{7}[3-6]/, 'c-max', 'focus-c-max'],
-  [/^WF0.{7}[7-9]/, 'c-max', 'c-max!'],
-  [/^WF0.{7}[C-K]/, 'c-max', 'c-max-ii|c-max-ii-van'],
+  [/^WF0.{7}[3-6]/, 'c-max|focus-c-max', 'focus-c-max'],
+  [/^WF0.{7}[7-9]/, 'c-max|focus-c-max', 'c-max!|focus-c-max'],
+  [/^WF0.{7}[C-K]/, 'c-max|focus-c-max', 'c-max-ii|c-max-ii-van'],
   [/^WF0.{7}[Y1-5]/, 'galaxy', 'galaxy-i|galaxy-mk-i-van'],
   [/^WF0.{7}[7-9A-E]/, 'galaxy', 'galaxy-ii|galaxy-mk-ii-van'],
   [/^WF0.{7}[G-N]/, 'galaxy', 'galaxy-iii|galaxy-mk-iii-van'],
@@ -2343,8 +2353,8 @@ var GENERACE_VIN_ = [
   [/^V[FR]7SX/, 'c3', 'c3-iii|c3-origin-iii'],
   [/^V[FR]7L[ACR]/, 'c4', 'c4-i|c4-kupe'],
   [/^V[FR]7NC/, 'c4', 'c4-ii'],
-  [/^V[FR]7U[AD]/, 'c4', 'c4-picasso-i-velkoprostorova-limuzina|c4-grand-picasso-i'],
-  [/^V[FR]73[ADE]/, 'c4', 'c4-picasso-ii|c4-grand-picasso-ii|c4-spacetourer'],
+  [/^V[FR]7U[AD]/, 'c4|c4-picasso', 'c4-picasso-i-velkoprostorova-limuzina|c4-grand-picasso-i'],
+  [/^V[FR]73[ADE]/, 'c4|c4-picasso', 'c4-picasso-ii|c4-grand-picasso-ii|c4-spacetourer'],
   [/^V[FR]7D[CE]/, 'c5', 'c5-i'],
   [/^V[FR]7R[CE]/, 'c5', 'c5-ii'],
   [/^V[FR]7R[DW]/, 'c5', 'c5-iii'],
@@ -2412,9 +2422,9 @@ var GENERACE_VIN_ = [
   [/^TOYOTA:[AZ]CA2/, 'rav-4', 'rav-4-ii'],
   [/^TOYOTA:XP9F/, 'yaris', 'yaris-2005'],
   [/^TOYOTA:XP13M/, 'yaris', 'yaris-2010|yaris-schranky-sikma-zad'],
-  [/^TOYOTA:XP[AB]1F/, 'yaris', 'yaris-2020|yaris-cross'],
+  [/^TOYOTA:XP[AB]1F/, 'yaris|yaris-cross', 'yaris-2020|yaris-cross'],
   [/^TOYOTA:(ZE1[HE]E)/, 'corolla', 'corolla-sikma-zadni-cast-2018|corolla-limuzina-2019|corolla-kombi-2019'],
-  [/^TOYOTA:(ZZ|CD)E12/, 'corolla', 'corolla-2001|corolla-kombi-2001|corolla-limuzina-2000|corolla-verso-2001'],
+  [/^TOYOTA:(ZZ|CD)E12/, 'corolla|corolla-verso', 'corolla-2001|corolla-kombi-2001|corolla-limuzina-2000|corolla-verso-2001'],
   [/^TOYOTA:E15EJ/, 'corolla', 'corolla-limuzina-2013'],
   [/^TOYOTA:T27/, 'avensis', 'avensis-kombi-2008|avensis-limuzina-2008'],
   [/^TOYOTA:(ZZ|AZ|AD|CD)T25/, 'avensis', 'avensis-2003|avensis-kombi-2003|avensis-limuzina-2003']
@@ -2432,7 +2442,11 @@ function jeGenerace_(slug, generace) {
 /** Patří název modelu z registru („I 30“, „CEE´D“, „320 D“) do rodiny z tabulky? */
 function jeRodina_(model, rodiny) {
   var cisty = function(t) { return String(t || '').normalize('NFD').toLowerCase().replace(/[^a-z0-9]/g, ''); };
-  return rodiny.split('|').some(function(r) { return cisty(model).indexOf(cisty(r)) === 0; });
+  // „Focus C-Max“ není Focus, „C3 Picasso“ není C3 (stejně jako JINY_MODEL_ v naceneni_api.gs)
+  var jiny = /^(cmax|picasso|pluriel|aircross|cactus|x$|cross|verso|granturismo|express|pickup)/;
+  return rodiny.split('|').some(function(r) {
+    return cisty(model).indexOf(cisty(r)) === 0 && !jiny.test(cisty(model).slice(cisty(r).length));
+  });
 }
 /** Pravidlo z tabulky pro VIN, když mu odpovídá i model (název z registru nebo slug vozu); jinak null. */
 function generaceZVinu_(vin, sediModel) {
