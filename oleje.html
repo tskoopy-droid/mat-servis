@@ -1212,7 +1212,7 @@ var CASTROL_LIMIT_MS = 2500;   // jak dlouho po nacenění ještě čekat na Cas
 function nactiCenik() {
   // Výkon nad stropem -> rovnou poptávka (výkon z registru; neznámý výkon kalkulačku nezastaví)
   var kw = parseFloat(String(stav.vykon || '').replace(',', '.'));
-  // Čistý elektromobil olej nemá (hybridy ano – u nich je v palivu i benzín nebo nafta)
+  // U čistého elektromobilu výměnu motorového oleje nenabízíme (u hybridů ano – u nich je v palivu i benzín nebo nafta)
   if (palivoText_() === 'Elektro') return selhalo('elektromobil');
   if (kw > MAX_KW_ONLINE) return selhalo('vykon_nad_limit');
 
@@ -2387,7 +2387,7 @@ var NACENENI_DUVODY = {
     sub:  'Zadejte email a my vám pošleme cenovou nabídku přímo pro vaše vozidlo.'
   },
   elektromobil: {
-    info: 'Vaše vozidlo je elektromobil. Motorový olej ani olejový filtr nemá, výměna oleje se ho proto netýká.',
+    info: 'Vaše vozidlo je elektromobil, výměnu motorového oleje u něj online nenabízíme.',
     sub:  '',
     bezPoptavky: true
   },
