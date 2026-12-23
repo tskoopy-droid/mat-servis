@@ -76,8 +76,10 @@ function nactiKalendarGAS(rucne) {
   MERENI.rucne = !!rucne;
   window.GAS_ROZVRH = null;
   window.GAS_BOOKED = {};
+  window.GAS_KALENDAR_HOTOV = false;
   return Promise.all([loadRozvrhGAS(), loadObsazeneGAS()]).then(function(){
     if (OBSAZENE_CHYBA) { window.GAS_ROZVRH = 'error'; window.GAS_BOOKED = {}; }
+    window.GAS_KALENDAR_HOTOV = true;
   });
 }
 window.GAS_NACTENO = nactiKalendarGAS(false);
@@ -555,10 +557,13 @@ window.GAS_NACTENO.then(odesliMereniOleje);
     <div class="info-box" id="infoNaceneni">Pro vaše vozidlo nemáme olej v ceníku. Odešlete poptávku a my vás kontaktujeme.</div>
     <button class="back-btn-cal" id="btnZnovuCeny" onclick="znovuNacistCeny()" style="display:none;width:100%;justify-content:center;min-height:44px;margin:0 0 14px;">Zkusit načíst ceny znovu</button>
     <div class="naceneni-section" id="naceneniSection">
+      <div id="naceneniOdeslano" style="display:none;text-align:center;padding:12px;color:var(--green);font-weight:600;">✓ Poptávka odeslána! Brzy vás kontaktujeme.</div>
+      <div id="naceneniForm">
       <div class="naceneni-title">Odeslat k nacenění</div>
       <div class="naceneni-sub">Zadejte email a my vám pošleme cenovou nabídku přímo pro vaše vozidlo.</div>
       <div class="field"><label for="naceneniEmail">Váš email</label><input type="email" id="naceneniEmail" name="email" placeholder="vas@email.cz" autocomplete="email" inputmode="email"></div>
       <button onclick="odeslaPoptavku()" style="width:100%;padding:13px;background:var(--blue);border:none;border-radius:12px;font-family:Inter,sans-serif;font-weight:700;font-size:14px;color:#fff;cursor:pointer;">Odeslat poptávku</button>
+      </div>
     </div>
     <div id="olejContinueWrap" style="margin-top:16px;display:none;">
       <button onclick="naZakladniCenu()" style="width:100%;padding:14px;background:var(--blue);border:none;border-radius:14px;font-family:Inter,sans-serif;font-weight:700;font-size:15px;color:#fff;cursor:pointer;">Pokračovat →</button>
@@ -964,6 +969,7 @@ function dekodujRokVin(vin) {
 
 // ── Krok 1: VIN ───────────────────────────────────────────────
 function nactiVin() {
+  if (document.getElementById('vinBtn').disabled) return;   // už se načítá (Enter v políčku)
   var vin = document.getElementById('vinInput').value.trim().toUpperCase();
   var err = document.getElementById('vinError');
   err.classList.remove('visible');
@@ -1020,7 +1026,7 @@ function nactiVin() {
       stav.stkDoIso = ''; stav.stkDo = ''; stav.sluzby.stk = null;
       stav.stkPromise = vozidloHned
         .then(function(d) {
-          if (d && !d.error && d.stkDoIso) { stav.stkDoIso = d.stkDoIso; stav.stkDo = d.stkDo || ''; }
+          if (stav.vin === vin && d && !d.error && d.stkDoIso) { stav.stkDoIso = d.stkDoIso; stav.stkDo = d.stkDo || ''; }
         })
         .catch(function() {});
 
@@ -1173,6 +1179,13 @@ function resetVin() {
   skryjObrazekVozu();
   stav = { vin:'',znacka:'',model:'',typ:'',varianta:'',karoserie:'',emisniUroven:'',kodMotoru:'',palivo:'',objem:0,rok:'',vykon:'',barva:'',rokRegistrace:'',kodMotoruRegistr:'',castrolVarianty:[],castrolData:null,castrolPreloadPromise:null,naceneni:null,naceneniPromise:null,olejeStandard:null,olejeLL:null,kabinaVarianta:null,olejVybrany:null,olejCastrol:null,olejTotal:null,totalData:null,doliti:false,cenik:null,sluzby:{vzduch:null,kabina:false,palivo:null,stk:null,reset:true},stkDo:'',stkDoIso:'',stkPromise:null,selDate:null,selTime:null,cenaCelkem:0,slevovyKod:'',slevaProcent:0,slevaKc:0,cenaPredSlevou:0 };
   document.getElementById('vinInput').value = '';
+  // Slevový kód a poptávka patří k předchozímu autu – pro nové začínají znovu
+  var kod = document.getElementById('fSlevaKod'), btnKod = document.getElementById('btnUplatnitKod');
+  kod.value = ''; kod.disabled = false;
+  btnKod.disabled = false; btnKod.textContent = 'Uplatnit';
+  document.getElementById('slevaStatus').style.display = 'none';
+  document.getElementById('naceneniEmail').value = '';
+  ukazPoptavkuOdeslanou_(false);
   document.getElementById('vinError').classList.remove('visible');
   zobrazKartu('cardVin');
   updateSteps(1);
@@ -1209,7 +1222,14 @@ function pokracujNaSluzby() {
 // OPRAVA: castrolPreloadPromise již vrací JSON přímo (ne Response).
 // Pokud preload není k dispozici, fetch + .json() provedeme zde.
 var CASTROL_LIMIT_MS = 2500;   // jak dlouho po nacenění ještě čekat na Castrol API
+var _cenikBeh = 0;
 function nactiCenik() {
+  // Odpověď platí jen pro tohle auto a dokud zákazník čeká na kartě oleje. Kdo mezitím odešel
+  // zpět nebo zadal jiné auto, tomu pozdní odpověď nesmí přepsat ceny ani přepnout kartu.
+  var beh = ++_cenikBeh, muj = stav;
+  function plati() {
+    return beh === _cenikBeh && stav === muj && !document.getElementById('cardOlej').classList.contains('hidden');
+  }
   // Výkon nad stropem -> rovnou poptávka (výkon z registru; neznámý výkon kalkulačku nezastaví)
   var kw = parseFloat(String(stav.vykon || '').replace(',', '.'));
   // U čistého elektromobilu výměnu motorového oleje nenabízíme (u hybridů ano – u nich je v palivu i benzín nebo nafta)
@@ -1241,7 +1261,7 @@ function nactiCenik() {
                            n.olejeNabidka.oleje && n.olejeNabidka.oleje.length);
         if (!maNabidku) return new Promise(function() {});   // bez nabídky čekat na Castrol
         return new Promise(function(res) {
-          setTimeout(function() { stav.castrolCasLimit = true; res(null); }, CASTROL_LIMIT_MS);
+          setTimeout(function() { muj.castrolCasLimit = true; res(null); }, CASTROL_LIMIT_MS);
         });
       })
     ]);
@@ -1249,9 +1269,11 @@ function nactiCenik() {
 
   olejePromise
     .then(function(data) {
+      if (!plati()) return;
       // Castrol vůz znát nemusí — pak může výměnu nabídnout olej Total/Elf,
       // který přijde s naceněním (n.total). Proto se na nacenění čeká vždy.
-      var castrolOk = !!(data && !data.error && data.oleje && data.oleje.length);
+      // Bez rozumné náplně se Castrol nepoužije – stav.objem je do té chvíle obsah motoru v cm³.
+      var castrolOk = !!(data && !data.error && data.oleje && data.oleje.length && Number(data.objem) >= 2);
       // zadny_olej / not_found = Castrol odpověděl, jen olej nemáme v ceníku
       // nebo vůz nezná → „nemáme olej v ceníku“, ne „nepodařilo se načíst“.
       var duvodBezCastrolu = (!data || (data.error && data.error !== 'zadny_olej' && data.error !== 'not_found'))
@@ -1262,6 +1284,7 @@ function nactiCenik() {
         gasJson(VIN_PROXY + '?vin=' + stav.vin + '&action=naceneni&trvale=1', 'naceneni', stav.vin);
 
       return naceneniPromise.then(function(n) {
+        if (!plati()) return;
         // Dodávky online nenaceňujeme, ani když olej známe (rozhoduje GAS, jeDodavka_)
         if (n && n.dodavka) return selhalo('dodavka');
         // Nabídka olejů všech značek přichází přibalená k nacenění (olejeNabidka).
@@ -1296,7 +1319,7 @@ function nactiCenik() {
         }
 
         stav.castrolData = data;
-        stav.objem       = data.objem || stav.objem;
+        stav.objem       = data.objem;
         stav.kodMotoru   = data.kodMotoru || stav.kodMotoru;
         stav.cenik       = data;
         // Varianty vozu, které Castrol po VINu nabídl. Zákazníkovi se
@@ -1306,6 +1329,7 @@ function nactiCenik() {
         stav.totalData   = t;
         stav.naceneni    = n;
         poMinNacitani_(function() {
+          if (!plati()) return;
           nastavCenyFiltru();
           zobrazKategorieOleje(data);
         });
@@ -1315,6 +1339,7 @@ function nactiCenik() {
 
   function selhalo(duvod) {
     poMinNacitani_(function() {
+      if (!plati()) return;
       document.getElementById('olejLoading').style.display = 'none'; zastavNacitani_();
       zobrazNaceneni(duvod);
     });
@@ -2568,7 +2593,7 @@ function pripravObrazekVozu_(vin, naceneniPromise) {
     var cesta = await odhadObrazekVozu_(vin).catch(function() { return null; });
     if (!cesta) {   // odhad nevyšel → počká se na nacenění
       var n = await naceneniPromise.catch(function() { return null; });
-      if (!n || !n.slug || stav.vin !== vin) return null;
+      if (!n || !n.slug || stav.vin !== vin || jinaGenerace_(vin, n.slug)) return null;
       var m = await mapaObrazku_(String(n.slug).split('--')[0]);
       cesta = m ? vyberObrazekVozu_(m, String(n.slug), souborBarvyVozu_(stav.barva)) : null;
       if (!cesta) return null;
@@ -2833,9 +2858,11 @@ function uplatnitKod() {
   var btn = document.getElementById('btnUplatnitKod');
   if (!kod) { status.style.display='block'; status.style.color='var(--red,#c0392b)'; status.textContent='Zadejte kód.'; return; }
   btn.disabled = true; btn.textContent = '…';
+  var muj = stav;   // odpověď ke kódu předchozího auta se zahodí
   fetch(window.GAS_URL + '?action=overit_kod&kod=' + encodeURIComponent(kod), { method:'GET', redirect:'follow' })
   .then(function(r){ return r.json(); })
   .then(function(resp) {
+    if (stav !== muj) return;
     if (resp && resp.ok) {
       stav.slevovyKod = kod;
       stav.slevaProcent = Number(resp.sleva_procent) || 0;
@@ -2855,6 +2882,7 @@ function uplatnitKod() {
     }
   })
   .catch(function() {
+    if (stav !== muj) return;
     status.style.display='block';
     status.style.color='#c0392b';
     status.textContent='Chyba spojení. Zkuste znovu.';
@@ -2863,12 +2891,19 @@ function uplatnitKod() {
   });
 }
 
+/** Po odeslání se formulář poptávky jen schová, aby šla pro další auto poslat nová. */
+function ukazPoptavkuOdeslanou_(ano) {
+  document.getElementById('naceneniForm').style.display = ano ? 'none' : '';
+  document.getElementById('naceneniOdeslano').style.display = ano ? 'block' : 'none';
+}
+
 var poptavkaOdesila = false;   // dvojklik by poslal dvě poptávky
 function odeslaPoptavku() {
   var email = document.getElementById('naceneniEmail').value.trim();
   if (!email) { alert('Zadejte prosím email.'); return; }
   if (poptavkaOdesila) { alert('Poptávka se odesílá, chvilku strpení.'); return; }
   poptavkaOdesila = true;
+  var muj = stav;
   fetch(OLEJE_API, {
     method: 'POST', redirect: 'follow',
     body: JSON.stringify({ akce:'poptavka', duvod:(stav.naceneniDuvod || 'olej_chybi'), vin:stav.vin, znacka:stav.znacka, model:stav.model, kodMotoru:stav.kodMotoru, palivo:stav.palivo, objem:stav.objem, email:email })
@@ -2877,12 +2912,13 @@ function odeslaPoptavku() {
   .then(function(resp) {
     poptavkaOdesila = false;
     if (!resp || (resp.status && resp.status !== 'ok')) {
-      alert((resp && resp.message) || 'Poptávku se nepodařilo odeslat. Zkuste to prosím znovu nebo volejte 731 885 825.');
+      alert((resp && resp.message) || 'Poptávku se nepodařilo odeslat. Zkuste to prosím znovu.');
       return;
     }
+    merOlej('olej_poptavka_odeslana', { duvod: muj.naceneniDuvod || '' });
+    if (stav !== muj) return;   // zákazník už řeší jiné auto
     document.getElementById('infoNaceneni').classList.remove('visible');
-    merOlej('olej_poptavka_odeslana', { duvod: stav.naceneniDuvod || '' });
-    document.getElementById('naceneniSection').innerHTML = '<div style="text-align:center;padding:12px;color:var(--green);font-weight:600;">✓ Poptávka odeslána! Brzy vás kontaktujeme.</div>';
+    ukazPoptavkuOdeslanou_(true);
   })
   .catch(function() { poptavkaOdesila = false; alert('Chyba při odesílání. Zkuste znovu.'); });
 }
@@ -2921,7 +2957,9 @@ function nastavProgress(id) {
   if (fill) fill.style.width = Math.round(6 + podil * 94) + '%';
 }
 
+var rezervaceOdesila = false;   // během odesílání se nesmí měnit termín ani auto
 function zpetNa(id, step) {
+  if (rezervaceOdesila) return;
   zobrazKartu(id);
   updateSteps(step);
   if (id === 'cardTermin') renderCalendar();
@@ -3139,9 +3177,9 @@ function renderCalendar() {
   if (sub) sub.textContent = 'Nejbližší dostupný termín je za ' + nd + ' ' + (nd < 5 ? 'pracovní dny' : 'pracovních dní') + '.';
   document.getElementById('timeSlotsContainer').style.display = 'none';
 
-  // Rozvrh se ještě načítá — loader a po dokončení překreslit,
+  // Rozvrh nebo obsazené termíny se ještě načítají (bez obsazených by vše vypadalo volné) — loader a po dokončení překreslit,
   // pokud je zákazník pořád na kartě termínu.
-  if (window.GAS_ROZVRH === null) {
+  if (window.GAS_ROZVRH === null || !window.GAS_KALENDAR_HOTOV) {
     box.innerHTML = '<div style="text-align:center;padding:40px 16px;color:var(--text-muted);font-size:14px;">' +
       '<svg viewBox="0 0 24 24" style="width:32px;height:32px;stroke:var(--blue);fill:none;stroke-width:2.5;stroke-linecap:round;animation:vinSpin 0.8s linear infinite;display:block;margin:0 auto 12px;"><path d="M21 12a9 9 0 1 1-6.2-8.6"/></svg>' +
       'Načítá se kalendář…</div>';
@@ -3317,6 +3355,7 @@ function odeslat() {
   var btn=document.querySelector('.submit-btn');
   btn.innerHTML='<span class="mini-spinner" aria-hidden="true"></span>Čekejte na potvrzení…';
   btn.classList.add('odesila'); btn.setAttribute('aria-busy','true'); btn.disabled=true;
+  rezervaceOdesila = true;
 
   var payload={
     akce:'rezervace', jmeno:jmeno, telefon:telefonKUlozeni(telefon), email:email, poznamka:poznamka,
@@ -3347,6 +3386,7 @@ function odeslat() {
   // se tak dá nahlásit přesně to, co přišlo.
   .then(function(r){ return r.text(); })
   .then(function(text) {
+    rezervaceOdesila = false;
     var resp=null;
     try { resp=JSON.parse(text); } catch(e) {}
 
@@ -3396,6 +3436,7 @@ function odeslat() {
     nejistyVysledek('neocekavana_odpoved', text);
   })
   .catch(function(e) {
+    rezervaceOdesila = false;
     nejistyVysledek('sit', String((e&&e.message)||e));
   });
 
