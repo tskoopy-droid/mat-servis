@@ -489,6 +489,7 @@ let autoSkipHotovo = false;
 let odesilani = false;
 let zamceno = false;
 let zamcenoText = '';
+const ODESLANI_LIMIT_MS = 90000;
 
 // Auta objednaná v této návštěvě: [{datum, cas, auto}]. Slouží k vyznačení
 // v kalendáři při „Přidat další auto“. Po obnovení stránky se zapomenou.
@@ -639,7 +640,8 @@ function isWorkingDay(year, month, day) {
   if (slots.length === 0) return false;
   const today = new Date();
   const isToday = year === today.getFullYear() && month === today.getMonth() && day === today.getDate();
-  if (isToday) return slots.some(t => !isSlotTooSoon(ds, t));
+  // Dnes musí být aspoň jeden čas zároveň volný i s předstihem, jinak by den vypadal volně a nešlo vybrat nic
+  if (isToday) { const booked = getBooked(ds); return slots.some(t => !isSlotTooSoon(ds, t) && !booked.includes(t)); }
   return true;
 }
 
@@ -747,9 +749,12 @@ function renderCalendar() {
   }
   if (!prvniVolny) {
     merPrezuti('prezuti_zadny_termin');
+    // Zákazník, kterému někdo zabral poslední termín, musí vědět, že jeho rezervace neprošla
+    const odmitnuto = window._slotError ? 'Vybraný termín už není k dispozici, rezervace se neuložila.<br>' : '';
+    window._slotError = false;
     document.getElementById("view-date").innerHTML = `
       <div class="card" style="text-align:center;padding:30px 16px;background:#fef9f0;border:1px solid #f4d68a;color:#8a6d2f;font-weight:600;font-size:14px;line-height:1.5;">
-        Aktuálně není žádný volný termín.<br>Zkuste to prosím později.
+        ${odmitnuto}Aktuálně není žádný volný termín.<br>Zkuste to prosím později.
       </div>`;
     return;
   }
@@ -1025,6 +1030,7 @@ function plnyDenKlik(ds) {
 }
 
 function selectDate(ds) {
+  if (ds !== state.selDate) state.selTime = null;   // čas z jiného dne nezvýrazňovat
   state.selDate = ds;
   state.step = 2;
   updateSteps();
@@ -1043,6 +1049,7 @@ function selectTime(t) {
 }
 
 function goBack(toStep) {
+  if (odesilani) return;   // během odesílání zůstat u formuláře, ať je vidět výsledek
   // Zpět z výběru času = vybral den, ale žádný čas mu nevyhovoval
   merPrezuti(toStep === 2 ? 'prezuti_zpet_z_casu' : 'prezuti_zpet_z_formulare');
   state.step = toStep - 1;
@@ -1167,6 +1174,11 @@ function submitForm() {
   const datum = state.selDate;
   const cas = state.selTime;
 
+  // Formulář mohl zůstat dlouho otevřený → termín znovu ověřit
+  if (isSlotTooSoon(datum, cas)) { zpetDoKalendare(); return; }
+
+  if (navigator.onLine === false) { zobrazChybu('Nejste připojeni k internetu. Zkuste to prosím později.'); return; }   // nic neodešlo
+
   odesilani = true;
   zobrazChybu('');
   const btn = document.getElementById("submit-btn");
@@ -1176,11 +1188,16 @@ function submitForm() {
   const skryjOdesilaniInfo = () => { btn.removeAttribute("aria-busy"); if (btn.className === "submit-btn odesila") btn.className = "submit-btn inactive"; };
   const odeslaniStart = performance.now();
 
+  // Bez časového limitu by stránka při zaseknutém spojení čekala donekonečna
+  const ctrl = (typeof AbortController === 'function') ? new AbortController() : null;
+  const limit = ctrl ? setTimeout(() => ctrl.abort(), ODESLANI_LIMIT_MS) : null;
+
   // Jediny POST na GAS - ten se postara o Firestore zapis, mail zakaznikovi,
   // notifikaci operatorovi i audit log do sheetu.
   fetch(GAS_URL, {
     method: 'POST',
     redirect: 'follow',
+    signal: ctrl ? ctrl.signal : undefined,
     body: JSON.stringify({
       akce: 'prezuti',
       sluzba: 'Přezutí pneumatik',
@@ -1204,6 +1221,7 @@ function submitForm() {
   .then(text => {
     let data = null;
     try { data = JSON.parse(text); } catch (x) {}
+    clearTimeout(limit);
     odesilani = false;
     skryjOdesilaniInfo();
     const odeslaniMs = performance.now() - odeslaniStart;
@@ -1241,15 +1259,7 @@ function submitForm() {
         if (window.GAS_BOOKED[datum].indexOf(cas) < 0) window.GAS_BOOKED[datum].push(cas);
       } catch (x) {}
       // Zpět na kalendář — údaje zůstanou v state.kontakt a formulář je znovu vyplní
-      state.selDate = null;
-      state.selTime = null;
-      state.step = 1;
-      window._slotError = true;
-      updateSteps();
-      // Kalendář může být starý (stránka dlouho otevřená) → načíst znovu rozvrh i obsazenost
-      try { loadGasData(false); } catch (x) {}
-      renderCalendar();
-      showView("date");
+      zpetDoKalendare();
       return;
     }
 
@@ -1266,11 +1276,24 @@ function submitForm() {
     nejistyVysledek('neocekavana_odpoved', text);
   })
   .catch(err => {
+    clearTimeout(limit);
     odesilani = false;
     skryjOdesilaniInfo();
     merOdeslani(performance.now() - odeslaniStart, undefined, 'sit');
     nejistyVysledek('sit', String((err && err.message) || err));
   });
+
+  function zpetDoKalendare() {
+    state.selDate = null;
+    state.selTime = null;
+    state.step = 1;
+    window._slotError = true;
+    updateSteps();
+    // Kalendář může být starý (stránka dlouho otevřená) → načíst znovu rozvrh i obsazenost
+    try { loadGasData(false); } catch (x) {}
+    renderCalendar();
+    showView("date");
+  }
 
   // Rezervace se mohla uložit. Tlačítko zůstává zablokované,
   // aby zákazník nevytvořil druhou rezervaci.
@@ -1283,18 +1306,35 @@ function submitForm() {
     btn.textContent = 'Odesláno, ověřujeme';
     btn.className = 'submit-btn inactive';
 
-    try {
-      fetch(GAS_URL, {
-        method: 'POST',
-        redirect: 'follow',
-        body: JSON.stringify({
-          akce: 'klient_chyba', zdroj: 'prezuti', typ: typ,
-          detail: String(detail || '').slice(0, 1000),
-          jmeno: n, telefon: telefonKUlozeni(p), email: e,
-          vin: '', datum: datum || '', cas: cas || ''
-        })
-      }).catch(function(){});
-    } catch (x) {}
+    // Slib „ozveme se“ platí, jen když hlášení k nám dojde. Když nedojde, spojení nefunguje → zkusit později.
+    const slib = zamcenoText;
+    zamcenoText = 'Ověřujeme, jestli rezervace prošla. Prosím neodesílejte ji znovu.';
+    zobrazChybu(zamcenoText);
+    const c2 = (typeof AbortController === 'function') ? new AbortController() : null;
+    const lim2 = setTimeout(() => { if (c2) c2.abort(); }, 60000);   // server hlášení zpracovává i 20 s
+    fetch(GAS_URL, {
+      method: 'POST', redirect: 'follow', signal: c2 ? c2.signal : undefined,
+      body: JSON.stringify({
+        akce: 'klient_chyba', zdroj: 'prezuti', typ: typ,
+        detail: String(detail || '').slice(0, 1000),
+        jmeno: n, telefon: telefonKUlozeni(p), email: e,
+        vin: '', datum: datum || '', cas: cas || ''
+      })
+    })
+      .then(r => r.json())
+      .then(d => {
+        clearTimeout(lim2);
+        if (!d || !(d.ok || d.status === 'ok')) throw new Error('hlášení nedošlo');
+        zamcenoText = slib;
+        zobrazChybu(slib);
+      })
+      .catch(() => {
+        clearTimeout(lim2);
+        zamceno = false;
+        zobrazChybu('Spojení nefunguje. Zkuste to prosím později. Pokud vám mezitím přijde potvrzení na ' + e + ', rezervace prošla a znovu ji neodesílejte.');
+        const b = document.getElementById('submit-btn');
+        if (b) { b.textContent = 'Potvrdit rezervaci →'; checkForm(); }
+      });
   }
 }
 

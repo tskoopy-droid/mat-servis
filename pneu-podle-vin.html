@@ -490,7 +490,7 @@
     var box = $('stkBox');
     box.className = 'stk';
     if (!d.stkDoIso) return;
-    var dny = Math.ceil((new Date(d.stkDoIso + 'T23:59:59') - new Date()) / 86400000);
+    var dny = Math.round((new Date(d.stkDoIso + 'T00:00:00') - new Date().setHours(0, 0, 0, 0)) / 86400000);
     if (dny > STK_PRED_DNY) {
       box.classList.add('klid');
       $('stkNadpis').textContent = 'STK platná do';
@@ -571,7 +571,7 @@
 
     var stk = esc(d.stkDo);
     if (d.stkDoIso) {
-      var dny = Math.ceil((new Date(d.stkDoIso + 'T23:59:59') - new Date()) / 86400000);
+      var dny = Math.round((new Date(d.stkDoIso + 'T00:00:00') - new Date().setHours(0, 0, 0, 0)) / 86400000);
       if (dny < 0) stk += ' <span class="stitek st-cervena">propadlá</span>';
       else if (dny <= STK_PRED_DNY) stk += ' <span class="stitek st-zluta">za ' + dny + ' dní</span>';
     }
@@ -585,8 +585,17 @@
   }
 
   // ── Načtení ──────────────────────────────────────────────────
+  var poradi = 0;   // odpověď k dřívějšímu VINu se zahodí
+  function zahodVysledek(vin) {   // vin = načítá se znovu stejné auto → v historii zůstává
+    poradi++;
+    $('vysledek').style.display = 'none';
+    try { if (!vin || (history.state || {}).mtVin !== vin) history.replaceState(null, ''); } catch (e) {}
+    btn.disabled = false; btn.innerHTML = 'Načíst ' + SVG_SIPKA;
+  }
   function nacti(vin) {
     chyba.classList.remove('vidno');
+    zahodVysledek(vin);
+    var moje = poradi;
     if (vin.length !== 17) return ukazChybu('VIN musí mít přesně 17 znaků.');
     if (/[IOQ]/.test(vin)) return ukazChybu('VIN nesmí obsahovat písmena I, O ani Q – pravděpodobně jde o 1 nebo 0.');
     if (!/^[A-HJ-NPR-Z0-9]{17}$/.test(vin)) return ukazChybu('VIN obsahuje nepovolené znaky.');
@@ -598,13 +607,14 @@
     fetch(GAS_URL + '?action=vozidlo&vin=' + encodeURIComponent(vin), { redirect: 'follow', signal: ctrl ? ctrl.signal : undefined })
       .then(function (r) { return r.json(); })
       .then(function (d) {
+        if (moje !== poradi) return;
         if (d.error) { udalost('pneu_vin_nenalezen'); return ukazChybu(d.error); }
         udalost('pneu_vin_nalezen', { znacka: d.znacka });
         vykresli(d);
         try { history.replaceState({ mtVin: vin }, ''); } catch (e) {}   // pro obnovení stránky; do adresy ne (GA)
       })
-      .catch(function () { ukazChybu('Nepodařilo se načíst data z registru. Zkuste to prosím znovu.'); })
-      .then(function () { clearTimeout(casovac); btn.disabled = false; btn.innerHTML = 'Načíst ' + SVG_SIPKA; });
+      .catch(function () { if (moje === poradi) ukazChybu('Nepodařilo se načíst data z registru. Zkuste to prosím znovu.'); })
+      .then(function () { clearTimeout(casovac); if (moje !== poradi) return; btn.disabled = false; btn.innerHTML = 'Načíst ' + SVG_SIPKA; });
   }
 
   var SVG_SIPKA = '<svg viewBox="0 0 24 24"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>';
@@ -628,8 +638,9 @@
   $('inputGalerie').addEventListener('change', function () { zpracujFotku(this); });
 
   function zmensiFotku(soubor) {
-    return new Promise(function (hotovo) {
+    return new Promise(function (hotovo, chybaCteni) {
       var reader = new FileReader();
+      reader.onerror = chybaCteni;
       reader.onload = function (ev) {
         var img = new Image();
         img.onload = function () {
@@ -650,6 +661,9 @@
   function najdiVin(text) {
     var m = text.match(/VIN\)[^\w]*([A-HJ-NPR-Z0-9]{17})/i) || text.match(/\bE[.:]\s*([A-HJ-NPR-Z0-9]{17})/i);
     if (m) return m[1];
+    // Celý VIN jako samostatné slovo má přednost před spojováním textu (jinak se přilepí písmeno kolonky E)
+    var cele = (text.toUpperCase().match(/\b[A-HJ-NPR-Z0-9]{17}\b/g) || []).filter(function (k) { return (k.match(/[0-9]/g) || []).length >= 4; });
+    if (cele.length) return cele[0];
     var kandidati = (text.replace(/\s/g, '').replace(/[IOQ]/g, '').match(/[A-HJ-NPR-Z0-9]{17}/g) || [])
       .filter(function (k) { return (k.match(/[0-9]/g) || []).length >= 4; });
     kandidati.sort(function (a, b) { return (b.match(/[0-9]/g) || []).length - (a.match(/[0-9]/g) || []).length; });
@@ -661,12 +675,15 @@
     chyba.classList.remove('vidno');
     camBtn.innerHTML = SVG_SPIN + ' Rozpoznávám…';
     camBtn.disabled = true;
-    function konec() { camBtn.innerHTML = SVG_CAM + ' Skenovat VIN'; camBtn.disabled = false; vstup.value = ''; }
+    var vinPred = input.value, ctrl = window.AbortController ? new AbortController() : null, casovac = null;
+    function konec() { clearTimeout(casovac); camBtn.innerHTML = SVG_CAM + ' Skenovat VIN'; camBtn.disabled = false; vstup.value = ''; }
     zmensiFotku(vstup.files[0]).then(function (base64) {
-      return fetch(GAS_URL, { method: 'POST', redirect: 'follow', body: JSON.stringify({ akce: 'vin_ocr', obrazek: base64 }) })
+      casovac = setTimeout(function () { if (ctrl) ctrl.abort(); }, 45000);
+      return fetch(GAS_URL, { method: 'POST', redirect: 'follow', signal: ctrl ? ctrl.signal : undefined, body: JSON.stringify({ akce: 'vin_ocr', obrazek: base64 }) })
         .then(function (r) { return r.json(); })
         .then(function (data) {
           konec();
+          if (input.value !== vinPred) return;   // zákazník mezitím napsal VIN sám
           if (data && data.error) {
             udalost('pneu_vin_sken_neuspech');
             return ukazChybu((data.error.message || 'Rozpoznání se nepodařilo.') + ' VIN můžete zadat ručně.');
@@ -674,11 +691,12 @@
           var text = '';
           try { text = data.responses[0].fullTextAnnotation.text || ''; } catch (e) {}
           var vin = najdiVin(text);
-          if (vin) { udalost('pneu_vin_sken_ok'); input.value = vin.toUpperCase(); input.focus(); }
+          if (vin) { udalost('pneu_vin_sken_ok'); input.value = vin.toUpperCase(); zahodVysledek(); input.focus(); }
           else { udalost('pneu_vin_sken_neuspech'); ukazChybu('VIN nebyl na fotografii nalezen. Zkuste znovu s ostřejším záběrem.'); }
         });
     }).catch(function () {
       konec();
+      if (input.value !== vinPred) return;
       udalost('pneu_vin_sken_neuspech');
       ukazChybu('Chyba při rozpoznávání textu. Zkuste to znovu.');
     });
@@ -687,6 +705,7 @@
   input.addEventListener('input', function () {
     var p = input.selectionStart;
     input.value = input.value.toUpperCase().replace(/\s/g, '');
+    zahodVysledek();   // údaje předchozího auta nesmí zůstat pod jiným VINem
     try { input.setSelectionRange(p, p); } catch (e) {}
   });
   form.addEventListener('submit', function (e) { e.preventDefault(); nacti(input.value.trim().toUpperCase()); });

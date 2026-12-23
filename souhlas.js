@@ -23,7 +23,8 @@
   function cti(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function zapis(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
 
-  var vyvojar = cti('matdev') === '1';
+  // Zkoušky mimo ostrý web (localhost, github.io) se do Analytics nikdy nepočítají
+  var vyvojar = cti('matdev') === '1' || !/^(www\.)?mat-servis\.cz$/.test(location.hostname);
 
   // Odkud návštěvník přišel – zapamatuje se na první stránce návštěvy (sessionStorage,
   // po zavření záložky zmizí), aby ho rezervace poslala do sloupce Zdroj, i když

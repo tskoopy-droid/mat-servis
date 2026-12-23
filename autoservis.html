@@ -306,7 +306,7 @@
     var box = $('stkBox');
     box.className = 'stk';
     if (!d.stkDoIso) return;
-    var dny = Math.ceil((new Date(d.stkDoIso + 'T23:59:59') - new Date()) / 86400000);
+    var dny = Math.round((new Date(d.stkDoIso + 'T00:00:00') - new Date().setHours(0, 0, 0, 0)) / 86400000);
     if (dny > STK_PRED_DNY) {
       box.classList.add('klid');
       $('stkNadpis').textContent = 'STK platná do';
@@ -327,7 +327,13 @@
   function skryjAuto() { $('auto').classList.remove('vidno'); nactenyVin = ''; }
 
   function nactiVozidlo(vin) {
-    if (vin === nactenyVin || vin === nacitanyVin) return;
+    if (vin === nacitanyVin) return;
+    if (vin === nactenyVin) {   // návrat k už načtenému autu, zatímco se načítalo jiné
+      nacitanyVin = '';
+      $('autoNacitam').style.display = 'none';
+      $('autoObsah').style.display = '';
+      return;
+    }
     nacitanyVin = vin;
     $('auto').classList.add('vidno');
     $('autoNacitam').style.display = '';
@@ -378,8 +384,9 @@
   $('inputGalerie').addEventListener('change', function () { zpracujFotku(this); });
 
   function zmensiFotku(soubor) {
-    return new Promise(function (hotovo) {
+    return new Promise(function (hotovo, chybaCteni) {
       var reader = new FileReader();
+      reader.onerror = chybaCteni;
       reader.onload = function (ev) {
         var img = new Image();
         img.onload = function () {
@@ -400,6 +407,9 @@
   function najdiVin(text) {
     var m = text.match(/VIN\)[^\w]*([A-HJ-NPR-Z0-9]{17})/i) || text.match(/\bE[.:]\s*([A-HJ-NPR-Z0-9]{17})/i);
     if (m) return m[1];
+    // Celý VIN jako samostatné slovo má přednost před spojováním textu (jinak se přilepí písmeno kolonky E)
+    var cele = (text.toUpperCase().match(/\b[A-HJ-NPR-Z0-9]{17}\b/g) || []).filter(function (k) { return (k.match(/[0-9]/g) || []).length >= 4; });
+    if (cele.length) return cele[0];
     var kandidati = (text.replace(/\s/g, '').replace(/[IOQ]/g, '').match(/[A-HJ-NPR-Z0-9]{17}/g) || [])
       .filter(function (k) { return (k.match(/[0-9]/g) || []).length >= 4; });
     kandidati.sort(function (a, b) { return (b.match(/[0-9]/g) || []).length - (a.match(/[0-9]/g) || []).length; });
@@ -411,12 +421,15 @@
     chyba.classList.remove('vidno');
     camBtn.innerHTML = SVG_SPIN + ' Rozpoznávám…';
     camBtn.disabled = true;
-    function konec() { camBtn.innerHTML = SVG_CAM + ' Vyfotit VIN'; camBtn.disabled = false; vstup.value = ''; }
+    var vinPred = $('pVin').value, ctrl = window.AbortController ? new AbortController() : null, casovac = null;
+    function konec() { clearTimeout(casovac); camBtn.innerHTML = SVG_CAM + ' Vyfotit VIN'; camBtn.disabled = false; vstup.value = ''; }
     zmensiFotku(vstup.files[0]).then(function (base64) {
-      return fetch(GAS_URL, { method: 'POST', redirect: 'follow', body: JSON.stringify({ akce: 'vin_ocr', obrazek: base64 }) })
+      casovac = setTimeout(function () { if (ctrl) ctrl.abort(); }, 45000);
+      return fetch(GAS_URL, { method: 'POST', redirect: 'follow', signal: ctrl ? ctrl.signal : undefined, body: JSON.stringify({ akce: 'vin_ocr', obrazek: base64 }) })
         .then(function (r) { return r.json(); })
         .then(function (data) {
           konec();
+          if ($('pVin').value !== vinPred) return;   // zákazník mezitím napsal VIN sám
           if (data && data.error) {
             mer('autoservis_vin_sken_neuspech');
             return ukazChybu((data.error.message || 'Rozpoznání se nepodařilo.') + ' VIN můžete zadat ručně.');
@@ -429,6 +442,7 @@
         });
     }).catch(function () {
       konec();
+      if ($('pVin').value !== vinPred) return;
       mer('autoservis_vin_sken_neuspech');
       ukazChybu('Chyba při rozpoznávání textu. Zkuste to znovu, nebo VIN napište ručně.');
     });
@@ -479,7 +493,7 @@
       btn.disabled = false; btn.textContent = 'Odeslat k nacenění';
       var zprava = err && err.message && err.message !== 'neplatna_odpoved' && err.name !== 'AbortError' && err.name !== 'TypeError'
         ? err.message
-        : 'Nepodařilo se ověřit, jestli poptávka odešla. Můžete ji odeslat znovu – dvakrát ji nedostaneme. Případně napište na info@mat-servis.cz či volejte 731 885 825.';
+        : 'Nepodařilo se ověřit, jestli poptávka odešla. Můžete ji odeslat znovu – dvakrát ji nedostaneme. Případně napište na info@mat-servis.cz.';
       ukazChybu(zprava);
       mer('autoservis_poptavka_chyba');
     });
