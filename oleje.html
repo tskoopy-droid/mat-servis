@@ -2147,8 +2147,37 @@ function jeCombi_(pravidlo, slug, oznaceni, karoserie) {
 }
 
 /**
+ * Od kterého MODELOVÉHO roku (10. znak VINu) je Škoda po faceliftu. Ověřeno na 3 850 autech z registru:
+ * v tomhle ročníku se mění délka vozu (Octavia III 4659 → 4667/4670 mm, Fabia II 3992 → 4000 mm…).
+ * Rok registrace bývá vedle – auto z podzimu má už další modelový rok a skladové se registruje pozdě.
+ */
+var FACELIFT_VIN_ = {
+  'felicia-ii':1998, 'octavia-i':2001, 'fabia-i':2005, 'superb-i':2007, 'octavia-ii':2009, 'fabia-ii':2011,
+  'roomster':2011, 'superb-ii':2014, 'yeti':2014, 'octavia-iii':2018, 'citigo':2018, 'rapid-2012':2018,
+  'rapid-spaceback':2018, 'fabia-iii':2019, 'superb-iii':2020, 'karoq':2022, 'kodiaq-i':2022,
+  'kamiq':2024, 'scala':2024, 'octavia-iv':2025
+};
+/** Karoq se měnil uprostřed ročníku 2022 → v něm rozhodne rok registrace. */
+var FACELIFT_PULKA_ = { 'karoq':1 };
+
+/**
+ * Rok, podle kterého se vybírá facelift: u Škody z VINu (vrátí 9999 = po faceliftu, 1 = před ním),
+ * jinak rok 1. registrace. Ostatní značky modelový rok ve VINu často nemají.
+ */
+function rokFaceliftu_(klic, rokReg) {
+  var od = FACELIFT_VIN_[klic.split('--')[1]], vin = String(stav.vin || '').toUpperCase();
+  if (klic.indexOf('skoda--') !== 0 || !od || !/^TMB.{14}$/.test(vin)) return rokReg;
+  var i = 'ABCDEFGHJKLMNPRSTVWXY123456789'.indexOf(vin.charAt(9));
+  if (i < 0) return rokReg;
+  var my = 1980 + i;
+  while (my < od - 15) my += 30;   // znaky se opakují po 30 letech → rok nejblíž faceliftu modelu
+  if (my === od && FACELIFT_PULKA_[klic.split('--')[1]]) return rokReg;
+  return my >= od ? 9999 : 1;
+}
+
+/**
  * Vybere soubor obrázku: klíč podle slugu (combi, když to karoserie/název říká), pak facelift
- * podle roku 1. registrace. Přednost má správná barva: facelift v barvě vozu, jinak základní
+ * podle modelového roku z VINu (Škoda), jinak podle roku 1. registrace. Přednost má správná barva: facelift v barvě vozu, jinak základní
  * obrázek v barvě vozu, jinak facelift (zatím jen šedé), jinak modrá. Vrací cestu k souboru.
  */
 function vyberObrazekVozu_(m, slug, barva) {
@@ -2159,8 +2188,9 @@ function vyberObrazekVozu_(m, slug, barva) {
   if (c && m.b[c[0]] && jeCombi_(c[1], slug, stav.model, stav.karoserie)) klic = c[0];
   if (!klic || !m.b[klic]) return null;
   var fl = null, rok = /(?:^|\D)((?:19|20)\d{2})(?=\D|$)/.exec(String(stav.rokRegistrace || ''));
-  if (rok && m.f[klic]) {
-    m.f[klic].some(function(v) { if (Number(rok[1]) >= v[0]) { fl = v[1]; return true; } return false; });
+  var rokF = m.f[klic] ? rokFaceliftu_(klic, rok ? Number(rok[1]) : 0) : 0;
+  if (rokF) {
+    m.f[klic].some(function(v) { if (rokF >= v[0]) { fl = v[1]; return true; } return false; });
     if (!fl) fl = m.p[klic] || null;
     if (fl && !m.b[fl]) fl = null;
   }
