@@ -2146,6 +2146,9 @@ async function nastavObrazekVozu(slug) {
   slug = String(slug || '');
   var vin = stav.vin, m = await mapaObrazku_(slug.split('--')[0]);
   if (!m || stav.vin !== vin) return;
+  // Nacenění vrátilo jinou generaci, než jakou má vůz podle VINu → obrázek neměnit
+  var g = generaceZVinu_(vin, function(rodina) { return jeGenerace_(slug, rodina); });
+  if (g && stav.obrazekOdhad && !jeGenerace_(slug, g[2])) return;
   var vyber = vyberObrazekVozu_(m, slug, souborBarvyVozu_(stav.barva));
   if (!vyber) { if (stav.obrazekOdhad) { stav.obrazekOdhad = ''; vyplnKartuVozu_(false); } return; }
   ukazObrazekVozu_(vyber);
@@ -2165,6 +2168,281 @@ async function doplnObrazekVozu_(vin, slug) {
     ukazObrazekVozu_(cesta);
   };
   im.src = cesta;
+}
+
+/**
+ * Generace podle VINu: [vzor VINu, model, generace] – jen jednoznačné kódy (2026-12-23).
+ * STEJNÁ TABULKA je v GAS (naceneni_api.gs, GENERACE_VIN_) pro nacenění – měnit obě.
+ */
+var GENERACE_VIN_ = [
+  // Škoda: 7.–8. znak (Typ z registru nestačí – Fabia III tam má „5J“ jako Fabia II)
+  [/^TMB.{3}6Y/, 'fabia', 'fabia-i'],
+  [/^TMB.{3}5J/, 'fabia', 'fabia-ii'],
+  [/^TMB.{3}NJ/, 'fabia', 'fabia-iii'],
+  [/^TMB.{3}PJ/, 'fabia', 'fabia-iv'],
+  [/^TMB.{3}1U/, 'octavia', 'octavia-i'],
+  [/^TMB.{3}1Z/, 'octavia', 'octavia-ii'],
+  [/^TMB.{3}(NE|5E)/, 'octavia', 'octavia-iii'],
+  [/^TMB.{3}NX/, 'octavia', 'octavia-iv'],
+  [/^TMB.{3}3U/, 'superb', 'superb-i'],
+  [/^TMB.{3}3T/, 'superb', 'superb-ii'],
+  [/^TMB.{3}(NP|3V)/, 'superb', 'superb-iii'],
+  [/^TMB.{3}NZ/, 'superb', 'superb-iv'],
+  [/^TMB.{3}NS/, 'kodiaq', 'kodiaq-i'],
+  [/^TMB.{3}PS/, 'kodiaq', 'kodiaq-ii'],
+  // VW: 7.–8. znak; kde ho mají dvě generace stejný, rozdělí je 10. znak = modelový rok (hraniční roky chybí schválně)
+  [/^WV.{4}1J/, 'golf', 'golf-iv'],
+  [/^WV.{4}1K.[4-8]/, 'golf', 'golf-v|golf-plus-v'],
+  [/^WV.{4}1K.[A-E]/, 'golf', 'golf-vi|golf-plus-v'],
+  [/^WV.{4}AU/, 'golf', 'golf-vii|golf-sportsvan-vii|golf-alltrack-vii-variant'],
+  [/^WV.{4}CD/, 'golf', 'golf-viii'],
+  [/^WV.{4}3B.[WXY]/, 'passat', 'passat-b5!'],
+  [/^WV.{4}3B.[2-5]/, 'passat', 'passat-b5-5'],
+  [/^WV.{4}3C.[5-9A]/, 'passat', 'passat-b6|passat-cc-b6'],
+  [/^WV.{4}3C.[CDE]/, 'passat', 'passat-b7|passat-cc-b6'],
+  [/^WV.{4}3C.[G-T]/, 'passat', 'passat-b8'],
+  [/^WV.{4}1T.[3-9A]/, 'touran', 'touran-2003'],
+  [/^WV.{4}1T.[C-F]/, 'touran', 'touran-2010'],
+  [/^WV.{4}1T.[G-T]/, 'touran', 'touran-2015'],
+  [/^WV.{4}5N.[7-9A-F]/, 'tiguan', 'tiguan-2007'],
+  [/^WV.{4}5N.[H-R]/, 'tiguan', 'tiguan-2016|tiguan-allspace'],
+  [/^WV.{4}CT/, 'tiguan', 'tiguan-2023'],
+  [/^WV.{4}6N/, 'polo', 'polo-1999'],
+  [/^WV.{4}9N/, 'polo', 'polo-iv'],
+  [/^WV.{4}6R/, 'polo', 'polo-v'],
+  [/^WV.{4}AW/, 'polo', 'polo-vi'],
+  [/^WV.{4}7M/, 'sharan', 'sharan-1995'],
+  [/^WV.{4}7N/, 'sharan', 'sharan-2010'],
+  [/^WV.{4}2K.[4-9A-E]/, 'caddy', 'caddy-iii-velkoprostorova-limuzina'],
+  [/^WV.{4}2K.[G-L]/, 'caddy', 'caddy-iv-velkoprostorova-limuzina'],
+  [/^WV.{4}SK/, 'caddy', 'caddy-v-velkoprostorova-limuzina'],
+  [/^WV.{4}7L/, 'touareg', 'touareg-2002'],
+  [/^WV.{4}7P/, 'touareg', 'touareg-2010'],
+  [/^WV.{4}CR/, 'touareg', 'touareg-2017'],
+  // Audi, Seat: 7.–8. znak
+  [/^W[AU].{4}8L/, 'a3', 'a3-1996'],
+  [/^W[AU].{4}8P/, 'a3', 'a3-2003|a3-sportback-2004'],
+  [/^W[AU].{4}8V/, 'a3', 'a3-2012|a3-sportback-2012|a3-limousine-2013|a3-kabriolet-2013'],
+  [/^W[AU].{4}GY/, 'a3', 'a3-sportback-2019|a3-limousine-2020'],
+  [/^W[AU].{4}8D/, 'a4', 'a4-b5'],
+  [/^W[AU].{4}8E.[1-4]/, 'a4', 'a4-b6'],
+  [/^W[AU].{4}8E.[6-8]/, 'a4', 'a4-b7'],
+  [/^W[AU].{4}8K/, 'a4', 'a4-b8'],
+  [/^W[AU].{4}F4/, 'a4', 'a4-b9'],
+  [/^W[AU].{4}4B/, 'a6', 'a6-c5'],
+  [/^W[AU].{4}4F/, 'a6', 'a6-c6'],
+  [/^W[AU].{4}4G/, 'a6', 'a6-c7'],
+  [/^W[AU].{4}F2/, 'a6', 'a6-c8'],
+  [/^W[AU].{4}8T/, 'a5', 'a5-2007|a5-sportback-2007'],
+  [/^W[AU].{4}F5/, 'a5', 'a5-2016|a5-sportback-2016'],
+  [/^W[AU].{4}4E/, 'a8', 'a8-d3'],
+  [/^W[AU].{4}4H/, 'a8', 'a8-d4'],
+  [/^W[AU].{4}8U/, 'q3', 'q3-2011'],
+  [/^W[AU].{4}F3/, 'q3', 'q3-2018'],
+  [/^W[AU].{4}8R/, 'q5', 'q5-2008'],
+  [/^W[AU].{4}FY/, 'q5', 'q5-2016'],
+  [/^W[AU].{4}4L/, 'q7', 'q7-2006'],
+  [/^W[AU].{4}4M/, 'q7', 'q7-2015'],
+  [/^VSS.{3}1M/, 'leon', 'leon-1999'],
+  [/^VSS.{3}1P/, 'leon', 'leon-2005'],
+  [/^VSS.{3}5F/, 'leon', 'leon-2012'],
+  [/^VSS.{3}KL/, 'leon', 'leon-2019'],
+  [/^VSS.{3}6K/, 'ibiza', 'ibiza-ii'],
+  [/^VSS.{3}6L/, 'ibiza', 'ibiza-iii'],
+  [/^VSS.{3}6J/, 'ibiza', 'ibiza-iv|ibiza-iv-sc'],
+  [/^VSS.{3}KJ/, 'ibiza', 'ibiza-v'],
+  [/^VSS.{3}6K/, 'cordoba', 'cordoba-1993'],
+  [/^VSS.{3}6L/, 'cordoba', 'cordoba-2002'],
+  [/^VSS.{3}1M/, 'toledo', 'toledo-ii'],
+  [/^VSS.{3}5P/, 'toledo', 'toledo-iii'],
+  [/^VSS.{3}NH/, 'toledo', 'toledo-iv'],
+  [/^VSS.{3}7M/, 'alhambra', 'alhambra-1996'],
+  [/^VSS.{3}7N/, 'alhambra', 'alhambra-2010'],
+  // Ford (evropský): 11. znak = rok výroby (1–9 = 2001–2009, A = 2010…); roky střídání generací chybí schválně
+  [/^WF0.{7}[XY1-3]/, 'focus', 'focus-i'],
+  [/^WF0.{7}[5-9A]/, 'focus', 'focus-ii'],
+  [/^WF0.{7}[C-H]/, 'focus', 'focus-iii'],
+  [/^WF0.{7}[KLMNPRS]/, 'focus', 'focus-iv'],
+  [/^WF0.{7}[Y1-6]/, 'mondeo', 'mondeo-iii'],
+  [/^WF0.{7}[89A-D]/, 'mondeo', 'mondeo-iv'],
+  [/^WF0.{7}[F-M]/, 'mondeo', 'mondeo-v-limuzina|mondeo-v-sikma-zadni-cast|mondeo-v-turnier'],
+  [/^WF0.{7}[3-7]/, 'fiesta', 'fiesta-v'],
+  [/^WF0.{7}[9A-G]/, 'fiesta', 'fiesta-vi|fiesta-limuzina'],
+  [/^WF0.{7}[J-N]/, 'fiesta', 'fiesta-vii'],
+  [/^WF0.{7}[89AB]/, 'kuga', 'kuga-i'],
+  [/^WF0.{7}[D-J]/, 'kuga', 'kuga-ii'],
+  [/^WF0.{7}[L-S]/, 'kuga', 'kuga-iii'],
+  [/^WF0.{7}[3-6]/, 'c-max', 'focus-c-max'],
+  [/^WF0.{7}[7-9]/, 'c-max', 'c-max!'],
+  [/^WF0.{7}[C-K]/, 'c-max', 'c-max-ii|c-max-ii-van'],
+  [/^WF0.{7}[Y1-5]/, 'galaxy', 'galaxy-i|galaxy-mk-i-van'],
+  [/^WF0.{7}[7-9A-E]/, 'galaxy', 'galaxy-ii|galaxy-mk-ii-van'],
+  [/^WF0.{7}[G-N]/, 'galaxy', 'galaxy-iii|galaxy-mk-iii-van'],
+  [/^WF0.{7}[6-9A-E]/, 's-max', 's-max-2006|s-max-van'],
+  [/^WF0.{7}[G-N]/, 's-max', 's-max-2015'],
+  // Renault: 4.–5. znak (Thalia chybí schválně – „LB“ mají obě generace)
+  [/^VF1[BC]B/, 'clio', 'clio-ii'],
+  [/^VF1[BCK]R/, 'clio', 'clio-iii'],
+  [/^VF1[57]R/, 'clio', 'clio-iv'],
+  [/^VF1[BDEKL]A/, 'megane', 'megane-i'],
+  [/^VF1[BCEKL]M/, 'megane', 'megane-ii'],
+  [/^VF1[BDK]Z/, 'megane', 'megane-iii'],
+  [/^VF1JA/, 'scenic|grand-scenic|megane', 'scenic-i-velkoprostorova-limuzina'],
+  [/^VF1JM/, 'scenic|grand-scenic|megane', 'scenic-ii|grand-scenic-ii'],
+  [/^VF1JZ/, 'scenic|grand-scenic|megane', 'scenic-iii|grand-scenic-iii'],
+  [/^VF1RF/, 'megane', 'megane-iv'],
+  [/^VF1[BK]5/, 'laguna', 'laguna-i'],
+  [/^VF1[BK]G/, 'laguna', 'laguna-ii'],
+  [/^VF1[BK]T/, 'laguna', 'laguna-iii'],
+  [/^VF12R/, 'captur', 'captur-i'],
+  [/^VF1RJ/, 'captur', 'captur-ii'],
+  // Dacia
+  [/^(UU1|VF1)HS/, 'duster', 'duster-2010'],
+  [/^(UU1|VF1)HJ/, 'duster', 'duster-2017'],
+  [/^(UU1|VF1)DJ/, 'duster', 'duster-2023'],
+  [/^(UU1|VF1)BS/, 'sandero', 'sandero!'],
+  [/^(UU1|VF1)(5S|B5)/, 'sandero', 'sandero-ii'],
+  [/^(UU1|VF1)DJ/, 'sandero', 'sandero-iii'],
+  [/^(UU1|VF1)LS/, 'logan', 'logan!'],
+  [/^(UU1|VF1)KS/, 'logan', 'logan-mcv!'],
+  [/^(UU1|VF1)(4S|L5)/, 'logan', 'logan-ii'],
+  [/^(UU1|VF1)(7S|K5)/, 'logan', 'logan-mcv-ii'],
+  [/^(UU1|VF1)DJ/, 'logan', 'logan-iii'],
+  // Opel: 5.–6. znak, novější vozy 4.–5.
+  [/^W0L0TG/, 'astra', 'astra-g'],
+  [/^W0L0AH/, 'astra', 'astra-h'],
+  [/^W0LP[DEF]/, 'astra', 'astra-j'],
+  [/^W0LB[CDEF]/, 'astra', 'astra-k'],
+  [/^W0L0XC/, 'corsa', 'corsa-c'],
+  [/^W0L0SD/, 'corsa', 'corsa-d'],
+  [/^W0L0XC/, 'meriva', 'meriva-a'],
+  [/^W0L(0S[DH]|S[DH])/, 'meriva', 'meriva-b'],
+  [/^W0L0JB/, 'vectra', 'vectra-b'],
+  [/^W0L0ZC/, 'vectra', 'vectra-c'],
+  [/^W0L0TG/, 'zafira', 'zafira-a-velkoprostorova-limuzina'],
+  [/^W0L0AH/, 'zafira', 'zafira-zafira-family-b'],
+  [/^W0LP[DE]/, 'zafira', 'zafira-tourer-c'],
+  // Peugeot, Citroën: 4.–5. znak
+  [/^V[FR]3CU/, '2008', '2008-i'],
+  [/^V[FR]3U/, '2008', '2008-ii'],
+  [/^V[FR]3C[AC]/, '208', '208-i|208-schranky-sikma-zad'],
+  [/^V[FR]3U/, '208', '208-ii'],
+  [/^V[FR]34[ACEH]/, '308', '308-i|308-sw-i|308-cc'],
+  [/^V[FR]3L/, '308', '308-ii|308-sw-ii'],
+  [/^V[FR]3F/, '308', '308-iii|308-sw-iii'],
+  [/^V[FR]30U/, '3008', '3008-i-velkoprostorova-limuzina'],
+  [/^V[FR]3M/, '3008', '3008-ii-suv'],
+  [/^V[FR]30/, '5008', '5008!'],
+  [/^V[FR]3M/, '5008', '5008-ii'],
+  [/^V[FR]38[DE]/, '508', '508-i|508-sw-i'],
+  [/^V[FR]3(5F|GJ)/, 'partner', 'partner-velkoprostorova-limuzina|partner-origin-velkoprostorova-limuzina'],
+  [/^V[FR]37J/, 'partner', 'partner-tepee'],
+  [/^V[FR]3F/, '508', '508-ii|508-sw-ii'],
+  [/^V[FR]7F[CN]/, 'c3', 'c3-i'],
+  [/^V[FR]7SC/, 'c3', 'c3-ii'],
+  [/^V[FR]7SX/, 'c3', 'c3-iii|c3-origin-iii'],
+  [/^V[FR]7L[ACR]/, 'c4', 'c4-i|c4-kupe'],
+  [/^V[FR]7NC/, 'c4', 'c4-ii'],
+  [/^V[FR]7U[AD]/, 'c4', 'c4-picasso-i-velkoprostorova-limuzina|c4-grand-picasso-i'],
+  [/^V[FR]73[ADE]/, 'c4', 'c4-picasso-ii|c4-grand-picasso-ii|c4-spacetourer'],
+  [/^V[FR]7D[CE]/, 'c5', 'c5-i'],
+  [/^V[FR]7R[CE]/, 'c5', 'c5-ii'],
+  [/^V[FR]7R[DW]/, 'c5', 'c5-iii'],
+  [/^V[FR]7(MF|GJ)/, 'berlingo', 'berlingo-berlingo-first-velkoprostorova-limuzina-mf-gjk'],
+  [/^V[FR]77J/, 'berlingo', 'berlingo-multispace'],
+  [/^V[FR]7E[CR]/, 'berlingo', 'berlingo!'],
+  // Hyundai, Kia: 4.–5. znak
+  [/^(KMH|NLH|TMA|MAL)AM/, 'i10', 'i10-i'],
+  [/^(KMH|NLH|TMA|MAL)A[78]/, 'i10', 'i10-ii'],
+  [/^(KMH|NLH|TMA|MAL)B[AB]/, 'i20', 'i20-i'],
+  [/^(KMH|NLH|TMA|MAL)B2/, 'i20', 'i20-ii|i20-active'],
+  [/^(KMH|NLH|TMA|MAL)B[MN]/, 'i20', 'i20-iii'],
+  [/^(KMH|NLH|TMA|MAL)D[BC]/, 'i30', 'i30-2007|i30-kombi-2007'],
+  [/^(KMH|NLH|TMA|MAL)D[23]/, 'i30', 'i30-2011|i30-kombi-2012|i30-hatchback-van-2012|i30-kombi-van-2012|i30-kupe'],
+  [/^(KMH|NLH|TMA|MAL)H[1-9C]/, 'i30', 'i30-2016|i30-kombi-2017|i30-fastback|i30-hatchback-van-2016|i30-kombi-van-2017'],
+  [/^(KMH|NLH|TMA|MAL)J[MN]/, 'tucson', 'tucson-2004|tucson-skrin-suv-2004'],
+  [/^(KMH|NLH|TMA|MAL)J3/, 'tucson', 'tucson-2015|tucson-skrin-suv-2015'],
+  [/^(KMH|NLH|TMA|MAL)J[ABCD]/, 'tucson', 'tucson-2020'],
+  [/^(KMH|NLH|TMA|MAL)S[BC]/, 'santa-fe', 'santa-fe-i'],
+  [/^(KMH|NLH|TMA|MAL)SH/, 'santa-fe', 'santa-fe-ii'],
+  [/^(KMH|NLH|TMA|MAL)K[1-3]/, 'kona', 'kona-2017|kona-skrin-suv'],
+  [/^(KMH|NLH|TMA|MAL)HC/, 'kona', 'kona-2023'],
+  [/^(U5Y|KNA|KNE)(FF|HB)/, 'cee-d|ceed|pro-cee-d|proceed', 'cee-d-sikma-zadni-cast|cee-d-sw|pro-cee-d-2008'],
+  [/^(U5Y|KNA|KNE)H[NM]/, 'cee-d|ceed|pro-cee-d|proceed', 'cee-d!|cee-d-combi-van|cee-d-sportswagon|pro-cee-d-2013|pro-cee-d-hatchback-van'],
+  [/^(U5Y|KNA|KNE)H[2-6]/, 'cee-d|ceed|pro-cee-d|proceed', 'ceed|proceed'],
+  [/^(U5Y|KNA|KNE)JE/, 'sportage', 'sportage-ii'],
+  [/^(U5Y|KNA|KNE)P[BC]/, 'sportage', 'sportage-iii'],
+  [/^(U5Y|KNA|KNE)PH/, 'sportage', 'sportage-iv'],
+  [/^(U5Y|KNA|KNE)PV/, 'sportage', 'sportage-v'],
+  [/^(U5Y|KNA|KNE)D[EH]/, 'rio', 'rio-ii'],
+  [/^(U5Y|KNA|KNE)D[NM]/, 'rio', 'rio-iii'],
+  [/^(U5Y|KNA|KNE)BA/, 'picanto', 'picanto-i'],
+  [/^(U5Y|KNA|KNE)JC/, 'sorento', 'sorento-i'],
+  // Fiat, Toyota
+  [/^ZFA188/, 'punto', 'punto-1999|punto-schranky-sikma-zad-2000'],
+  [/^ZFA199/, 'punto|grande-punto', 'punto-2012|punto-evo|punto-schranky-sikma-zad-2008|grande-punto'],
+  [/^ZFA182/, 'bravo', 'bravo-i'],
+  [/^ZFA198/, 'bravo', 'bravo-ii'],
+  [/^ZFA169/, 'panda', 'panda-2003|panda-schranky-sikma-zad-2004'],
+  [/^ZFA312/, 'panda', 'panda-2012'],
+  [/^(VNK|JTD)[JK]V1/, 'yaris', 'yaris-1999'],
+  [/^(VNK|JTD)K[GL]9/, 'yaris', 'yaris-2005'],
+  [/^VNKK[A-Z]3D3/, 'yaris', 'yaris-2010|yaris-schranky-sikma-zad'],
+  // BMW, Toyota: místo VINu „značka:Typ z registru“ (BMW 390L = E90; katalog zná jen E90)
+  [/^BMW:346/, '3', '3-1997|3-compact-2001|3-kabriolet-2000|3-kupe-1998|3-touring-1999'],
+  [/^BMW:39[0-3]/, '3', '3-2004|3-touring-2004|3-kupe-2005|3-kabriolet-2006'],
+  [/^BMW:G3[LK]/, '3', '3-2018|3-touring-2019|3-touring-van'],
+  [/^BMW:56[01]/, '5', '5-2001|5-touring-2004'],
+  [/^BMW:5[LK]( |$|-)/, '5', '5-2009|5-touring-2009'],
+  [/^BMW:G5[LK]/, '5', '5-2016|5-touring-2017'],
+  [/^BMW:18[17]/, '1', '1-2003|1-2006'],
+  [/^BMW:1K4/, '1', '1-f20|1-f21'],
+  [/^BMW:X83/, 'x3', 'x3-2003'],
+  [/^BMW:X3( |$|-)/, 'x3', 'x3-2010'],
+  [/^BMW:G3X( |$|-)/, 'x3', 'x3-2017|x3-van'],
+  [/^BMW:X53/, 'x5', 'x5-2000'],
+  [/^BMW:X70/, 'x5', 'x5-2006'],
+  [/^BMW:G5X( |$|-)/, 'x5', 'x5-2018|x5-van'],
+  [/^BMW:X1( |$|-)/, 'x1', 'x1-2009'],
+  [/^BMW:U1X/, 'x1', 'x1-2022'],
+  [/^TOYOTA:XA3/, 'rav-4', 'rav-4-iii'],
+  [/^TOYOTA:XA4/, 'rav-4', 'rav-4-iv'],
+  [/^TOYOTA:XA5/, 'rav-4', 'rav-4-v'],
+  [/^TOYOTA:[AC]LA2/, 'rav-4', 'rav-4-ii'],
+  [/^TOYOTA:[AZ]CA2/, 'rav-4', 'rav-4-ii'],
+  [/^TOYOTA:XP9F/, 'yaris', 'yaris-2005'],
+  [/^TOYOTA:XP13M/, 'yaris', 'yaris-2010|yaris-schranky-sikma-zad'],
+  [/^TOYOTA:XP[AB]1F/, 'yaris', 'yaris-2020|yaris-cross'],
+  [/^TOYOTA:(ZE1[HE]E)/, 'corolla', 'corolla-sikma-zadni-cast-2018|corolla-limuzina-2019|corolla-kombi-2019'],
+  [/^TOYOTA:(ZZ|CD)E12/, 'corolla', 'corolla-2001|corolla-kombi-2001|corolla-limuzina-2000|corolla-verso-2001'],
+  [/^TOYOTA:E15EJ/, 'corolla', 'corolla-limuzina-2013'],
+  [/^TOYOTA:T27/, 'avensis', 'avensis-kombi-2008|avensis-limuzina-2008'],
+  [/^TOYOTA:(ZZ|AZ|AD|CD)T25/, 'avensis', 'avensis-2003|avensis-kombi-2003|avensis-limuzina-2003']
+];
+function jeModel_(slug, zacatek) {
+  var m = String(slug || '').split('--')[1] || '';
+  return m === zacatek || m.indexOf(zacatek + '-') === 0;
+}
+/** Jako v GAS: „a|b“ = kterákoli z generací, „a!“ = přesně a. */
+function jeGenerace_(slug, generace) {
+  return generace.split('|').some(function(g) {
+    return g.slice(-1) === '!' ? String(slug || '').split('--')[1] === g.slice(0, -1) : jeModel_(slug, g);
+  });
+}
+/** Patří název modelu z registru („I 30“, „CEE´D“, „320 D“) do rodiny z tabulky? */
+function jeRodina_(model, rodiny) {
+  var cisty = function(t) { return String(t || '').normalize('NFD').toLowerCase().replace(/[^a-z0-9]/g, ''); };
+  return rodiny.split('|').some(function(r) { return cisty(model).indexOf(cisty(r)) === 0; });
+}
+/** Pravidlo z tabulky pro VIN, když mu odpovídá i model (název z registru nebo slug vozu); jinak null. */
+function generaceZVinu_(vin, sediModel) {
+  var v = String(vin || '').toUpperCase();
+  var typ = String(stav.znacka || '').toUpperCase().trim() + ':' + String(stav.typ || '').toUpperCase().split('/').pop().trim();
+  for (var i = 0; i < GENERACE_VIN_.length; i++) {
+    var g = GENERACE_VIN_[i];
+    if ((g[0].test(v) || g[0].test(typ)) && sediModel(g[1])) return g;
+  }
+  return null;
 }
 
 /** Výrobce podle prvních znaků VINu (WMI) → název mapy obrázků; jen kvůli dřívějšímu stažení mapy. */
@@ -2206,6 +2484,7 @@ async function odhadObrazekVozu_(vin) {
     });
     if (podleZacatku.length) vozy = podleZacatku;
   }
+  var podleKodu = !!vozy;
   if (!vozy) {
     // Roky výroby se vezmou z rejstříku, ať se nenabídne stará generace se stejným výkonem.
     var roky = {};
@@ -2223,11 +2502,28 @@ async function odhadObrazekVozu_(vin) {
   var slovo = norm(stav.model).split(/\s+/)[0].replace(/[^a-z0-9]/g, '');
   if (slovo) {
     vozy = vozy.filter(function(v) { return (v[0].split('--')[1] || '').replace(/[^a-z0-9]/g, '').indexOf(slovo) >= 0; });
-    if (!vozy.length) return null;   // model z registru v mapě není → raději bez obrázku
+    if (!vozy.length && !generaceZVinu_(vin, function(rodina) { return jeRodina_(stav.model, rodina); })) return null;   // model z registru v mapě není → raději bez obrázku
   }
   var rok = Number((/(?:19|20)\d{2}/.exec(String(stav.rokRegistrace || '')) || [0])[0]);
+  // Generaci určí VIN, když je v něm jednoznačná; na motoru pak nezáleží (obrázek je stejný).
+  var g = generaceZVinu_(vin, function(rodina) { return jeRodina_(stav.model, rodina); }), starsi = false;
+  if (g) {
+    var spravne = vozy.filter(function(v) { return jeGenerace_(v[0], g[2]); });
+    if (!spravne.length) spravne = Object.keys(m.z).filter(function(s) { return jeGenerace_(s, g[2]); })
+      .map(function(s) { return [s, 1900, 2100]; });
+    if (!spravne.length) return null;
+    vozy = spravne;
+  } else if (rok && podleKodu) {
+    // Stejný motor má i starší generace, jejíž výroba skončila před registrací → může jít
+    // o pozdní registraci, rok sám nerozhoduje: počká se na nacenění.
+    var klicGen = function(v) { return String(m.z[v[0]] || v[0]).split('--').slice(0, 2).join('--'); };
+    var sedi = {};
+    vozy.forEach(function(v) { if (v[1] <= rok && rok <= v[2] + 1) sedi[klicGen(v)] = 1; });
+    starsi = Object.keys(sedi).length > 0 && vozy.some(function(v) { return v[2] + 1 < rok && !sedi[klicGen(v)]; });
+  }
   if (rok) zuz(function(v) { return v[1] <= rok && rok <= v[2] + 1; });
   if (!vozy.length) return null;
+  if (starsi) return null;
   // Zbývá víc generací (různé obrázky modelu) → neodhadovat, počká se na nacenění.
   var generace = {};
   vozy.forEach(function(v) { generace[String(m.z[v[0]] || v[0]).split('--').slice(0, 2).join('--')] = 1; });
