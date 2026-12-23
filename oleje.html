@@ -1042,7 +1042,10 @@ function nactiVin() {
         btn.innerHTML = 'Načíst ' + svgArrow;
         btn.disabled = false;
         zobrazAuto(cesta);   // s obrázkem nová karta, bez obrázku původní (logo + název)
-        if (!cesta) return;
+        if (!cesta) {   // obrázek se nestihl → doplní se po nacenění, když zákazník na kartě ještě je
+          naceneniHned.then(function(n) { if (n && n.slug) doplnObrazekVozu_(vin, n.slug); }).catch(function() {});
+          return;
+        }
         stav.obrazekOdhad = cesta;
         ukazObrazekVozu_(cesta);
         // Nacenění obrázek z odhadu potvrdí, nebo vymění za správný model (slug z párování).
@@ -1209,6 +1212,8 @@ var CASTROL_LIMIT_MS = 2500;   // jak dlouho po nacenění ještě čekat na Cas
 function nactiCenik() {
   // Výkon nad stropem -> rovnou poptávka (výkon z registru; neznámý výkon kalkulačku nezastaví)
   var kw = parseFloat(String(stav.vykon || '').replace(',', '.'));
+  // Čistý elektromobil olej nemá (hybridy ano – u nich je v palivu i benzín nebo nafta)
+  if (palivoText_() === 'Elektro') return selhalo('elektromobil');
   if (kw > MAX_KW_ONLINE) return selhalo('vykon_nad_limit');
 
   // Sestavíme Promise která vždy vrátí JSON data (nebo null)
@@ -2146,6 +2151,22 @@ async function nastavObrazekVozu(slug) {
   ukazObrazekVozu_(vyber);
 }
 
+/** Karta se ukázala bez obrázku (limit OBRAZEK_MAX_MS) → po nacenění se přepne na kartu s obrázkem. */
+async function doplnObrazekVozu_(vin, slug) {
+  slug = String(slug || '');
+  var m = await mapaObrazku_(slug.split('--')[0]);
+  if (!m || stav.vin !== vin) return;
+  var cesta = vyberObrazekVozu_(m, slug, souborBarvyVozu_(stav.barva));
+  if (!cesta) return;
+  var im = new Image();
+  im.onload = function() {
+    if (stav.vin !== vin || document.getElementById('cardAuto').classList.contains('hidden')) return;
+    vyplnKartuVozu_(true);
+    ukazObrazekVozu_(cesta);
+  };
+  im.src = cesta;
+}
+
 /** Výrobce podle prvních znaků VINu (WMI) → název mapy obrázků; jen kvůli dřívějšímu stažení mapy. */
 var WMI_ZNACKY_ = { TMB:'skoda', VSS:'seat', WVW:'vw', WV1:'vw', WV2:'vw', WV3:'vw', WAU:'audi', WUA:'audi',
   TRU:'audi', WBA:'bmw', WBS:'bmw', WBX:'bmw', VF3:'peugeot', VR3:'peugeot', VF7:'citroen', VR7:'citroen',
@@ -2177,8 +2198,26 @@ async function odhadObrazekVozu_(vin) {
   var vozy = null;
   if (kod) [kod.replace(/\s+/g, ''), kod.split(/[\s,;\/]+/)[0], kod.slice(0, 4), kod.slice(0, 3)]
     .some(function(k) { return (vozy = m.m[k + '|' + kw]); });
-  if (!vozy) vozy = Object.keys(m.z).filter(function(s) { return new RegExp('-' + kw + 'kw$').test(s); })
-    .map(function(s) { return [s, 1900, 2100]; });
+  // Koncern VW: registr často vrátí jen 3 písmena („DTT“), rejstřík má celý kód („DTTC“) (2026-12-23).
+  if (!vozy && /^[A-Z]{3}$/.test(kod)) {
+    var podleZacatku = [];
+    Object.keys(m.m).forEach(function(k) {
+      if (k.indexOf(kod) === 0 && k.split('|')[1] === String(kw)) podleZacatku = podleZacatku.concat(m.m[k]);
+    });
+    if (podleZacatku.length) vozy = podleZacatku;
+  }
+  if (!vozy) {
+    // Roky výroby se vezmou z rejstříku, ať se nenabídne stará generace se stejným výkonem.
+    var roky = {};
+    Object.keys(m.m).forEach(function(k) {
+      m.m[k].forEach(function(v) {
+        var x = roky[v[0]];
+        roky[v[0]] = x ? [Math.min(x[0], v[1]), Math.max(x[1], v[2])] : [v[1], v[2]];
+      });
+    });
+    vozy = Object.keys(m.z).filter(function(s) { return new RegExp('-' + kw + 'kw$').test(s); })
+      .map(function(s) { var x = roky[s] || [1900, 2100]; return [s, x[0], x[1]]; });
+  }
   function norm(x) { return String(x || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); }
   function zuz(f) { var x = vozy.filter(f); if (x.length) vozy = x; }
   var slovo = norm(stav.model).split(/\s+/)[0].replace(/[^a-z0-9]/g, '');
@@ -2188,6 +2227,11 @@ async function odhadObrazekVozu_(vin) {
   }
   var rok = Number((/(?:19|20)\d{2}/.exec(String(stav.rokRegistrace || '')) || [0])[0]);
   if (rok) zuz(function(v) { return v[1] <= rok && rok <= v[2] + 1; });
+  if (!vozy.length) return null;
+  // Zbývá víc generací (různé obrázky modelu) → neodhadovat, počká se na nacenění.
+  var generace = {};
+  vozy.forEach(function(v) { generace[String(m.z[v[0]] || v[0]).split('--').slice(0, 2).join('--')] = 1; });
+  if (Object.keys(generace).length > 1) return null;
   // Víc možností → nejpravděpodobnější: bez karoserie, kterou registr neuvádí (kupé, kombi, sedan…),
   // pak nejužší rozsah let. Nacenění obrázek případně vymění.
   var reg = norm(stav.model + ' ' + stav.karoserie);
@@ -2342,6 +2386,11 @@ var NACENENI_DUVODY = {
     info: 'U vozidel s výkonem nad ' + MAX_KW_ONLINE + ' kW připravujeme cenu výměny oleje individuálně. Odešlete poptávku a my vám nabídku pošleme e-mailem.',
     sub:  'Zadejte email a my vám pošleme cenovou nabídku přímo pro vaše vozidlo.'
   },
+  elektromobil: {
+    info: 'Vaše vozidlo je elektromobil. Motorový olej ani olejový filtr nemá, výměna oleje se ho proto netýká. S jiným servisem vám rádi poradíme na telefonu 731 885 825.',
+    sub:  '',
+    bezPoptavky: true
+  },
   dodavka: {
     info: 'U dodávek připravujeme cenu výměny oleje individuálně. Odešlete poptávku a my vám nabídku pošleme e-mailem.',
     sub:  'Zadejte email a my vám pošleme cenovou nabídku přímo pro vaše vozidlo.'
@@ -2373,7 +2422,7 @@ function zobrazNaceneni(duvod) {
   var sub = document.querySelector('#naceneniSection .naceneni-sub');
   if (sub) sub.textContent = d.sub;
   document.getElementById('infoNaceneni').classList.add('visible');
-  document.getElementById('naceneniSection').classList.add('visible');
+  document.getElementById('naceneniSection').classList.toggle('visible', !d.bezPoptavky);
   // Výpadek spojení nebo přetížení se dá zkusit znovu, chybějící olej ne.
   var znovu = document.getElementById('btnZnovuCeny');
   if (znovu) znovu.style.display = (stav.naceneniDuvod === 'olej_chyba' || stav.naceneniDuvod === 'zahlceno') ? 'flex' : 'none';
