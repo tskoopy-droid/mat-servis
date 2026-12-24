@@ -2222,6 +2222,9 @@ function vyberObrazekVozu_(m, slug, barva) {
 
 /** Ukazuje VIN na jinou generaci, než má vůz (slug) z nacenění? */
 function jinaGenerace_(vin, slug) {
+  // Toyota: varianta z registru (ZSA44) je přímo v názvu vozu → sedí, i když typ XA3 mají dvě generace.
+  var varianta = /TOYOTA/i.test(stav.znacka || '') && (/^[A-Z]{2,4}\d{2,3}/.exec(String(stav.varianta || '').toUpperCase()) || [])[0];
+  if (varianta && String(slug || '').split('--').pop().toUpperCase().indexOf('-' + varianta) >= 0) return false;
   var model = String(slug || '').split('--')[1] || '';
   var g = generaceZVinu_(vin, function(rodina) { return jeRodina_(model, rodina); });
   return !!g && !jeGenerace_(slug, g[2]);
@@ -2379,6 +2382,9 @@ var GENERACE_VIN_ = [
   [/^VF1[BK]5/, 'laguna', 'laguna-i'],
   [/^VF1[BK]G/, 'laguna', 'laguna-ii'],
   [/^VF1[BK]T/, 'laguna', 'laguna-iii'],
+  [/^VF1LB[NV]/, 'thalia', 'thalia-ii'],   // vyráběné 2008–2013 (registr: 29 aut), starší mají LB0/LB2/LB8/LBR
+  [/^VF1LB/, 'thalia', 'thalia-i'],
+  [/^VF1LU/, 'thalia', 'thalia-ii'],
   [/^VF12R/, 'captur', 'captur-i'],
   [/^VF1RJ/, 'captur', 'captur-ii'],
   // Dacia
@@ -2423,6 +2429,25 @@ var GENERACE_VIN_ = [
   [/^V[FR]3(5F|GJ)/, 'partner', 'partner-velkoprostorova-limuzina|partner-origin-velkoprostorova-limuzina'],
   [/^V[FR]37J/, 'partner', 'partner-tepee'],
   [/^V[FR]3F/, '508', '508-ii|508-sw-ii'],
+  [/^VF32[ACH]/, '206', '206-sikma-zadni-cast'],
+  [/^VF32D/, '206', '206-cc'],
+  [/^VF32[EK]/, '206', '206-sw'],
+  [/^VF32[LM]/, '206', '206!'],   // 206+
+  [/^VF3W[AC]/, '207', '207!'],
+  [/^VF3W[BD]/, '207', '207-cc'],
+  [/^VF3W[EKU]/, '207', '207-sw'],
+  [/^VF33[AC]/, '307', '307!'],
+  [/^VF33B/, '307', '307-cc'],
+  [/^VF33E/, '307', '307-break'],
+  [/^VF33H/, '307', '307-sw!'],
+  [/^VF36D/, '407', '407!'],
+  [/^VF36E/, '407', '407-sw'],
+  [/^VF36C/, '407', '407-kupe'],
+  [/^VF7N1/, 'xsara', 'xsara!'],
+  [/^VF7N2/, 'xsara', 'xsara-break'],
+  [/^VF7N0/, 'xsara', 'xsara-kupe'],
+  [/^V[FR]72[RC]/, 'c3', 'c3-aircross-ii'],
+  [/^V[FR]7C[BCG]/, 'c3', 'c3-iv'],
   [/^V[FR]7F[CN]/, 'c3', 'c3-i'],
   [/^V[FR]7SC/, 'c3', 'c3-ii'],
   [/^V[FR]7SX/, 'c3', 'c3-iii|c3-origin-iii'],
@@ -2434,7 +2459,7 @@ var GENERACE_VIN_ = [
   [/^V[FR]7R[CE]/, 'c5', 'c5-ii'],
   [/^V[FR]7R[DW]/, 'c5', 'c5-iii'],
   [/^V[FR]7(MF|GJ)/, 'berlingo', 'berlingo-berlingo-first-velkoprostorova-limuzina-mf-gjk'],
-  [/^V[FR]77J/, 'berlingo', 'berlingo-multispace'],
+  [/^V[FR]77[JP]/, 'berlingo', 'berlingo-multispace'],
   [/^V[FR]7E[CR]/, 'berlingo', 'berlingo!'],
   // Hyundai, Kia: 4.–5. znak
   [/^(KMH|NLH|TMA|MAL)AM/, 'i10', 'i10-i'],
