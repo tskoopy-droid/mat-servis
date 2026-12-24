@@ -851,7 +851,7 @@ function zpracujFotku(input) {
   var svgSpin = '<svg viewBox="0 0 24 24" style="width:22px;height:22px;stroke:var(--blue);fill:none;stroke-width:2.5;stroke-linecap:round;animation:vinSpin 0.8s linear infinite"><path d="M21 12a9 9 0 1 1-6.2-8.6"/></svg>';
   btn.innerHTML = svgSpin + ' Rozpoznávám…';
   btn.disabled = true;
-  var poleVin = document.getElementById('vinInput'), vinPred = poleVin.value, ctrl = null, casovac = null;
+  var mujStav = stav, poleVin = document.getElementById('vinInput'), vinPred = poleVin.value, ctrl = null, casovac = null;
   zmensiFotku(input.files[0]).then(function(base64) {
     ctrl = window.AbortController ? new AbortController() : null;
     casovac = setTimeout(function() { if (ctrl) ctrl.abort(); }, 45000);
@@ -866,7 +866,7 @@ function zpracujFotku(input) {
       btn.innerHTML = svgCam + ' Skenovat VIN';
       btn.disabled = false;
       // Zákazník mezitím napsal VIN sám → výsledek fotky ho nesmí přepsat
-      if (poleVin.value !== vinPred || document.getElementById('cardVin').classList.contains('hidden')) { input.value = ''; return; }
+      if (stav !== mujStav || poleVin.value !== vinPred || document.getElementById('cardVin').classList.contains('hidden')) { input.value = ''; return; }
       if (data && data.error) {
         merOlej('olej_sken_neuspech');
         document.getElementById('vinError').textContent = (data.error.message || 'Rozpoznání se nepodařilo.') + ' VIN můžete zadat ručně.';
@@ -910,7 +910,7 @@ function zpracujFotku(input) {
       clearTimeout(casovac);
       btn.innerHTML = svgCam + ' Skenovat VIN';
       btn.disabled = false;
-      if (poleVin.value !== vinPred || document.getElementById('cardVin').classList.contains('hidden')) { input.value = ''; return; }
+      if (stav !== mujStav || poleVin.value !== vinPred || document.getElementById('cardVin').classList.contains('hidden')) { input.value = ''; return; }
       merOlej('olej_sken_neuspech');
       document.getElementById('vinError').textContent = 'Chyba při rozpoznávání textu. Zkuste to znovu.';
       document.getElementById('vinError').classList.add('visible');
@@ -1201,6 +1201,10 @@ function resetVin() {
   document.getElementById('naceneniEmail').value = '';
   ukazPoptavkuOdeslanou_(false);
   document.getElementById('vinError').classList.remove('visible');
+  // hláška „vyberte…“ u filtrů a STK patří k předchozímu autu
+  Object.keys(FILTR_CHYBA).map(function(k) { return FILTR_CHYBA[k]; }).concat('errStk').forEach(function(id) {
+    var e = document.getElementById(id); if (e) e.classList.remove('visible');
+  });
   zobrazKartu('cardVin');
   updateSteps(1);
 }
@@ -1273,7 +1277,9 @@ function nactiCenik() {
         if (n && n.dodavka) return null;   // dodávka → rovnou poptávka, na Castrol nečekat
         var maNabidku = !!(n && n.olejeNabidka && n.olejeNabidka.ok &&
                            n.olejeNabidka.oleje && n.olejeNabidka.oleje.length);
-        if (!maNabidku) return new Promise(function() {});   // bez nabídky čekat na Castrol
+        // záloha se dá použít jen se známou náplní (stejná pojistka 2 l jako níž)
+        maNabidku = maNabidku && [n.olejeNabidka.objemRezerva, n.total && n.total.objemRezerva].some(function(x) { return x >= 2; });
+        if (!maNabidku) return new Promise(function() {});   // bez použitelné zálohy čekat na Castrol
         return new Promise(function(res) {
           setTimeout(function() { muj.castrolCasLimit = true; res(null); }, CASTROL_LIMIT_MS);
         });
@@ -1315,7 +1321,7 @@ function nactiCenik() {
         stav.nasSklad = {};
         ((x.nab && x.nab.sklad) || []).forEach(function(r) { stav.nasSklad[klicOleje_(r[0])] = { nazev: r[0], volne: Number(r[1]) || 0 }; });
 
-        if (!castrolOk && !t && !nab) return selhalo(duvodBezCastrolu);
+        if (!castrolOk && !t && !nab) return selhalo(!n ? 'olej_chyba' : duvodBezCastrolu);   // !n = nacenění nedorazilo, dá se zkusit znovu
         // n === null = nacenění neodpovědělo ani po opakování → dá se zkusit znovu
         if (!nOk) return selhalo(!n ? 'olej_chyba' : (n.preteceno ? 'zahlceno' : 'naceneni_selhalo'));
 
@@ -2898,7 +2904,7 @@ function aktualizujSouhrn() {
 
 /** Kód už neplatí: souhrn se přepočte bez slevy a kód jde zadat znovu. */
 function zrusSlevu_() {
-  stav.slevovyKod = ''; stav.slevaProcent = 0;
+  stav.slevovyKod = ''; stav.slevaProcent = 0; stav.slevaNeoverena = false;
   var kod = document.getElementById('fSlevaKod'), b = document.getElementById('btnUplatnitKod');
   kod.value = ''; kod.disabled = false;
   b.disabled = false; b.textContent = 'Uplatnit';
@@ -2913,9 +2919,15 @@ function uplatnitKod() {
   if (!kod) { status.style.display='block'; status.style.color='var(--red,#c0392b)'; status.textContent='Zadejte kód.'; return; }
   btn.disabled = true; btn.textContent = '…';
   var muj = stav;   // odpověď ke kódu předchozího auta se zahodí
-  fetch(window.GAS_URL + '?action=overit_kod&kod=' + encodeURIComponent(kod), { method:'GET', redirect:'follow' })
-  .then(function(r){ return r.json(); })
+  var limit, limitPromise = new Promise(function(_, chyba) { limit = setTimeout(chyba, 25000); });   // zaseknuté spojení skončí jako „Chyba spojení“, pozdní odpověď se zahodí
+  document.getElementById('kontaktError').classList.remove('visible');   // hláška z dřívějšího pokusu už neplatí
+  document.getElementById('fSlevaKod').disabled = true;   // přepsaný kód by neodpovídal použité slevě
+  muj.slevaNeoverena = false;
+  muj.slevaCeka = true;   // dokud se kód neověří, rezervace se neodešle (jinak by odešla bez slevy)
+  Promise.race([limitPromise, fetch(window.GAS_URL + '?action=overit_kod&kod=' + encodeURIComponent(kod), { method:'GET', redirect:'follow' })
+    .then(function(r){ return r.json(); })])
   .then(function(resp) {
+    clearTimeout(limit); muj.slevaCeka = false;
     if (stav !== muj) return;
     if (resp && resp.ok) {
       stav.slevovyKod = kod;
@@ -2931,15 +2943,18 @@ function uplatnitKod() {
       status.style.display='block';
       status.style.color='#c0392b';
       status.textContent='Kód není platný.';
+      document.getElementById('fSlevaKod').disabled = false;
       btn.disabled = false;
       btn.textContent = 'Uplatnit';
     }
   })
   .catch(function() {
+    clearTimeout(limit); muj.slevaCeka = false; muj.slevaNeoverena = true;   // odeslat() na to jednou upozorní
     if (stav !== muj) return;
     status.style.display='block';
     status.style.color='#c0392b';
     status.textContent='Chyba spojení. Zkuste znovu.';
+    document.getElementById('fSlevaKod').disabled = false;
     btn.disabled = false;
     btn.textContent = 'Uplatnit';
   });
@@ -3087,9 +3102,11 @@ function zobrazStk() {
 
 /** Po posledním filtru: krok STK (když se blíží), jinak rovnou souhrn. Na registr se čeká max. 4 s. */
 function poFiltrech_() {
-  var hotovo = false;
+  var hotovo = false, muj = stav, karta = document.querySelector('.card:not(.hidden)');
   function dal() {
     if (hotovo) return; hotovo = true;
+    // zákazník se mezitím vrátil nebo zvolil jiné auto → nikam nepřepínat
+    if (stav !== muj || (karta && karta.classList.contains('hidden'))) return;
     if (stkNabidnout()) { zobrazStk(); return; }
     aktualizujSouhrn();
     zobrazKartu('cardSouhrn');
@@ -3403,6 +3420,14 @@ function odeslat() {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) { err.textContent='Zkontrolujte prosím e-mail, adresa nevypadá správně.'; err.classList.add('visible'); return; }
   if (!stav.selDate||!stav.selTime) { err.textContent='Vyberte prosím termín.'; err.classList.add('visible'); return; }
   if (!stav.olejVybrany||!stav.cenaCelkem||stav.cenaCelkem<=0) { err.textContent='Chybí výběr oleje nebo výpočet ceny.'; err.classList.add('visible'); return; }
+
+  if (stav.slevaCeka) { err.textContent='Ještě ověřujeme slevový kód. Zkuste to prosím za chvilku.'; err.classList.add('visible'); return; }
+  // Kód se nepodařilo ověřit a zákazník to na této kartě nevidí → první pokus zastavit, druhý už projde
+  if (stav.slevaNeoverena) {
+    stav.slevaNeoverena = false;
+    err.textContent='Slevový kód se nepodařilo ověřit, cena je bez slevy. Vraťte se a zkuste kód znovu, nebo rezervaci odešlete bez slevy.';
+    err.classList.add('visible'); return;
+  }
 
   var polozky=sestavPolozky();
   if (!polozky.length) { err.textContent='Nepodařilo se sestavit položky. Zkuste to prosím znovu.'; err.classList.add('visible'); return; }
