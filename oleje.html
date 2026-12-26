@@ -208,7 +208,6 @@ window.GAS_NACTENO.then(odesliMereniOleje);
   .olej-inline-logo.logo-total{height:15px;vertical-align:-3px;}
   .olej-foto{width:56px;height:56px;object-fit:contain;border-radius:10px;background:#fff;flex:none;margin-right:10px;}
   .olej-dop{display:inline-block;font-size:11px;font-weight:700;color:var(--blue);margin-bottom:2px;}
-  .olej-dalsi-btn{width:100%;min-height:44px;margin:0 0 10px;border:1.5px dashed var(--border);border-radius:14px;background:var(--white);color:var(--blue);font:inherit;font-size:14px;font-weight:600;cursor:pointer;}
   .zaklad-volba-nadpis{font-size:13px;font-weight:700;color:var(--text-muted);margin:2px 0 8px;}
   /* Dlaždice oleje: logo značky, pod ním název oleje, pod tím objem
      s viskozitou a vpravo cena — stejně u Castrolu i Totalu/Elfu. */
@@ -235,6 +234,7 @@ window.GAS_NACTENO.then(odesliMereniOleje);
   .olej-hlava .olej-inline-logo.logo-q8{height:24px;}
   .olej-znacka-txt{font-size:15px;font-weight:800;color:var(--text);}
   .olej-volba .olej-dop{color:#fff;background:var(--blue);padding:3px 9px;border-radius:999px;margin:0;white-space:nowrap;}
+  .zaklad-volba-nadpis.olej-jine{margin-top:16px;}
   .olej-jmeno{font-size:15px;font-weight:600;color:var(--text);line-height:1.3;}
   .olej-visk{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:6px;font-size:12.5px;font-weight:700;
     color:var(--navy);background:#e8eef7;white-space:nowrap;vertical-align:1px;}
@@ -260,17 +260,10 @@ window.GAS_NACTENO.then(odesliMereniOleje);
     border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);transition:transform .2s;}
   .olej-proc{font-size:12.5px;font-weight:600;color:#15803d;}
   .olej-naplne{display:block;margin-top:3px;}   /* stejná barva a tloušťka jako řádek s intervalem */
-  /* Animace nabídky olejů: otevření = jemné objevení, zavření = sbalení ostatních */
+  /* Jemné objevení (popis oleje, načítání) */
   @keyframes olejObjevit{from{opacity:0;transform:translateY(-8px);}to{opacity:1;transform:none;}}
   .olej-nova{animation:olejObjevit .28s ease both;}
-  .olej-volba.olej-nova:nth-of-type(3){animation-delay:.04s}
-  .olej-volba.olej-nova:nth-of-type(4){animation-delay:.08s}
-  .olej-volba.olej-nova:nth-of-type(5){animation-delay:.12s}
-  .olej-volba.olej-nova:nth-of-type(n+6){animation-delay:.16s}
-  .sluzba-item.olej-volba{transition:opacity .16s ease,max-height .32s ease .06s,margin .32s ease .06s,padding .32s ease .06s,border-width .32s ease .06s;}
-  .sluzba-item.olej-volba.olej-mizi{opacity:0;max-height:0!important;min-height:0;margin-bottom:0!important;padding-top:0;padding-bottom:0;
-    border-width:0;overflow:hidden;pointer-events:none;}
-  @media (prefers-reduced-motion:reduce){.olej-nova{animation:none}.sluzba-item.olej-volba,.olej-volba .sluzba-check{transition:none}}
+  @media (prefers-reduced-motion:reduce){.olej-nova{animation:none}.olej-volba .sluzba-check{transition:none}}
   .zaklad-radek{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;
     padding:14px 0;border-bottom:1px solid var(--border);}
   .zaklad-radek:first-of-type{padding-top:4px;}
@@ -1325,11 +1318,11 @@ function nactiCenik() {
         // n === null = nacenění neodpovědělo ani po opakování → dá se zkusit znovu
         if (!nOk) return selhalo(!n ? 'olej_chyba' : (n.preteceno ? 'zahlceno' : 'naceneni_selhalo'));
 
-        // Jen Total: objem je kapacita z LubAdvisoru + 10 % (spočítá GAS),
+        // Jen Total: objem je kapacita z LubAdvisoru (na desetiny, spočítá GAS),
         // cena práce a minimální předstih rezervace přijdou s olejem.
         if (!castrolOk) {
           // Castrol API nic nevrátilo -> doporučený olej z nabídky (JSON),
-          // objem = kapacita + 10 % (stejné pravidlo jako u Totalu).
+          // objem = kapacita na desetiny (stejné pravidlo jako u Totalu).
           var zaloha = nab || t;
           // Část vozů má v datech místo náplně motoru jen 0,15–0,5 l → takový objem nepoužít
           var objemZalohy = [nab && nab.objemRezerva, t && t.objemRezerva].filter(function(x) { return x >= 2; })[0];
@@ -1438,7 +1431,7 @@ function zobrazKategorieOleje(data) {
   // Olej Total/Elf se nabízí jen u pevného intervalu (Standard), jako druhá
   // možnost vedle Castrolu. Interval přebírá od Castrolu ze stejné kategorie,
   // bez Castrolu 10 000 km / 1 rok. Objem: stav.objem — od Castrolu, nebo
-  // (když Castrol vůz nezná) kapacita z LubAdvisoru + 10 %.
+  // (když Castrol vůz nezná) kapacita z LubAdvisoru.
   stav.olejTotal = null;
   var t = stav.totalData;
   if (t && t.cena1l > 0 && Number(stav.objem) > 0) {
@@ -1454,7 +1447,6 @@ function zobrazKategorieOleje(data) {
   // Nabídka všech značek (nabidka_oleje.gs). Interval přebírá od Castrolu,
   // bez Castrolu 10 000 km / 1 rok — stejně jako dřív Total.
   stav.olejeAlt = [];
-  stav.dalsiOtevreno = false;
   if (stav.nabidka && Number(stav.objem) > 0) {
     var vzorA = standardOleje.slice().sort(function(a,b){ return (a.priorita||999)-(b.priorita||999); })[0] || null;
     stav.olejeAlt = stav.nabidka.oleje.map(function(x) {
@@ -1713,23 +1705,15 @@ function vykresliVolbuOleje() {
   if (!volba) { box.style.display = 'none'; box.innerHTML = ''; return; }
   stav.seznamOleju = seznam;
   var doporuceny = seznam[0];
-  var html = '<div class="zaklad-volba-nadpis">' + (o === doporuceny ? 'Doporučený olej' : 'Vybraný olej') +
+  // Vidět jsou rovnou všechny: doporučený, pod ním nejlevnější a nejdražší alternativa.
+  // Pořadí je pevné, vybraný se jen zvýrazní – po kliknutí nic neposkočí.
+  var html = '<div class="zaklad-volba-nadpis">Doporučený olej' +
     (o.interval ? ' · interval ' + escHtml(o.interval) : '') +
-    (Number(stav.objem) > 0 ? '<span class="olej-naplne">Náplň: ' + String(stav.objem).replace('.', ',') + ' l</span>' : '') + '</div>' +
-    '';
-  if (stav.dalsiOtevreno) {
-    // Otevřená nabídka: všechny oleje v pevném pořadí (doporučený první),
-    // vybraný je jen zvýrazněný – po kliknutí nic neposkočí.
-    seznam.forEach(function(x, i) {
-      html += dlazdiceOleje(i, x, x === o, x === doporuceny, x === o ? '' : (stav.dalsiAnimace ? ' olej-nova' : ''));
-    });
-    html += '<button type="button" aria-expanded="true" class="olej-dalsi-btn" onclick="prepniDalsiOleje()">Skrýt nabídku</button>';
-  } else {
-    html += dlazdiceOleje(seznam.indexOf(o), o, true, o === doporuceny) +
-      '<button type="button" aria-expanded="false" class="olej-dalsi-btn" onclick="prepniDalsiOleje()">Vybrat jiný vhodný olej (' + (seznam.length - 1) + ')</button>';
-  }
-  stav.dalsiAnimace = false;
-  clearTimeout(stav.sbalitCasovac);
+    (Number(stav.objem) > 0 ? '<span class="olej-naplne">Náplň: ' + String(stav.objem).replace('.', ',') + ' l</span>' : '') + '</div>';
+  seznam.forEach(function(x, i) {
+    if (i === 1) html += '<div class="zaklad-volba-nadpis olej-jine">Nebo si vyberte jiný vhodný olej</div>';
+    html += dlazdiceOleje(i, x, x === o, x === doporuceny);
+  });
   var vratFokus = box.contains(document.activeElement);
   box.innerHTML = html;
   if (vratFokus) box.querySelector('.selected').focus({ preventScroll: true });
@@ -1779,18 +1763,26 @@ function doporucenyZNabidky_(oleje) {
       || podleNabidky_(oleje)[0] || null;
 }
 
-/** Nabídka = 1 doporučený + nejvýš 5 dalších. */
-var POCET_ALTERNATIV_OLEJE = 5;
+/**
+ * Nabídka = doporučený + nejlevnější a nejdražší alternativa (majitel 26. 12. 2026).
+ * Vybírá se z olejů, které jsou skladem a mají normu výrobce auta; když takový není, stačí skladem,
+ * jinak z celé nabídky – ať se jako nejlevnější neukáže olej bez normy, když jiný v nabídce ji má.
+ */
+function krajniAlternativy_(alt) {
+  var N = window.normyOleju, auto = vozidloProNormy_();
+  function zuz(z, f) { var v = z.filter(f); return v.length ? v : z; }
+  var z = zuz(alt, function(o) { return !o.naObjednavku; });
+  if (N) z = zuz(z, function(o) { return N.normyProKartu(auto, normyOleje_(o)).normaVyrobceAuta; });
+  z = z.slice().sort(function(a, b) { return cenaOlejeKc_(a) - cenaOlejeKc_(b); });
+  return z.length > 1 ? [z[0], z[z.length - 1]] : z;
+}
+function cenaOlejeKc_(o) { return Math.round(Number(o && o.cenaOleje) || 0); }
 
 function seznamOleju_() {
   var c = stav.olejCastrol, seznam = [];
   if (c) seznam.push(c);
   else if (stav.olejTotal) seznam.push(stav.olejTotal);   // doporučený z nabídky (Castrol/Total podle priority)
-  // Alternativy: oleje s normou výrobce auta dopředu (normy-oleju.js seradOleje),
-  // ale olej „na objednávku“ zůstává na konci. Doporučený olej se tím nemění.
   var alt = stav.olejeAlt || [];
-  if (window.normyOleju) alt = window.normyOleju.seradOleje(vozidloProNormy_(), alt, normyOleje_);
-  alt = podleNabidky_(alt);
   alt.forEach(function(a) {
     if (c && klicOleje_(a.nazev) === klicOleje_(c.nazev)) {
       if (!c.obrazek) c.obrazek = a.obrazek;   // Castrol z API dostane fotku z nabídky
@@ -1812,65 +1804,11 @@ function seznamOleju_() {
   }
   // Pro značku bez nabídky (zatím má data jen MG) zůstává starý Total/Elf
   if (!alt.length && stav.olejTotal && seznam.indexOf(stav.olejTotal) < 0) seznam.push(stav.olejTotal);
-  // Doporučený nahoře, pak dalších nejvýš 5 v pořadí nabídky (priorita z ceníku, ne cena).
-  // Pestrost značek: nejvýš OLEJU_NA_ZNACKU od jedné značky; když jiné značky
-  // nestačí, doplní se zbytek zase podle priority (2026-12-09).
-  var max = 1 + POCET_ALTERNATIV_OLEJE, vyber = [], pocty = {};
-  seznam.forEach(function(o, i) {
-    var z = znackaOleje_(o);
-    if (vyber.length < max && (i === 0 || (pocty[z] || 0) < OLEJU_NA_ZNACKU)) {
-      vyber.push(o); pocty[z] = (pocty[z] || 0) + 1;
-    }
-  });
-  seznam.forEach(function(o) { if (vyber.length < max && vyber.indexOf(o) < 0) vyber.push(o); });
-  // Doporučený první, zbylých 5 od nejlevnějšího (pokyn 2026-12-10). Které oleje se
-  // do pětice dostanou, určuje dál priorita/dostupnost/pestrost značek výše.
-  var dop = seznam.filter(function(o) { return vyber.indexOf(o) >= 0; });
-  return dop.slice(0, 1).concat(dop.slice(1).sort(function(a, b) {
-    return (Number(a.cenaOleje) || 0) - (Number(b.cenaOleje) || 0);
-  }));
+  var vyber = seznam.slice(0, 1).concat(krajniAlternativy_(seznam.slice(1)));
+  // Vybraný olej z nabídky nikdy nezmizí (normy se můžou načíst až po výběru).
+  if (seznam.indexOf(stav.olejVybrany) >= 0 && vyber.indexOf(stav.olejVybrany) < 0) vyber.push(stav.olejVybrany);
+  return vyber;
 }
-
-var OLEJU_NA_ZNACKU = 2;
-/** Značka oleje: z nabídky (o.znacka), u Castrolu z API z prvního slova názvu. */
-function znackaOleje_(o) {
-  return String((o && o.znacka) || String((o && o.nazev) || '').split(/\s+/)[0] || '').toLowerCase();
-}
-
-function prepniDalsiOleje() {
-  if (stav.dalsiOtevreno) { sbalNabidkuOleju_(); return; }
-  stav.dalsiOtevreno = true;
-  stav.dalsiAnimace = true;          // ostatní oleje se jemně objeví
-  vykresliVolbuOleje();
-}
-
-/** Tlačítko zůstává pod výběrem i během sbalování. */
-function sbalNabidkuOleju_() {
-  clearTimeout(stav.sbalitCasovac);
-  var box = document.getElementById('zakladVolbaOleje');
-  if (!box || !stav.dalsiOtevreno) return;
-  var vybrany = box.querySelector('.olej-volba.selected');
-  var ostatni = box.querySelectorAll('.olej-volba:not(.selected)');
-  var btn = box.querySelector('.olej-dalsi-btn');
-  if (!vybrany || !btn) return;
-  stav.dalsiOtevreno = false;
-  btn.textContent = 'Vybrat jiný vhodný olej (' + ostatni.length + ')';
-  btn.setAttribute('aria-expanded', 'false');
-  var bezPohybu = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  ostatni.forEach(function(el) {
-    el.inert = true;
-    el.classList.remove('olej-nova');
-    el.style.maxHeight = el.offsetHeight + 'px';
-  });
-  void box.offsetHeight;
-  ostatni.forEach(function(el) {
-    if (bezPohybu) { el.hidden = true; el.style.display = 'none'; return; }
-    el.classList.add('olej-mizi');
-  });
-  var r = box.getBoundingClientRect();
-  if (r.top < 70) window.scrollBy({ top: r.top - 90, behavior: bezPohybu ? 'instant' : 'smooth' });
-}
-
 
 /**
  * Název oleje pro zákazníka. Total/Elf se nabízí jen u pevného intervalu,
@@ -1885,7 +1823,7 @@ function olejNazevZobraz(o) {
   return n;
 }
 
-function dlazdiceOleje(index, olej, vybrano, doporuceny, trida) {
+function dlazdiceOleje(index, olej, vybrano, doporuceny) {
   var cely = olejNazevZobraz(olej);
   var viscMatch = cely.match(/\b(\d+[wW]-\d+)\b/);
   var visc = viscMatch ? viscMatch[1] : '';
@@ -1896,7 +1834,7 @@ function dlazdiceOleje(index, olej, vybrano, doporuceny, trida) {
     : '';
   var ln = olejLogoANazev_(nazev);
   var pop = popisOleje_(olej);
-  return '<div class="sluzba-item olej-volba' + (vybrano ? ' selected' : '') + (trida || '') + '" ' +
+  return '<div class="sluzba-item olej-volba' + (vybrano ? ' selected' : '') + '" ' +
          'style="margin-bottom:10px;" role="button" aria-pressed="' + vybrano + '" tabindex="0" onclick="vyberOlejIndex(' + index + ')">' +
          '<div class="sluzba-left">' +
          '<div class="sluzba-check">' + (vybrano ? '✓' : '') + '</div>' + foto +
@@ -1974,12 +1912,9 @@ function prepniPopisOleje(btn) {
 function vyberOlejIndex(i) {
   var novy = (stav.seznamOleju || [])[i];
   if (!novy) return;
-  if (!stav.dalsiOtevreno) { prepniDalsiOleje(); return; }   // klik na vybraný olej = otevřít nabídku
   stav.olejVybrany = novy;
   zobrazZaklad();                    // označí se na svém místě, ceny se přepočítají
   aktualizujSouhrn();
-  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) sbalNabidkuOleju_();
-  else stav.sbalitCasovac = setTimeout(sbalNabidkuOleju_, 250);
 }
 
 /**
