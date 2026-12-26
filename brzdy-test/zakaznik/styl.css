@@ -1,0 +1,96 @@
+/* ===== M&T Servis – společný vzhled veřejných stránek =====
+   Načítá se PŘED styly stránky (<link rel="stylesheet" href="styl.css?v=1">),
+   takže stránka si může cokoli přebít vlastním stylem. Po úpravě zvyš číslo ?v= ve stránkách.
+   Jediné místo pro: barvy, rozestupy, poloměry, stín, velikosti písma, karty, tlačítka,
+   nadpis stránky, pole formuláře a patičku.
+   Stránky „Pro dílnu“ (dilenska-prirucka, zavitove-tabulky) tento soubor nenačítají. */
+
+:root {
+  /* Barvy */
+  --blue:#2563eb; --blue-dark:#1d4ed8; --blue-light:#eff6ff; --blue-mid:#bfdbfe;
+  --navy:#17496e;
+  --green:#15803d; --green-light:#f0fdf4;
+  --red:#dc2626; --red-light:#fef2f2;
+  --amber:#b45309; --amber-light:#fffbeb;
+  --text:#1e293b;          /* hlavní text */
+  --text-2:#475569;        /* doprovodný text */
+  --text-muted:#5b6b82;    /* popisky; na pozadí stránky kontrast 5 : 1 */
+  --text-napoveda:#8a97aa; /* jen příklady v prázdných polích */
+  --border:#e2e8f0; --border-pole:#cbd5e1;
+  --bg:#f1f5f9; --white:#fff;
+
+  /* Rozestupy */
+  --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s5:24px; --s6:32px;
+
+  /* Poloměry a stín */
+  --r-sm:8px; --r-md:12px; --r-lg:16px;
+  --stin:0 1px 3px rgba(15,23,42,.06), 0 1px 2px rgba(15,23,42,.04);
+  --stin-hover:0 6px 16px rgba(15,23,42,.10);
+
+  /* Písmo – šest velikostí, jiné se na webu nepoužívají */
+  --fs-1:12px; --fs-2:14px; --fs-3:16px; --fs-4:18px; --fs-5:20px; --fs-6:24px;
+  --font:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;
+
+  /* Nejmenší výška klikací plochy */
+  --dotyk:44px; --tl-vyska:48px;
+}
+
+* { margin:0; padding:0; box-sizing:border-box; }
+body { background:var(--bg); color:var(--text); font-family:var(--font); font-size:var(--fs-3); line-height:1.5;
+  min-height:100vh; -webkit-text-size-adjust:100%; }
+a { color:var(--blue-dark); }
+:focus-visible { outline:2px solid var(--blue); outline-offset:2px; }
+
+.container { max-width:520px; width:100%; margin:0 auto; padding:var(--s5) var(--s4) var(--s6); }
+
+/* ── Nadpis stránky s linkou ── */
+.hero, .page-title { text-align:center; }
+.hero { margin-bottom:var(--s5); padding-top:var(--s2); }
+.hero h1, .page-title h1, .nadpis-stranky { font-size:var(--fs-6); font-weight:800; line-height:1.2; letter-spacing:-.02em;
+  text-wrap:balance; color:var(--text); }
+.hero h1::after, .page-title h1::after, .nadpis-stranky::after { content:''; display:block; width:44px; height:4px;
+  border-radius:2px; margin:var(--s3) auto 0; background:linear-gradient(90deg,var(--blue),var(--navy)); }
+.hero p { margin:var(--s3) auto 0; max-width:420px; font-size:var(--fs-3); line-height:1.55; color:var(--text-2); text-wrap:balance; }
+
+/* ── Karta ── */
+.karta, .card, .service-card { background:var(--white); border:1px solid var(--border); border-radius:var(--r-lg);
+  padding:20px; margin-bottom:var(--s4); box-shadow:var(--stin); }
+.karta h2, .card h2 { font-size:var(--fs-4); font-weight:700; line-height:1.25; letter-spacing:-.01em; color:var(--text);
+  margin-bottom:var(--s3); }
+
+/* ── Tlačítka: hlavní (plné) a vedlejší (světlé) ── */
+.tlacitko, .tlacitko-vedlejsi, .odeslat, .vin-nacist, .vin-cam-btn, .stk-btn, .cam-cancel,
+.btn-mail, .btn-back, .btn-cancel {
+  display:inline-flex; align-items:center; justify-content:center; gap:var(--s2); min-height:var(--tl-vyska);
+  padding:var(--s3) 20px; border:1px solid transparent; border-radius:var(--r-md); background:var(--blue); color:#fff;
+  font:700 var(--fs-3)/1.2 var(--font); text-align:center; text-decoration:none; cursor:pointer;
+  transition:background .15s, border-color .15s; -webkit-tap-highlight-color:transparent; }
+.tlacitko:active, .odeslat:active, .vin-nacist:active, .btn-mail:active { background:var(--blue-dark); }
+.tlacitko:disabled, .odeslat:disabled, .vin-nacist:disabled { background:#94a3b8; cursor:wait; }
+.tlacitko-vedlejsi, .vin-cam-btn, .btn-back, .cam-cancel { background:var(--blue-light); border-color:var(--blue-mid); color:var(--blue-dark); }
+.tlacitko-vedlejsi:active, .vin-cam-btn:active, .btn-back:active, .cam-cancel:active { background:var(--blue-mid); }
+.odeslat, .vin-nacist, .vin-cam-btn, .stk-btn, .cam-cancel, .btn-mail, .btn-back, .btn-cancel { display:flex; width:100%; }
+.tlacitko svg, .vin-cam-btn svg, .vin-nacist svg { width:20px; height:20px; flex-shrink:0; fill:none; stroke:currentColor;
+  stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+
+/* ── Pole formuláře (16 px = iPhone po ťuknutí nepřibližuje stránku) ── */
+.field { margin-bottom:var(--s4); }
+.field label { display:block; margin-bottom:6px; font-size:var(--fs-1); font-weight:700; letter-spacing:.04em;
+  text-transform:uppercase; color:var(--text-muted); }
+.field input:not([type=checkbox]):not([type=radio]), .field textarea, .vin-input { width:100%; min-height:var(--tl-vyska);
+  padding:var(--s3) 14px; border:1px solid var(--border-pole); border-radius:var(--r-md); background:#fff; color:var(--text);
+  font:500 var(--fs-3)/1.4 var(--font); outline:none; transition:border-color .15s, box-shadow .15s; }
+.field input:not([type=checkbox]):not([type=radio]):focus, .field textarea:focus, .vin-input:focus {
+  border-color:var(--blue); box-shadow:0 0 0 3px rgba(37,99,235,.18); }
+.field textarea { min-height:110px; resize:vertical; }
+.field input::placeholder, .field textarea::placeholder, .vin-input::placeholder { color:var(--text-napoveda); font-weight:400; }
+
+/* ── Patička ── */
+.footer { text-align:center; padding:var(--s4) var(--s4) var(--s5); font-size:var(--fs-2); line-height:1.6; color:var(--text-muted); }
+.footer a { display:inline-flex; align-items:center; gap:6px; min-height:var(--dotyk); padding:0 6px; color:var(--blue-dark);
+  font-weight:600; text-decoration:none; }
+.footer .tise, .footer .tise a { font-size:var(--fs-1); font-weight:500; color:var(--text-muted); }
+
+@media (max-width:360px) {
+  .karta, .card, .service-card { padding:var(--s4); }
+}

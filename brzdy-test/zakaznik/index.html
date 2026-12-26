@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Výměna brzd – cena podle auta | M&amp;T Servis</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styl.css?v=1">
+<style>
+  body { padding-bottom:120px; overflow-x:hidden; }
+  .container { padding-top:var(--s4); }
+  .lista { display:flex; align-items:center; justify-content:space-between; height:64px; padding:0 var(--s4); background:#fff; border-bottom:1px solid var(--border); }
+  .lista img { height:46px; display:block; }
+  .lista span { font-size:var(--fs-1); font-weight:700; color:var(--amber); background:var(--amber-light); border-radius:99px; padding:4px 10px; }
+
+  /* Úvod: velká fotka brzdy s nadpisem přes ni */
+  .uvod { position:relative; border-radius:var(--r-lg); overflow:hidden; min-height:230px; display:flex; align-items:flex-end; margin-bottom:var(--s4);
+    background:linear-gradient(135deg,var(--navy),#0b2438); box-shadow:var(--stin); transition:min-height .35s; }
+  .uvod img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+  .uvod::after { content:''; position:absolute; inset:0; background:linear-gradient(180deg,rgba(11,36,56,.05) 25%,rgba(11,36,56,.88)); }
+  .uvod div { position:relative; z-index:1; padding:20px; color:#fff; }
+  .uvod h1 { font-size:var(--fs-6); font-weight:800; line-height:1.15; letter-spacing:-.02em; }
+  .uvod p { margin-top:6px; font-size:var(--fs-3); line-height:1.45; color:#e2e8f0; }
+  .s-autem .uvod { display:none; }
+
+  .vin-radek { display:flex; gap:var(--s2); }
+  .vin-radek input { flex:1; min-width:0; min-height:var(--tl-vyska); padding:0 14px; border:1px solid var(--border-pole); border-radius:var(--r-md);
+    font:600 var(--fs-3) var(--font); letter-spacing:.03em; text-transform:uppercase; color:var(--text); }
+  .vin-radek input::placeholder { text-transform:none; font-weight:400; letter-spacing:0; color:var(--text-napoveda); }
+  .vin-radek input:focus { outline:none; border-color:var(--blue); box-shadow:0 0 0 3px rgba(37,99,235,.18); }
+  .foto { position:relative; width:100%; margin-bottom:var(--s3); overflow:hidden; }
+  .foto svg { width:20px; height:20px; flex:none; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+  .foto input { position:absolute; inset:0; opacity:0; cursor:pointer; font-size:0; }
+  .foto:focus-within { outline:2px solid var(--blue); outline-offset:2px; }
+  .napoveda { font-size:var(--fs-2); color:var(--text-2); margin-top:var(--s2); }
+  .hlaska { margin-top:var(--s3); padding:var(--s3) 14px; border-radius:var(--r-md); font-size:var(--fs-2); background:var(--blue-light); color:var(--text); }
+  .hlaska.chyba { background:var(--amber-light); color:#7c2d12; }
+  .hlaska:empty { display:none; }
+  .nebo { display:flex; align-items:center; gap:var(--s3); margin:20px 0 var(--s4); font-size:var(--fs-2); font-weight:600; color:var(--text-muted); }
+  .nebo::before, .nebo::after { content:''; flex:1; height:1px; background:var(--border); }
+  .prepinac { display:grid; grid-template-columns:repeat(3,1fr); gap:var(--s2); margin-bottom:var(--s3); }
+  .prepinac button { min-height:var(--dotyk); border:1px solid var(--border-pole); border-radius:var(--r-md); background:#fff; font:700 var(--fs-2) var(--font); color:var(--text); cursor:pointer; }
+  .prepinac button[aria-pressed=true] { border-color:var(--blue); background:var(--blue-light); color:var(--blue-dark); box-shadow:inset 0 0 0 1px var(--blue); }
+  select { width:100%; min-height:var(--tl-vyska); margin-bottom:var(--s2); padding:0 40px 0 14px; border:1px solid var(--border-pole); border-radius:var(--r-md); appearance:none;
+    background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' fill='none' stroke='%235b6b82' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M5 8l5 5 5-5'/%3E%3C/svg%3E") no-repeat right 12px center;
+    font:500 var(--fs-3) var(--font); color:var(--text); }
+  select:disabled { background-color:var(--bg); color:var(--text-napoveda); }
+
+  /* Karta auta */
+  .auto { padding:0; overflow:hidden; }
+  .auto-scena { position:relative; padding:18px 16px 0; background:radial-gradient(ellipse at 50% 85%,#fff 0,#eaf1fb 60%,#dbe7f7 100%); text-align:center; }
+  .auto-scena img { width:min(100%,360px); aspect-ratio:3/2; object-fit:contain; mix-blend-mode:multiply; }
+  .auto-scena img.prijel { animation:prijezd .7s cubic-bezier(.2,.8,.25,1) both; }
+  @keyframes prijezd { from { transform:translateX(-46px); opacity:0; } }
+  .auto-scena .silueta { display:block; width:min(80%,280px); margin:20px auto 26px; color:#94a9c4; }
+  .barvy { display:flex; justify-content:center; gap:2px; padding-bottom:6px; }
+  .barvy button { width:var(--dotyk); height:var(--dotyk); border:0; background:none; cursor:pointer; display:grid; place-items:center; }
+  .barvy i { width:18px; height:18px; border-radius:50%; border:2px solid #fff; box-shadow:0 0 0 1px #b6c4d6; }
+  .barvy button[aria-pressed=true] i { box-shadow:0 0 0 2px var(--blue); }
+  .auto-text { display:flex; align-items:flex-start; justify-content:space-between; gap:var(--s3); padding:var(--s4) 20px; }
+  .auto-text h2 { font-size:var(--fs-5); font-weight:800; line-height:1.2; letter-spacing:-.01em; margin:0; }
+  .auto-text p { margin-top:4px; font-size:var(--fs-2); color:var(--text-2); }
+  .odkaz { min-height:var(--dotyk); padding:0 4px; border:0; background:none; color:var(--blue-dark); font:600 var(--fs-2) var(--font); cursor:pointer; white-space:nowrap; }
+
+  /* Náprava */
+  .naprava { padding:0; overflow:hidden; transition:border-color .2s, box-shadow .2s; }
+  .naprava.vybrana { border-color:var(--blue); box-shadow:0 0 0 1px var(--blue), var(--stin-hover); }
+  .nap-hlava { display:grid; grid-template-columns:112px 1fr 28px; align-items:center; gap:var(--s3); width:100%; padding:var(--s3) var(--s4) var(--s3) var(--s3); border:0; background:none; text-align:left; font-family:var(--font); color:var(--text); cursor:pointer; }
+  .nap-hlava img { width:112px; height:84px; object-fit:contain; mix-blend-mode:multiply; transition:transform .5s cubic-bezier(.2,.8,.25,1); }
+  .vybrana .nap-hlava img { transform:scale(1.07); }
+  .nap-hlava b { display:block; font-size:var(--fs-4); font-weight:700; line-height:1.25; }
+  .nap-hlava small { display:block; margin-top:2px; font-size:var(--fs-2); color:var(--text-2); line-height:1.4; }
+  .nap-hlava em { display:block; margin-top:4px; font-style:normal; font-size:var(--fs-3); font-weight:700; color:var(--blue-dark); font-variant-numeric:tabular-nums; }
+  .zatrh { width:28px; height:28px; border:2px solid var(--border-pole); border-radius:50%; display:grid; place-items:center; transition:.2s; }
+  .zatrh svg { width:16px; height:16px; fill:none; stroke:#fff; stroke-width:3; stroke-linecap:round; stroke-linejoin:round; transform:scale(0); transition:transform .2s; }
+  .vybrana .zatrh { background:var(--blue); border-color:var(--blue); } .vybrana .zatrh svg { transform:scale(1); }
+  .nap-telo { display:grid; grid-template-rows:0fr; transition:grid-template-rows .3s ease; }
+  .nap-telo > div { overflow:hidden; min-height:0; visibility:hidden; transition:visibility .3s; }
+  .vybrana .nap-telo { grid-template-rows:1fr; } .vybrana .nap-telo > div { visibility:visible; }
+  .nap-obsah { padding:var(--s4) 20px 20px; border-top:1px solid var(--border); }
+  .otazka { font-size:var(--fs-3); font-weight:700; margin-bottom:var(--s2); }
+  .otazka ~ .otazka { margin-top:20px; }
+  .druhy { display:grid; grid-template-columns:1fr 1fr; gap:var(--s2); }
+  .druhy button, .roz button { border:1px solid var(--border-pole); border-radius:var(--r-md); background:#fff; font-family:var(--font); color:var(--text); cursor:pointer; transition:border-color .15s, background .15s; }
+  .druhy button { padding:var(--s2) var(--s2) var(--s3); text-align:center; }
+  .druhy img { width:100%; height:92px; object-fit:contain; mix-blend-mode:multiply; }
+  .druhy b { display:block; font-size:var(--fs-3); } .druhy small { font-size:var(--fs-1); color:var(--text-2); display:block; line-height:1.35; }
+  [aria-checked=true] { border-color:var(--blue) !important; background:var(--blue-light) !important; box-shadow:inset 0 0 0 1px var(--blue); }
+  .roz { display:grid; gap:var(--s2); }
+  .roz button { display:grid; grid-template-columns:52px 1fr auto; align-items:center; gap:var(--s3); min-height:64px; padding:6px 14px 6px 8px; text-align:left; }
+  .roz svg { width:52px; height:52px; }
+  .roz b { display:block; font-size:var(--fs-3); font-weight:700; } .roz small { display:block; font-size:var(--fs-1); color:var(--text-2); line-height:1.4; }
+  .roz .c { font-size:var(--fs-3); font-weight:700; white-space:nowrap; font-variant-numeric:tabular-nums; }
+  .vcene { margin-top:var(--s4); padding:14px; border-radius:var(--r-md); background:var(--bg); font-size:var(--fs-2); }
+  .vcene li { display:flex; gap:var(--s2); list-style:none; padding:3px 0; }
+  .vcene svg { width:18px; height:18px; flex:none; margin-top:1px; fill:none; stroke:var(--green); stroke-width:2.5; stroke-linecap:round; stroke-linejoin:round; }
+  .vcene:first-child { margin-top:0; }
+  details.vic { margin-top:var(--s3); font-size:var(--fs-2); color:var(--text-2); }
+  details.vic summary { min-height:var(--dotyk); display:flex; align-items:center; font-weight:600; color:var(--blue-dark); cursor:pointer; }
+  details.vic input { width:100%; min-height:var(--tl-vyska); margin-top:var(--s2); padding:0 14px; border:1px solid var(--border-pole); border-radius:var(--r-md); font:600 var(--fs-3) var(--font); text-transform:uppercase; }
+  .neni { padding:20px; font-size:var(--fs-2); color:var(--text-2); } .neni b { display:block; font-size:var(--fs-4); color:var(--text); }
+
+  /* Spodní lišta s cenou */
+  .soucet { position:fixed; left:0; right:0; bottom:0; z-index:50; background:#fff; border-top:1px solid var(--border); box-shadow:0 -6px 24px rgba(15,23,42,.10);
+    padding:12px 16px calc(12px + env(safe-area-inset-bottom)); transform:translateY(110%); visibility:hidden; transition:transform .3s, visibility .3s; }
+  .soucet.videt { transform:none; visibility:visible; }
+  .soucet > div { max-width:488px; margin:0 auto; display:flex; align-items:center; justify-content:space-between; gap:var(--s3); }
+  .soucet small { display:block; font-size:var(--fs-1); color:var(--text-2); line-height:1.3; }
+  .soucet strong { display:block; font-size:var(--fs-6); font-weight:800; line-height:1.2; letter-spacing:-.02em; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .soucet strong.rozmezi { font-size:var(--fs-4); }
+
+  dialog { margin:auto auto 0; width:100%; max-width:520px; max-height:92vh; border:0; border-radius:20px 20px 0 0; padding:24px 20px calc(20px + env(safe-area-inset-bottom)); color:var(--text); }
+  dialog::backdrop { background:rgba(15,23,42,.5); }
+  dialog[open] { animation:nahoru .3s cubic-bezier(.2,.8,.25,1); } @keyframes nahoru { from { transform:translateY(60px); opacity:0; } }
+  dialog h2 { font-size:var(--fs-5); font-weight:800; margin-bottom:var(--s3); }
+  .rekap { border-top:1px solid var(--border); } .rekap div { display:flex; justify-content:space-between; gap:var(--s4); padding:12px 0; border-bottom:1px solid var(--border); font-size:var(--fs-2); }
+  .rekap b { white-space:nowrap; } .rekap .cel { font-size:var(--fs-4); font-weight:800; }
+  dialog .tlacitko, dialog .tlacitko-vedlejsi { width:100%; margin-top:var(--s3); }
+  [hidden] { display:none !important; }
+  @media (min-width:700px) { dialog { margin:auto; border-radius:20px; } .uvod { min-height:270px; } }
+  @media (prefers-reduced-motion:reduce) { *, *::before, *::after { animation:none !important; transition:none !important; } }
+</style>
+</head>
+<body>
+<header class="lista"><img src="logo.webp" alt="M&amp;T Servis"><span>Zkušební verze</span></header>
+<main class="container">
+  <section class="uvod"><img src="obrazky/uvod.webp" alt="" onerror="this.remove()">
+    <div><h1>Výměna brzd</h1><p>Vyberte auto a hned uvidíte cenu i&nbsp;s&nbsp;díly a&nbsp;prací.</p></div></section>
+
+  <section class="karta" id="vyber">
+    <h2>Jaké máte auto?</h2>
+    <label class="tlacitko-vedlejsi foto"><svg viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+      <span id="fotoText">Vyfotit VIN</span><input type="file" accept="image/*" id="foto" aria-label="Vyfotit VIN nebo vybrat fotku"></label>
+    <form class="vin-radek" id="vinForm"><input id="vin" placeholder="nebo napište VIN" maxlength="24" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="VIN auta"><button class="tlacitko" id="vinBtn">Najít</button></form>
+    <p class="napoveda">VIN je v technickém průkazu nebo za předním sklem u řidiče.</p>
+    <div class="hlaska" id="hlaska" role="status"></div>
+    <div class="nebo">nebo vyberte ručně</div>
+    <div class="prepinac" id="znacky"></div>
+    <select id="model" aria-label="Model" disabled><option value="">Model</option></select>
+    <select id="motor" aria-label="Motor" disabled><option value="">Motor</option></select>
+  </section>
+
+  <div id="vysledek"></div>
+</main>
+
+<div class="soucet" id="soucet"><div><div aria-live="polite"><small id="soucetCo"></small><strong id="soucetKc"></strong></div><button class="tlacitko" id="dal">Pokračovat</button></div></div>
+<dialog id="rekap" aria-labelledby="rekapH"></dialog>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const kc = n => n.toLocaleString('cs-CZ') + ' Kč';
+const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+const GAS_URL = 'https://script.google.com/macros/s/AKfycbzytqpchcUuufLG6G56OhK6NtBMWwudBH4aZMDVFK8PRXt7x4dOeWFxqwP1Ab4E67c0rw/exec';
+const AUTA = 'https://mat-servis.cz/auta/';   // na ostrém webu stačí 'auta/'
+const ZNACKY = [['skoda', 'Škoda'], ['volkswagen', 'Volkswagen'], ['seat', 'Seat']];
+const BARVY = { modra: '#2563eb', seda: '#9aa3ad', cerna: '#1f2328', bila: '#ffffff', cervena: '#c81e2b', zelena: '#2f7a45', hneda: '#7a5236', zluta: '#f1c21b', oranzova: '#ec7a1c', fialova: '#6d3fa0' };
+const FAJFKA = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+const S = { data: null, vuz: null, barva: 'modra', rok: null, kombi: false, vin: '', osy: {} };
+const nacteno = {};
+
+async function nactiZnacku(slug) {
+  nacteno[slug] = nacteno[slug] || fetch('data/' + slug + '.json').then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).catch(e => { delete nacteno[slug]; throw e; });
+  return nacteno[slug];
+}
+let volbaZnacky = 0;
+async function vyberZnacku(slug) {
+  const moje = ++volbaZnacky;
+  document.querySelectorAll('#znacky button').forEach(b => b.setAttribute('aria-pressed', b.dataset.z === slug));
+  $('model').disabled = $('motor').disabled = true;
+  let d;
+  try { d = await nactiZnacku(slug); } catch (e) { if (moje === volbaZnacky) hlaska('Auta se nepodařilo načíst. Zkuste to prosím znovu.', true); return false; }
+  if (moje !== volbaZnacky) return false;
+  S.data = d; S.vuz = null;
+  $('model').innerHTML = '<option value="">Vyberte model</option>' + [...new Set(d.vozy.map(v => v.m))].map(m => `<option value="${esc(m)}">${esc(hezky(m))}</option>`).join('');
+  $('model').disabled = false; $('motor').innerHTML = '<option value="">Motor</option>';
+  return true;
+}
+// FABIA I Combi -> Fabia I Combi; kódy karoserií v závorce zákazníka nezajímají, pokud není víc stejných modelů
+function hezky(m) {
+  const bez = x => x.replace(/\s*\([^)]*\)/g, '');
+  const stejne = S.data && new Set(S.data.vozy.filter(v => bez(v.m) === bez(m)).map(v => v.m)).size > 1;
+  return (stejne ? m : bez(m)).replace(/karoserie\/kombi/i, 'kombi').split(' ').map(w => /^(I|II|III|IV|V|VI|VII|VIII|B\d.*|T\d|ST|SC|CC|ID\..*|\(.*|.*\))$/.test(w) ? w : w.replace(/^([A-ZÁ-Ž])([A-ZÁ-Ž!]+)/, (x, a, b) => a + b.toLowerCase())).join(' ');
+}
+const roky = v => [v.od, v.do].map(x => x ? String(x).slice(0, 4) : '').join('–').replace(/^–$/, '').replace(/–$/, '– dosud');
+function vypisMotory() {
+  const m = $('model').value;
+  $('motor').innerHTML = '<option value="">Vyberte motor</option>' + S.data.vozy.map((v, i) => v.m === m ? `<option value="${i}">${esc(v.mot)}${v.pal ? ' · ' + esc(v.pal.toLowerCase()) : ''} · ${esc(roky(v))}</option>` : '').join('');
+  $('motor').disabled = !m;
+}
+function hlaska(t, chyba) { $('hlaska').className = 'hlaska' + (chyba ? ' chyba' : ''); $('hlaska').innerHTML = t; }
+
+// ── Obrázek auta ──
+const FACELIFT_VIN = { 'felicia-ii': 1998, 'octavia-i': 2001, 'fabia-i': 2005, 'superb-i': 2007, 'octavia-ii': 2009, 'fabia-ii': 2011, roomster: 2011, 'superb-ii': 2014, yeti: 2014,
+  'octavia-iii': 2018, citigo: 2018, 'rapid-2012': 2018, 'rapid-spaceback': 2018, 'fabia-iii': 2019, 'superb-iii': 2020, karoq: 2022, 'kodiaq-i': 2022, kamiq: 2024, scala: 2024, 'octavia-iv': 2025 };
+function klicObrazku(v) {
+  let k = v.o; if (!k) return null;
+  if (S.kombi && S.data.obr[k].ko) k += '--combi';
+  const o = S.data.obr[k]; if (!o.f) return k;
+  const model = k.split('--')[1], mezni = FACELIFT_VIN[model], i = 'ABCDEFGHJKLMNPRSTVWXY123456789'.indexOf(S.vin.charAt(9));
+  if (/^TMB/.test(S.vin) && mezni && i >= 0) { let my = 1980 + i; while (my < mezni - 15) my += 30; return my >= mezni ? o.f[0][1] : k; }
+  const r = S.rok || Math.floor((v.od || 0) / 100), f = o.f.find(x => r >= x[0]);
+  return f ? f[1] : k;
+}
+const HLAVNI = ['modra', 'seda', 'cerna', 'bila', 'cervena', 'zelena'];
+function barvyAuta(v) { const k = klicObrazku(v); return k ? S.data.obr[k]?.b || Object.keys(BARVY) : []; }
+function cestaObrazku(v) {
+  const k = klicObrazku(v); if (!k) return null;
+  const b = barvyAuta(v), barva = b.includes(S.barva) ? S.barva : b[0];
+  return S.data.obr[k]?.l ? `auta/${k}--${barva}.webp` : `${AUTA}${k.split('--')[0]}/${k}--${barva}.webp`;
+}
+const SILUETA = '<svg class="silueta" viewBox="0 0 280 110" fill="none" stroke="currentColor" stroke-width="5" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M34 82H16c-4 0-6-3-6-7 0-14 6-21 20-24l34-7 30-24c5-4 11-6 18-6h58c8 0 14 2 20 7l28 24 36 7c11 2 16 9 16 20v4c0 4-2 6-6 6h-18M82 82h110"/><path d="M80 44h122M140 16v28"/><circle cx="58" cy="82" r="22"/><circle cx="58" cy="82" r="9"/><circle cx="216" cy="82" r="22"/><circle cx="216" cy="82" r="9"/></svg>';
+
+// ── Výsledek ──
+const NAZEV = { p: 'Přední brzdy', z: 'Zadní brzdy' };
+function vyberVuz(i, zVin) {
+  const v = S.data.vozy[i];
+  zrusHledani();
+  S.vuz = i; S.osy = {};
+  if (!zVin) { S.vin = ''; S.rok = null; S.kombi = false; S.barva = 'modra'; }
+  for (const o of ['p', 'z']) {
+    const druhy = [...new Set(v[o].map(x => x.s))];
+    S.osy[o] = { zap: false, druh: druhy.length === 1 ? druhy[0] : null, roz: null, pr: '' };
+  }
+  if (v.p.some(x => x.c)) S.osy.p.zap = true;
+  document.body.classList.add('s-autem');
+  $('vyber').hidden = true;
+  vykresli(true);
+  window.scrollTo({ top: 0 });
+}
+function zmenAuto() {
+  document.body.classList.remove('s-autem'); $('vyber').hidden = false; $('vysledek').innerHTML = ''; S.vuz = null; hlaska(''); $('motor').value = '';
+  soucet(); window.scrollTo({ top: 0 });
+}
+// rozměry zvoleného druhu, seskupené podle ceny: kde je cena stejná, zákazník nemusí nic řešit
+function skupiny(o) {
+  const v = S.data.vozy[S.vuz], osa = S.osy[o], m = new Map();
+  v[o].filter(x => x.s === osa.druh).forEach(x => { if (!m.has(x.c)) m.set(x.c, []); m.get(x.c).push(x); });
+  return [...m].map(([c, l]) => ({ c, l: l.sort((a, b) => a.d - b.d) })).sort((a, b) => a.l[0].d - b.l[0].d);
+}
+// [od, do] za nápravu; null = cenu neumíme
+function cena(o) {
+  const v = S.data.vozy[S.vuz], osa = S.osy[o];
+  const l = osa.druh ? skupiny(o).filter((g, i) => osa.roz == null || osa.roz === i).map(g => g.c) : v[o].map(x => x.c);
+  const c = l.filter(x => x != null);
+  return c.length ? { od: Math.min(...c), do: Math.max(...c), neuplna: c.length < l.length } : null;
+}
+const cenaText = c => c.neuplna ? 'od ' + kc(c.od) : c.od === c.do ? kc(c.od) : `${c.od.toLocaleString('cs-CZ')} – ${kc(c.do)}`;
+const foto = (o, s) => s === 'B' ? 'obrazky/buben-sada.webp' : o === 'p' ? 'obrazky/kotouc-predni.webp' : 'obrazky/kotouc-zadni.webp';
+
+// kolečko nakreslené v poměru: větší kotouč je vidět větší
+function kolecko(d, max) {
+  if (!d) return '<svg viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="21" fill="none" stroke="#94a3b8" stroke-width="2" stroke-dasharray="4 5"/><text x="26" y="33" text-anchor="middle" font-size="20" font-weight="700" fill="#5b6b82">?</text></svg>';
+  const r = 24 * Math.pow(d / max, 1.6);
+  return `<svg viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="24.5" fill="none" stroke="#dbe3ee" stroke-width="1"/><circle cx="26" cy="26" r="${r.toFixed(1)}" fill="#c9d2de" stroke="#7b8ba1" stroke-width="1.2"/><circle cx="26" cy="26" r="${(r * .56).toFixed(1)}" fill="#eef2f7" stroke="#7b8ba1"/><circle cx="26" cy="26" r="${(r * .2).toFixed(1)}" fill="#7b8ba1"/></svg>`;
+}
+const cisloRozmeru = x => x.r.match(/Ø[\d./]+/)?.[0].replace('Ø', '') || x.d;
+const rozmeryText = l => { const c = [...new Set(l.map(cisloRozmeru))]; return (c.length > 2 ? c[0] + ' až ' + c[c.length - 1] : c.join(' a ')) + ' mm'; };
+
+function vykresliAuto(prijezd) {
+  const v = S.data.vozy[S.vuz], src = cestaObrazku(v), b = barvyAuta(v);
+  return `<section class="karta auto"><div class="auto-scena">${src ? `<img id="autoImg" class="${prijezd ? 'prijel' : ''}" src="${esc(src)}" alt="Ilustrační obrázek ${esc(S.data.znacka + ' ' + hezky(v.m))}">` : SILUETA}
+    ${b.length > 1 ? `<div class="barvy" role="group" aria-label="Barva auta">${b.filter(x => HLAVNI.includes(x) || x === S.barva).map(x => `<button data-barva="${x}" aria-label="${x}" aria-pressed="${x === S.barva}"><i style="background:${BARVY[x]}"></i></button>`).join('')}</div>` : ''}</div>
+    <div class="auto-text"><div><h2>${esc(S.data.znacka)} ${esc(hezky(v.m))}</h2><p>${esc(v.mot)}${v.pal ? ' · ' + esc(v.pal.toLowerCase()) : ''} · <span style="white-space:nowrap">${esc(roky(v))}</span></p></div><button class="odkaz" data-zmen>Změnit auto</button></div></section>`;
+}
+function vykresliOsu(o) {
+  const v = S.data.vozy[S.vuz], osa = S.osy[o], vse = v[o];
+  if (!vse.some(x => x.c)) return `<section class="karta neni"><b>${NAZEV[o]}</b>Cenu pro toto auto zatím neumíme spočítat hned.</section>`;
+  const druhy = [...new Set(vse.map(x => x.s))].sort((a, b) => a === 'K' ? -1 : 1), c = cena(o), sk = osa.druh ? skupiny(o) : [], max = Math.max(...vse.map(x => x.d || 0));
+  const buben = osa.druh === 'B', popis = osa.druh ? (buben ? 'Vnitřek bubnů: čelisti, válečky a pružiny' : 'Kotouče a destičky') : 'Kotoučové nebo bubnové';
+  const vybrane = osa.druh ? (osa.roz == null ? sk : [sk[osa.roz]]).flatMap(g => g.l).filter(x => x.c != null) : [], znacky = [...new Set(vybrane.flatMap(x => x.zn || []))];
+  const maPr = vse.some(x => x.pr);
+  return `<section class="karta naprava${osa.zap ? ' vybrana' : ''}" data-osa="${o}">
+    <button class="nap-hlava" data-prepni aria-pressed="${osa.zap}"><img src="${foto(o, osa.druh)}" alt=""><span><b>${NAZEV[o]}</b><small>${popis}</small><em>${c ? cenaText(c) : 'Cena po prohlídce'}</em></span><span class="zatrh">${FAJFKA}</span></button>
+    <div class="nap-telo"><div><div class="nap-obsah">
+      ${druhy.length > 1 ? `<p class="otazka" id="qd${o}">Jaké jsou na autě?</p><div class="druhy" role="radiogroup" aria-labelledby="qd${o}">
+        ${druhy.map(s => `<button role="radio" data-druh="${s}" tabindex="${osa.druh === s || (!osa.druh && s === druhy[0]) ? 0 : -1}" aria-checked="${osa.druh === s}"><img src="${foto(o, s)}" alt=""><b>${s === 'B' ? 'Bubny' : 'Kotouče'}</b><small>${s === 'B' ? 'Za kolem je zavřený plechový buben' : 'Za kolem je vidět lesklý kotouč'}</small></button>`).join('')}</div>` : ''}
+      ${sk.length > 1 ? `<p class="otazka" id="qr${o}">Průměr ${buben ? 'bubnu' : 'kotouče'}</p><p class="napoveda" style="margin:-4px 0 10px">Bývá na faktuře za minulou výměnu. Není to rozměr z pneumatiky.</p><div class="roz" role="radiogroup" aria-labelledby="qr${o}">
+        <button role="radio" data-roz="" tabindex="${osa.roz == null ? 0 : -1}" aria-checked="${osa.roz == null}">${kolecko(0)}<span><b>Nevím</b><small>Změříme ho na autě a cenu upřesníme předem</small></span></button>
+        ${sk.map((g, i) => `<button role="radio" data-roz="${i}" tabindex="${osa.roz === i ? 0 : -1}" aria-checked="${osa.roz === i}">${kolecko(g.l[g.l.length - 1].d, max)}<span><b>${esc(rozmeryText(g.l))}</b><small>${esc([...new Set(g.l.map(x => x.r.split(', ').slice(1).join(', ')).filter(Boolean))].join(' / '))}</small></span><span class="c">${g.c ? kc(g.c) : 'po prohlídce'}</span></button>`).join('')}</div>` : ''}
+      ${maPr ? `<details class="vic"${osa.pr ? ' open' : ''}><summary>Mám kód brzd ze štítku auta</summary>Štítek bývá v kufru nebo v servisní knížce. Kód má tři znaky, například ${esc(vse.find(x => x.pr).pr[0])}.<input data-pr maxlength="3" value="${esc(osa.pr)}" placeholder="např. ${esc(vse.find(x => x.pr).pr[0])}" aria-label="Kód brzd"><div class="hlaska" data-prh></div></details>` : ''}
+      ${osa.druh ? `<ul class="vcene">${(buben ? ['Hotová sada: čelisti, válečky a pružiny', 'Bubny zůstávají původní'] : ['2 nové kotouče', 'Sada destiček na obě kola']).concat('Práce na obou kolech', znacky.length ? `Díly ${znacky.length < 3 ? znacky.join(' a ') : 'osvědčených značek'}` : []).map(t => `<li>${FAJFKA}<span>${esc(t)}</span></li>`).join('')}</ul>` : ''}
+    </div></div></div></section>`;
+}
+function vykresli(prijezd) {
+  const v = S.data.vozy[S.vuz];
+  $('vysledek').innerHTML = vykresliAuto(prijezd) + vykresliOsu('p') + vykresliOsu('z') + `<p class="napoveda" style="text-align:center">Ceny jsou konečné za celou nápravu, tedy obě kola. ${v.nav || v.nejiste ? 'Cena je orientační, rozměr brzd ověříme na autě.' : 'Rozměr brzd před výměnou ověříme na autě.'}</p>`;
+  const img = $('autoImg'); if (img) img.onerror = () => { img.outerHTML = SILUETA; };
+  soucet();
+}
+function prekresliOsu(o, zaostri) {
+  const stary = document.querySelector(`[data-osa="${o}"]`), t = document.createElement('div');
+  t.innerHTML = vykresliOsu(o); stary.replaceWith(t.firstElementChild);
+  if (zaostri) document.querySelector(`[data-osa="${o}"] ${zaostri}`)?.focus({ preventScroll: true });
+  soucet();
+}
+
+// ── Součet ──
+let ukazano = null, beh = 0;
+function celek() {
+  const osy = S.vuz == null ? [] : ['p', 'z'].filter(o => S.osy[o].zap), c = osy.map(cena);
+  if (!osy.length) return null;
+  return { osy, od: c.reduce((a, x) => a + (x ? x.od : 0), 0), do: c.reduce((a, x) => a + (x ? x.do : 0), 0), neuplna: c.some(x => !x || x.neuplna) };
+}
+function soucet() {
+  const c = celek(), box = $('soucet');
+  box.classList.toggle('videt', !!c);
+  if (!c) { ukazano = null; return; }
+  $('soucetCo').textContent = (c.osy.length === 2 ? 'Přední i zadní brzdy' : NAZEV[c.osy[0]]) + (c.neuplna ? ', zbytek po prohlídce' : ', díly i práce');
+  const el = $('soucetKc'), konec = () => { el.textContent = c.do ? cenaText(c) : 'Cena po prohlídce'; };
+  el.classList.toggle('rozmezi', c.od !== c.do || !c.do || c.neuplna);
+  const odkud = ukazano, id = ++beh; ukazano = c.od === c.do && !c.neuplna ? c.od : null;
+  if (odkud == null || c.neuplna || c.od !== c.do || odkud === c.od || matchMedia('(prefers-reduced-motion:reduce)').matches) return konec();
+  const t0 = performance.now();
+  (function krok(t) { if (id !== beh) return; const k = Math.min(1, Math.max(0, (t - t0) / 350)); if (k === 1) return konec(); el.textContent = kc(Math.round((odkud + (c.od - odkud) * k * (2 - k)) / 10) * 10); requestAnimationFrame(krok); })(t0);
+}
+
+$('vysledek').onclick = e => {
+  const t = e.target.closest('button'); if (!t) return;
+  if ('zmen' in t.dataset) return zmenAuto();
+  if (t.dataset.barva) {
+    S.barva = t.dataset.barva; const img = $('autoImg'); if (img) { img.classList.remove('prijel'); img.src = cestaObrazku(S.data.vozy[S.vuz]); }
+    document.querySelectorAll('.barvy button').forEach(b => b.setAttribute('aria-pressed', b === t)); return;
+  }
+  const karta = t.closest('[data-osa]'); if (!karta) return;
+  const o = karta.dataset.osa, osa = S.osy[o];
+  if ('prepni' in t.dataset) { osa.zap = !osa.zap; karta.classList.toggle('vybrana', osa.zap); t.setAttribute('aria-pressed', osa.zap); return soucet(); }
+  if (t.dataset.druh) { osa.druh = t.dataset.druh; osa.roz = null; osa.pr = ''; return prekresliOsu(o, `[data-druh="${osa.druh}"]`); }
+  if ('roz' in t.dataset) { osa.roz = t.dataset.roz === '' ? null : Number(t.dataset.roz); osa.pr = ''; return prekresliOsu(o, `[data-roz="${t.dataset.roz}"]`); }
+};
+$('vysledek').oninput = e => {
+  if (!('pr' in e.target.dataset)) return;
+  const o = e.target.closest('[data-osa]').dataset.osa, osa = S.osy[o], pr = e.target.value.toUpperCase().trim();
+  if (osa.pr && osa.pr !== pr) {                              // změněný kód ruší volbu, kterou předtím udělal
+    const druhy = [...new Set(S.data.vozy[S.vuz][o].map(x => x.s))];
+    osa.pr = ''; osa.roz = null; osa.druh = druhy.length === 1 ? druhy[0] : null;
+    prekresliOsu(o); const n = document.querySelector(`[data-osa="${o}"] [data-pr]`); n.closest('details').open = true; n.value = pr; n.focus({ preventScroll: true });
+  }
+  const h = document.querySelector(`[data-osa="${o}"] [data-prh]`);
+  if (pr.length < 3) { h.textContent = ''; return; }
+  const sedi = S.data.vozy[S.vuz][o].filter(x => x.pr && x.pr.includes(pr));
+  if (!sedi.length) { h.className = 'hlaska chyba'; h.textContent = 'Tenhle kód u tohoto auta neznáme. Zkontrolujte ho, nebo nechte „Nevím“.'; return; }
+  const druhy = [...new Set(sedi.map(x => x.s))];
+  if (druhy.length > 1) { h.className = 'hlaska'; h.textContent = 'Kód sedí na kotouče i bubny, vyberte prosím nahoře.'; return; }
+  osa.druh = druhy[0]; osa.pr = pr;
+  const g = [...new Set(sedi.map(x => skupiny(o).findIndex(q => q.l.includes(x))))];
+  osa.roz = g.length === 1 && skupiny(o).length > 1 ? g[0] : null;
+  prekresliOsu(o, '[data-pr]');
+  const hh = document.querySelector(`[data-osa="${o}"] [data-prh]`); hh.textContent = `Kód ${pr}: ${druhy[0] === 'B' ? 'bubny' : 'kotouče'} ${rozmeryText(sedi.sort((a, b) => a.d - b.d))}`;
+};
+// šipky ve skupině voleb; Tab zastaví jen na vybrané
+$('vysledek').onkeydown = e => {
+  const t = e.target.closest('[role=radio]'), k = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key]; if (!t || !k) return;
+  e.preventDefault(); const l = [...t.parentNode.querySelectorAll('[role=radio]')]; l[(l.indexOf(t) + k + l.length) % l.length].click();
+};
+$('dal').onclick = () => {
+  const v = S.data.vozy[S.vuz], c = celek(), d = $('rekap');
+  d.innerHTML = `<h2 id="rekapH">Souhrn</h2><p style="margin-bottom:14px">${esc(S.data.znacka)} ${esc(hezky(v.m))}, ${esc(v.mot)}</p><div class="rekap">${c.osy.map(o => { const x = cena(o), osa = S.osy[o], sk = osa.druh ? skupiny(o) : [];
+    const co = !osa.druh ? 'druh zjistíme na autě' : (osa.druh === 'B' ? 'vnitřek bubnů' : 'kotouče a destičky') + (sk.length > 1 ? (osa.roz == null ? ', rozměr změříme' : ', ' + rozmeryText(sk[osa.roz].l)) : '');
+    return `<div><span>${NAZEV[o]}<br><span style="color:var(--text-2)">${esc(co)}</span></span><b>${x ? cenaText(x) : 'po prohlídce'}</b></div>`; }).join('')}<div class="cel"><span>Celkem</span><b>${c.do ? cenaText(c) : 'po prohlídce'}</b></div></div>
+    ${c.neuplna ? '<p class="napoveda">U některého rozměru cenu určíme až po prohlídce.</p>' : ''}
+    <div class="hlaska">Tohle je zkušební verze. Výběr termínu sem teprve přijde, nic se neodesílá.</div><button class="tlacitko" data-zavri>Zpět na úpravy</button>`;
+  d.showModal();
+};
+$('rekap').onclick = e => { if (e.target === $('rekap') || e.target.closest('[data-zavri]')) $('rekap').close(); };
+
+// ── VIN ──
+const VIN_RE = /^[A-HJ-NPR-Z0-9]{17}$/;
+const normVin = t => String(t).toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/I/g, '1').replace(/[OQ]/g, '0');
+const BARVY_ODSTINY = { stribrna: 'seda', antracitova: 'seda', bezova: 'hneda', zlata: 'zluta', vinova: 'cervena', bordo: 'cervena', ruzova: 'cervena', tyrkysova: 'modra' };
+function barvaZRegistru(b) { for (const s of norm(b).split(/[^a-z]+/)) { if (BARVY[s]) return s; if (BARVY_ODSTINY[s]) return BARVY_ODSTINY[s]; } return 'modra'; }
+function vinZTextu(text) {
+  const tok = String(text || '').toUpperCase().split(/[^A-Z0-9]+/).filter(Boolean), kand = [];
+  const pridej = (t, bonus) => { const v = normVin(t); if (!VIN_RE.test(v)) return; const c = (v.match(/\d/g) || []).length; if (c >= 4) kand.push([c + bonus + (/^(TMB|TMA|WV|VSS)/.test(v) ? 30 : 0), v]); };
+  tok.forEach((t, i) => { if (t.length === 17) pridej(t, ['VIN', 'E', 'PODVOZKU'].includes(tok[i - 1]) ? 20 : 0); else if (t.length > 17 && t.length <= 24) { pridej(t.slice(-17), 0); pridej(t.slice(0, 17), 0); } });
+  if (!kand.length) { const vse = tok.join(''); for (let i = 0; i + 17 <= vse.length; i++) pridej(vse.substr(i, 17), -5); }
+  return kand.sort((a, b) => b[0] - a[0])[0]?.[1] || null;
+}
+let hledani = 0;
+// ruční zásah zruší rozběhnuté hledání VIN i čtení fotky
+function zrusHledani() { hledani++; $('vinBtn').disabled = false; $('fotoText').textContent = 'Vyfotit VIN'; }
+async function najdiVin(vin) {
+  vin = normVin(vin); $('vin').value = vin;
+  if (!VIN_RE.test(vin)) return hlaska('VIN má mít 17 znaků. Zkontrolujte ho prosím.', true);
+  const moje = ++hledani, btn = $('vinBtn'); btn.disabled = true; hlaska('Hledám vaše auto…');
+  try {
+    const dotaz = a => fetch(GAS_URL + '?vin=' + encodeURIComponent(vin) + a, { redirect: 'follow' }).then(r => r.json());
+    const [reg, par] = await Promise.all([dotaz('').catch(() => null), dotaz('&action=naceneni').catch(() => null)]);
+    if (moje !== hledani) return;
+    if (!reg || reg.error) return hlaska(reg ? 'Auto jsme v registru nenašli. Zkontrolujte VIN, nebo vyberte auto ručně.' : 'Registr teď neodpovídá. Zkuste to za chvíli, nebo vyberte auto ručně.', true);
+    const slug = norm(reg.znacka).replace(/[^a-z]/g, '').replace(/^vw$/, 'volkswagen');
+    if (!ZNACKY.some(z => z[0] === slug)) return hlaska(`Pro značku ${esc(reg.znacka)} zatím cenu brzd online neukazujeme.`, true);
+    if (!await vyberZnacku(slug) || moje !== hledani) return;
+    S.vin = vin; S.barva = barvaZRegistru(reg.barva); S.rok = Number(String(reg.rokRegistrace || reg.rok || '').match(/(19|20)\d{2}/)?.[0]) || null; S.kombi = /^(kombi|combi|ac)$/.test(norm(reg.karoserie).trim());
+    let i = -1;
+    if (par && par.uspech && par.slug) { const c = String(par.slug).split('--').slice(1).join('/'); i = S.data.vozy.findIndex(v => v.u === c); }
+    if (i >= 0) return vyberVuz(i, true);
+    if (par && par.uspech) return hlaska(`<b>${esc(reg.znacka)} ${esc(reg.model)}</b><br>Pro toto auto zatím cenu brzd online neukazujeme.`, true);
+    const kand = podleRegistru(reg);
+    if (!kand.length) return hlaska(`<b>${esc(reg.znacka)} ${esc(reg.model)}</b><br>Motor jsme nepoznali, vyberte prosím auto ručně.`, true);
+    if (kand.length === 1) return vyberVuz(kand[0], true);
+    hlaska(`<b>${esc(reg.znacka)} ${esc(reg.model)}</b><br>Které z nich je vaše?` + kand.map(k => `<br><button class="odkaz" data-i="${k}">${esc(hezky(S.data.vozy[k].m))} ${esc(S.data.vozy[k].mot)}, ${esc(roky(S.data.vozy[k]))}</button>`).join(''));
+  } catch (e) { if (moje === hledani) hlaska('Něco se nepovedlo. Vyberte prosím auto ručně.', true); }
+  finally { if (moje === hledani) btn.disabled = false; }
+}
+function podleRegistru(reg) {
+  const kod = String(reg.kodMotoru || '').toUpperCase().replace(/\s+/g, ''), kw = parseInt(reg.vykon, 10), tok = norm(reg.model).split(/[^a-z0-9]+/).filter(t => t.length > 1);
+  const l = S.data.vozy.map((v, i) => {
+    const kody = (v.kod || '').split(/[,\s]+/).filter(Boolean), k = kody.includes(kod), w = parseInt((v.mot.match(/(\d+)\s*kW/) || [])[1], 10) === kw;
+    if (!(k || w) || (kod && kody.length && !k)) return null;
+    let s = (k ? 10 : 0) + (w ? 4 : 0) + (tok.length && tok.every(t => norm(v.m).includes(t)) ? 3 : 0);
+    if (S.rok) s += S.rok >= Math.floor((v.od || 0) / 100) - 1 && S.rok <= Math.floor((v.do || 999900) / 100) + 1 ? 2 : -3;
+    return { i, s };
+  }).filter(x => x && x.s >= 7).sort((a, b) => b.s - a.s);
+  return l.filter(x => x.s >= l[0].s - 1).slice(0, 6).map(x => x.i);
+}
+function zmensi(f) {
+  return new Promise((ok, ne) => { const u = URL.createObjectURL(f), im = new Image(); im.onerror = () => { URL.revokeObjectURL(u); ne(new Error('foto')); };
+    im.onload = () => { const k = Math.min(1, 1600 / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas'); c.width = im.naturalWidth * k; c.height = im.naturalHeight * k; c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(u); ok(c.toDataURL('image/jpeg', .92).split(',')[1]); }; im.src = u; });
+}
+$('foto').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  zrusHledani(); const moje = hledani;
+  $('fotoText').textContent = 'Čtu VIN z fotky…'; hlaska('');
+  try {
+    const r = await fetch(GAS_URL, { method: 'POST', redirect: 'follow', body: JSON.stringify({ akce: 'vin_ocr', obrazek: await zmensi(f) }) }), d = await r.json();
+    const vin = vinZTextu(d?.responses?.[0]?.fullTextAnnotation?.text);
+    if (moje !== hledani) return;
+    $('fotoText').textContent = 'Vyfotit VIN';
+    if (vin) najdiVin(vin); else hlaska('VIN na fotce nevidím. Vyfoťte ho prosím víc zblízka, nebo ho napište.', true);
+  } catch (x) { if (moje === hledani) hlaska('Fotku se nepodařilo přečíst. Zkuste to znovu, nebo VIN napište.', true); }
+  finally { if (moje === hledani) $('fotoText').textContent = 'Vyfotit VIN'; }
+};
+$('hlaska').onclick = e => { const b = e.target.closest('[data-i]'); if (b) vyberVuz(Number(b.dataset.i), true); };
+$('vinForm').onsubmit = e => { e.preventDefault(); najdiVin($('vin').value); };
+$('znacky').innerHTML = ZNACKY.map(([s, n]) => `<button data-z="${s}" aria-pressed="false">${n}</button>`).join('');
+$('znacky').onclick = e => { const b = e.target.closest('button'); if (b) { zrusHledani(); hlaska(''); vyberZnacku(b.dataset.z); } };
+$('model').onchange = () => { zrusHledani(); hlaska(''); vypisMotory(); };
+$('vin').oninput = () => { if ($('vinBtn').disabled) { zrusHledani(); hlaska(''); } };
+$('motor').onchange = e => { if (e.target.value !== '') vyberVuz(Number(e.target.value)); };
+</script>
+</body>
+</html>
