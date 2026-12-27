@@ -1434,7 +1434,7 @@ function zobrazKategorieOleje(data) {
   // (když Castrol vůz nezná) kapacita z LubAdvisoru.
   stav.olejTotal = null;
   var t = stav.totalData;
-  if (t && t.cena1l > 0 && Number(stav.objem) > 0) {
+  if (t && t.cena1l > 0 && Number(stav.objem) > 0 && (jeCastrolTotal_(t) || !standardOleje.length)) {
     var vzor = standardOleje.slice().sort(function(a,b){ return (a.priorita||999)-(b.priorita||999); })[0] || null;
     stav.olejTotal = {
       nazev: t.nazev, znacka: t.znacka, total: true, vCeniku: true, priorita: 999,
@@ -1461,6 +1461,10 @@ function zobrazKategorieOleje(data) {
       };
     });
     stav.olejeAlt.forEach(function(o) { o.naObjednavku = !olejDostupny_(o.cenik || o.nazev, o.pegasSkladem); });
+    // Zákazníkovi jen Castrol a Total. Ostatní značky zůstanou jen autu, pro které
+    // není ani jeden z nich (hlavně novější Dacia/Renault s Elfem) – jinak by nemělo co objednat.
+    var jenCT = stav.olejeAlt.filter(jeCastrolTotal_);
+    if (jenCT.length || standardOleje.length || jeCastrolTotal_(stav.olejTotal)) stav.olejeAlt = jenCT;
     // když Castrol API nic nevrátí: doporučený = Castrol z nabídky podle priority, jinak Total/Elf podle priority
     stav.olejTotal = doporucenyZNabidky_(stav.olejeAlt) || stav.olejTotal;
   }
@@ -1764,7 +1768,8 @@ function doporucenyZNabidky_(oleje) {
 }
 
 /**
- * Nabídka = doporučený + nejlevnější a nejdražší alternativa (majitel 26. 12. 2026).
+ * Nabídka = doporučený + nejlevnější a nejdražší alternativa (majitel 26. 12. 2026),
+ * od 27. 12. 2026 jen Castrol a Total (ostatní značky odfiltruje už naplnění stav.olejeAlt).
  * Vybírá se z olejů, které jsou skladem a mají normu výrobce auta; když takový není, stačí skladem,
  * jinak z celé nabídky – ať se jako nejlevnější neukáže olej bez normy, když jiný v nabídce ji má.
  */
@@ -1776,6 +1781,7 @@ function krajniAlternativy_(alt) {
   z = z.slice().sort(function(a, b) { return cenaOlejeKc_(a) - cenaOlejeKc_(b); });
   return z.length > 1 ? [z[0], z[z.length - 1]] : z;
 }
+function jeCastrolTotal_(o) { return !!o && (o.znacka === 'castrol' || o.znacka === 'total'); }
 function cenaOlejeKc_(o) { return Math.round(Number(o && o.cenaOleje) || 0); }
 
 function seznamOleju_() {
