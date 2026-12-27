@@ -8,105 +8,79 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styl.css?v=1">
 <style>
+  /* Vzhled drží krok s oleje.html: pruh jako stopa pneumatiky, nadpis uprostřed, jedna karta na krok */
   body { overflow-x:hidden; }
-  .container { padding-top:var(--s3); padding-bottom:40px; }
-  .lista { display:flex; align-items:center; justify-content:space-between; height:60px; padding:0 var(--s4); background:#fff; border-bottom:1px solid var(--border); }
-  .lista img { height:42px; display:block; }
-  .lista span { font-size:var(--fs-1); font-weight:700; color:var(--amber); background:var(--amber-light); border-radius:99px; padding:4px 10px; }
-
-  /* Kde právě jsem: Auto – Brzdy – Cena */
-  .postup { display:grid; grid-template-columns:repeat(3,1fr); gap:var(--s2); list-style:none; margin:0 0 var(--s2); padding:0; }
-  .postup li { padding-top:8px; border-top:4px solid var(--border); font-size:var(--fs-2); font-weight:600; color:var(--text-2); transition:border-color .3s; }
-  .postup li.hotovo { border-color:var(--blue); }
-  .postup li[aria-current] { border-color:var(--blue); color:var(--blue-dark); font-weight:800; }
-  .zpet { display:inline-flex; align-items:center; gap:4px; min-height:var(--dotyk); padding:0 8px 0 0; border:0; background:none; color:var(--blue-dark); font:600 var(--fs-3) var(--font); cursor:pointer; }
-  .zpet svg { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:2.5; stroke-linecap:round; stroke-linejoin:round; }
-
-  .okno { animation:zprava .28s cubic-bezier(.2,.8,.25,1); }
+  .lista { display:flex; align-items:center; justify-content:space-between; height:84px; padding:0 16px; background:#fff; border-bottom:1px solid var(--border); }
+  .lista img { height:62px; display:block; }
+  .lista span { font-size:12px; font-weight:700; color:var(--amber); background:var(--amber-light); border-radius:99px; padding:4px 10px; }
+  .progress-track{height:14px;background:#e8eef6;overflow:hidden;max-width:500px;margin:0 auto;}
+  .progress-fill{height:100%;width:0;transition:width .35s ease;
+    background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='14' viewBox='0 0 18 14'%3E%3Cg fill='%23ffffff'%3E%3Cpath d='M1 1h6l5 5.2H6z'/%3E%3Cpath d='M6 7.8h6L7 13H1z'/%3E%3C/g%3E%3C/svg%3E") 0 0/18px 14px repeat-x, var(--blue);
+    border-radius:0 7px 7px 0;}
+  .step-item{display:flex;align-items:center;flex-shrink:0;}
+  .titulek { max-width:500px; margin:0 auto; padding:24px 16px 0; text-align:center; font-size:24px; font-weight:800; letter-spacing:-.02em; color:var(--text); }
+  .titulek::after { content:''; display:block; width:44px; height:4px; border-radius:2px; margin:12px auto 0; background:linear-gradient(90deg,var(--blue),var(--navy)); }
+  .container { max-width:500px; margin:0 auto; padding:20px 16px 40px; }
+  .okno { background:#fff; border:1px solid var(--border); border-radius:20px; padding:20px; box-shadow:0 1px 6px rgba(0,0,0,.06); animation:zprava .25s ease; }
   .okno.zpatky { animation-name:zleva; }
-  @keyframes zprava { from { transform:translateX(36px); opacity:0; } }
-  @keyframes zleva { from { transform:translateX(-36px); opacity:0; } }
-  .okno h1 { font-size:26px; font-weight:800; line-height:1.2; letter-spacing:-.02em; color:var(--text); margin:var(--s2) 0; outline:none; }
-  .okno .pod { font-size:var(--fs-3); line-height:1.45; color:var(--text-2); margin-bottom:var(--s4); }
+  @keyframes zprava { from { transform:translateX(28px); opacity:0; } }
+  @keyframes zleva { from { transform:translateX(-28px); opacity:0; } }
+  .okno h2 { margin:0 0 6px; font-size:17px; font-weight:700; line-height:1.3; color:var(--text); outline:none; }
+  #start h2 { text-align:center; }
+  .pod { margin-bottom:16px; font-size:14px; line-height:1.5; color:var(--text-2); }
 
-  .uvod { height:170px; border-radius:var(--r-lg); overflow:hidden; margin:var(--s2) 0 var(--s4); background:linear-gradient(135deg,var(--navy),#0b2438); }
-  .uvod img { width:100%; height:100%; object-fit:cover; display:block; }
-  .tlacitko, .tlacitko-vedlejsi { width:100%; min-height:56px; }
-  .foto { position:relative; overflow:hidden; }
-  .foto svg { width:22px; height:22px; flex:none; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+  .tl { display:flex; align-items:center; justify-content:center; gap:8px; width:100%; min-height:52px; padding:12px 16px; border:0; border-radius:14px; background:var(--blue); color:#fff; font:700 16px/1.25 var(--font); cursor:pointer; }
+  .tl:active { background:var(--blue-dark); } .tl:disabled { background:#cbd5e1; color:#475569; cursor:default; }
+  .tl.foto { position:relative; overflow:hidden; border:2px solid var(--blue-mid); background:var(--blue-light); color:var(--blue-dark); }
+  .tl svg { width:22px; height:22px; flex:none; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
   .foto input { position:absolute; inset:0; opacity:0; cursor:pointer; font-size:0; }
   .foto:focus-within { outline:2px solid var(--blue); outline-offset:2px; }
-  .vin-radek { display:flex; gap:var(--s2); margin-top:var(--s3); }
-  .vin-radek input { flex:1; min-width:0; min-height:56px; padding:0 14px; border:1px solid var(--border-pole); border-radius:var(--r-md); background:#fff;
-    font:600 var(--fs-3) var(--font); letter-spacing:.03em; text-transform:uppercase; color:var(--text); }
-  .vin-radek input::placeholder { text-transform:none; font-weight:400; letter-spacing:0; color:var(--text-napoveda); }
-  .vin-radek input:focus { outline:none; border-color:var(--blue); box-shadow:0 0 0 3px rgba(37,99,235,.18); }
-  .vin-radek button { width:auto; }
-  .napoveda { font-size:var(--fs-2); line-height:1.45; color:var(--text-2); margin-top:var(--s2); }
-  .hlaska { margin-top:var(--s3); padding:var(--s3) 14px; border-radius:var(--r-md); font-size:var(--fs-3); background:var(--blue-light); color:var(--text); }
-  .hlaska.chyba { background:var(--amber-light); color:#7c2d12; }
-  .hlaska:empty { display:none; }
+  #vin { width:100%; min-height:52px; margin:16px 0 12px; padding:12px 16px; border:2px solid var(--border-pole); border-radius:14px; background:#fff; font:600 16px var(--font); letter-spacing:.05em; text-transform:uppercase; color:var(--text); outline:none; }
+  #vin:focus { border-color:var(--blue); } #vin::placeholder { font-weight:400; font-size:14px; letter-spacing:.02em; color:var(--text-napoveda); }
+  .kroky { display:flex; gap:10px; margin-top:16px; } .kroky .tl:last-child { flex:1; }
+  .tl.zpet { width:auto; flex:0 0 36%; border:1px solid var(--border); background:#fff; color:var(--text-2); font-size:14px; font-weight:600; } .tl.zpet:only-child { flex:1; }
+  .hlaska { margin-top:12px; padding:12px 14px; border-radius:14px; font-size:14px; line-height:1.45; background:var(--blue-light); color:var(--text); }
+  .hlaska.chyba { background:var(--amber-light); color:#7c2d12; } .hlaska:empty { display:none; }
 
-  /* Odpovědi: velké řádky, jedno klepnutí = další okno */
-  .volby { display:grid; gap:10px; }
-  .volba { display:flex; align-items:center; gap:var(--s3); width:100%; min-height:64px; padding:10px 14px; border:1px solid var(--border-pole); border-radius:var(--r-lg); background:#fff;
-    text-align:left; font-family:var(--font); color:var(--text); cursor:pointer; box-shadow:0 1px 3px rgba(15,23,42,.05); transition:border-color .15s, background .15s; }
-  .volba:active, .volba.byla { border-color:var(--blue); background:var(--blue-light); }
-  @media (hover:hover) { .volba:hover:not(:disabled) { border-color:var(--blue); } }
-  .volba:disabled { background:var(--bg); cursor:default; box-shadow:none; }
-  .volba > span { flex:1; min-width:0; }
-  .volba b { display:block; font-size:var(--fs-4); font-weight:700; line-height:1.25; overflow-wrap:anywhere; }
-  .volba small { display:block; margin-top:2px; font-size:var(--fs-2); line-height:1.35; color:var(--text-2); }
-  .volba em { display:block; margin-top:4px; font-style:normal; font-size:var(--fs-3); font-weight:700; color:var(--blue-dark); font-variant-numeric:tabular-nums; }
-  .volba::after { content:''; width:9px; height:9px; flex:none; border:solid #94a3b8; border-width:2.5px 2.5px 0 0; transform:rotate(45deg); margin-right:4px; }
-  .volba:disabled::after { display:none; }
-  .volba .obr { width:92px; height:72px; flex:none; display:grid; place-items:center; }
-  .volba .obr img { width:100%; height:100%; object-fit:contain; mix-blend-mode:multiply; }
-  .volba .obr.dvojite img { width:62px; grid-area:1/1; } .volba .obr.dvojite img:first-child { justify-self:start; align-self:start; height:52px; } .volba .obr.dvojite img:last-child { justify-self:end; align-self:end; height:52px; }
-  .volba .obr .silueta { width:100%; color:#94a9c4; }
-  .volba > svg { width:52px; height:52px; flex:none; }
+  /* Karta vozu: malý obrázek, název a tabulka z registru */
+  .vozidlo { display:flex; align-items:center; gap:14px; margin-bottom:10px; }
+  .obr { width:96px; height:64px; flex:none; display:grid; place-items:center; } .obr img { width:100%; height:100%; object-fit:contain; mix-blend-mode:multiply; } .silueta { width:100%; color:#94a9c4; }
+  .vozidlo h2, .vozidlo b { flex:1; margin:0; font-size:19px; font-weight:800; line-height:1.2; text-align:right; }
+  .udaje { width:100%; border-collapse:collapse; } .udaje td { padding:8px 0; border-bottom:1px solid #f1f5f9; font-size:14px; } .udaje tr:last-child td { border:0; }
+  .udaje td:first-child { color:var(--text-2); } .udaje td:last-child { font-weight:600; text-align:right; }
 
-  /* Připomínka vybraného auta */
-  .stitek { display:flex; align-items:center; gap:var(--s3); padding:6px 14px 6px 8px; margin-bottom:var(--s3); border-radius:var(--r-md); background:#fff; border:1px solid var(--border); font-size:var(--fs-2); line-height:1.35; color:var(--text-2); }
-  .stitek b { display:block; font-size:var(--fs-3); color:var(--text); }
-  .stitek .obr { width:78px; height:52px; flex:none; display:grid; place-items:center; } .stitek img { width:100%; height:100%; object-fit:contain; mix-blend-mode:multiply; } .stitek .silueta { width:100%; color:#94a9c4; }
+  .volba { display:flex; align-items:center; gap:10px; width:100%; min-height:72px; margin-bottom:10px; padding:10px 14px; border:2px solid var(--border); border-radius:14px; background:#fff; text-align:left; font-family:var(--font); color:var(--text); cursor:pointer; transition:border-color .15s, background .15s; }
+  .volba:active, .volba.byla, .volba[aria-checked=true] { border-color:var(--blue); background:var(--blue-light); }
+  .volba:disabled { cursor:default; background:var(--bg); border-color:var(--border); }
+  .volba .t { flex:1; min-width:0; } .volba b { display:block; font-size:15px; font-weight:700; line-height:1.3; } .volba small { display:block; margin-top:2px; font-size:13px; line-height:1.4; color:var(--text-2); }
+  .volba em { font-style:normal; font-size:15px; font-weight:700; color:var(--blue-dark); white-space:nowrap; font-variant-numeric:tabular-nums; } .volba em.dlouhy { font-size:13px; }
+  .volba .obr { width:50px; height:50px; }
+  .volba i { width:22px; height:22px; flex:none; display:grid; place-items:center; border:2px solid var(--border-pole); border-radius:6px; background:#fff; } .volba i svg { width:16px; height:16px; fill:none; stroke:#fff; stroke-width:3.5; stroke-linecap:round; stroke-linejoin:round; }
+  .volba[aria-checked=true] i { background:var(--blue); border-color:var(--blue); }
 
-  .auto { padding:0; overflow:hidden; margin-bottom:var(--s4); }
-  .auto .obr { display:grid; place-items:center; min-height:200px; padding:12px; background:radial-gradient(ellipse at 50% 85%,#fff 0,#eaf1fb 60%,#dbe7f7 100%); }
-  .auto .obr img { width:min(100%,340px); aspect-ratio:3/2; object-fit:contain; mix-blend-mode:multiply; } .auto .silueta { width:min(80%,260px); color:#94a9c4; }
-  .auto > div:last-child { padding:14px 18px 18px; font-size:var(--fs-3); color:var(--text-2); } .auto b { display:block; font-size:22px; font-weight:800; line-height:1.2; color:var(--text); }
-  .tlacitko + .tlacitko-vedlejsi, .hlaska + .tlacitko-vedlejsi { margin-top:10px; }
-
-  /* Cena */
-  .cena { text-align:center; padding:22px 16px; }
-  .cena strong { display:block; font-size:38px; font-weight:800; line-height:1.15; letter-spacing:-.03em; font-variant-numeric:tabular-nums; color:var(--text); }
-  .cena strong.rozmezi { font-size:29px; }
-  .cena small { display:block; margin-top:4px; font-size:var(--fs-3); color:var(--text-2); }
-  .cena p { margin-top:var(--s3); padding-top:var(--s3); border-top:1px solid var(--border); font-size:var(--fs-2); line-height:1.45; color:var(--text-2); }
-  .polozka h2 { display:flex; justify-content:space-between; gap:var(--s3); margin:0 0 var(--s2); } .polozka h2 span { white-space:nowrap; }
-  .polozka ul { list-style:none; margin:0; padding:0; } .polozka li { display:flex; gap:var(--s2); padding:4px 0; font-size:var(--fs-3); }
-  .polozka svg { width:20px; height:20px; flex:none; margin-top:2px; fill:none; stroke:var(--green); stroke-width:2.5; stroke-linecap:round; stroke-linejoin:round; }
-  .polozka h3 { margin:var(--s3) 0 var(--s2); font-size:var(--fs-2); font-weight:600; color:var(--text-2); }
-  .loga { display:flex; flex-wrap:wrap; gap:var(--s2); } .loga span { display:grid; place-items:center; height:48px; min-width:92px; padding:6px 14px; border:1px solid var(--border); border-radius:var(--r-md); background:#fff; font-size:var(--fs-4); font-weight:800; letter-spacing:-.01em; color:var(--text); }
-  .loga img { height:30px; max-width:110px; object-fit:contain; display:block; }
+  /* Souhrn */
+  .radek { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; padding:14px 0; border-bottom:1px solid var(--border); }
+  .radek b { font-size:15px; font-weight:700; } .radek b:last-child { white-space:nowrap; } .radek small { display:block; margin-top:3px; font-size:13px; line-height:1.45; color:var(--text-2); }
+  .celkem { display:flex; justify-content:space-between; align-items:baseline; gap:12px; padding-top:14px; font-size:15px; font-weight:700; } .celkem strong { font-size:24px; font-weight:800; color:var(--blue-dark); white-space:nowrap; font-variant-numeric:tabular-nums; } .celkem strong.rozmezi { font-size:20px; }
+  .drobne { margin-top:10px; font-size:13px; line-height:1.5; color:var(--text-2); }
+  .okno h3 { margin:20px 0 10px; font-size:14px; font-weight:700; color:var(--text); }
+  .loga { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; } .loga span { display:grid; place-items:center; height:44px; padding:4px; border:1px solid var(--border); border-radius:10px; font-size:13px; font-weight:800; color:var(--text); }
+  .loga img { height:26px; max-width:84px; object-fit:contain; display:block; }
   [hidden] { display:none !important; }
   @media (prefers-reduced-motion:reduce) { *, *::before, *::after { animation:none !important; transition:none !important; } }
 </style>
 </head>
 <body>
 <header class="lista"><img src="logo.webp" alt="M&amp;T Servis"><span>Zkušební verze</span></header>
+<div class="progress-track" id="postup" role="progressbar" aria-label="Postup" aria-valuemin="0" aria-valuemax="100" aria-valuenow="6"><div class="progress-fill" id="plneni" style="width:6%"></div></div>
+<h1 class="titulek">Výměna brzd</h1>
 <main class="container">
-  <ol class="postup" id="postup" aria-label="Postup"><li>1. Auto</li><li>2. Brzdy</li><li>3. Cena</li></ol>
-  <button class="zpet" id="zpet" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Zpět</button>
-
   <section class="okno" id="start">
-    <h1 tabindex="-1">Kolik stojí výměna brzd?</h1>
-    <p class="pod">Vyfoťte VIN a za chvíli znáte cenu.</p>
-    <div class="uvod"><img src="obrazky/uvod.webp" alt="" onerror="this.remove()"></div>
-    <label class="tlacitko foto"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+    <h2 tabindex="-1">Zadejte VIN kód vozidla</h2>
+    <p class="pod">VIN najdete v technickém průkazu nebo za předním sklem u volantu. Můžete ho vyfotit, nebo napsat.</p>
+    <label class="tl foto"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
       <span id="fotoText">Vyfotit VIN</span><input type="file" accept="image/*" id="foto" aria-label="Vyfotit VIN nebo vybrat fotku"></label>
-    <form class="vin-radek" id="vinForm"><input id="vin" placeholder="nebo VIN napište" maxlength="24" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="VIN auta"><button class="tlacitko-vedlejsi" id="vinBtn">Najít</button></form>
-    <p class="napoveda">VIN je v technickém průkazu nebo za předním sklem u řidiče.</p>
+    <form id="vinForm"><input id="vin" placeholder="např. VSSZZZ1MZ2R033594" maxlength="24" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="VIN auta"><button class="tl" id="vinBtn">Načíst →</button></form>
     <div class="hlaska" id="hlaska" role="status"></div>
   </section>
   <section class="okno" id="okno" hidden></section>
@@ -122,11 +96,11 @@ const AUTA = 'https://mat-servis.cz/auta/';   // na ostrém webu stačí 'auta/'
 const ZNACKY = [['skoda', 'Škoda'], ['volkswagen', 'Volkswagen'], ['seat', 'Seat']];
 const BARVY = { modra: '#2563eb', seda: '#9aa3ad', cerna: '#1f2328', bila: '#ffffff', cervena: '#c81e2b', zelena: '#2f7a45', hneda: '#7a5236', zluta: '#f1c21b', oranzova: '#ec7a1c', fialova: '#6d3fa0' };
 const FAJFKA = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
-const S = { data: null, vuz: null, barva: 'modra', rok: null, kombi: false, vin: '', osy: {}, co: null, kandidati: [] };
+const S = { data: null, vuz: null, barva: 'modra', rok: null, kombi: false, vin: '', osy: {}, co: null, kandidati: [], reg: null };
 const nacteno = {};
 
 async function nactiZnacku(slug) {
-  nacteno[slug] = nacteno[slug] || fetch('data/' + slug + '.json?v=20261227').then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).catch(e => { delete nacteno[slug]; throw e; });
+  nacteno[slug] = nacteno[slug] || fetch('data/' + slug + '.json?v=20261227b').then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).catch(e => { delete nacteno[slug]; throw e; });
   return nacteno[slug];
 }
 // FABIA I Combi -> Fabia I Combi; kódy karoserií v závorce zákazníka nezajímají
@@ -173,6 +147,7 @@ const foto = (o, s) => s === 'B' ? 'obrazky/buben-sada.webp' : o === 'p' ? 'obra
 
 const NEVIM = '<svg viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="21" fill="none" stroke="#94a3b8" stroke-width="2" stroke-dasharray="4 5"/><text x="26" y="33" text-anchor="middle" font-size="20" font-weight="700" fill="#5b6b82">?</text></svg>';
 // loga, která už web má; ostatní značky jsou napsané textem
+const LOGA_PORADI = ['Bosch', 'ATE', 'TRW', 'Brembo', 'Zimmermann', 'Febi', 'Ferodo', 'SKF', 'Meyle', 'Delphi'];
 const LOGA = { Bosch: 'bosch', Febi: 'febi' };
 const loga = l => `<div class="loga">${l.map(z => LOGA[z] ? `<span><img src="loga/${LOGA[z]}.webp" alt="${z}"></span>` : `<span>${esc(z)}</span>`).join('')}</div>`;
 
@@ -192,48 +167,55 @@ window.onpopstate = e => {
 };
 function ukaz(zpatky) {
   const krok = cesta[cesta.length - 1], [typ, o] = krok.split('-'), start = krok === 'start', box = start ? $('start') : $('okno');
-  $('start').hidden = !start; $('okno').hidden = start; $('zpet').hidden = start;
-  const faze = typ === 'cena' ? 2 : ['co', 'druh'].includes(typ) ? 1 : 0;
-  [...$('postup').children].forEach((li, i) => { li.classList.toggle('hotovo', i < faze); i === faze ? li.setAttribute('aria-current', 'step') : li.removeAttribute('aria-current'); });
+  $('start').hidden = !start; $('okno').hidden = start;
+  const kolik = { start: 6, kandidati: 25, potvrd: 35, co: 55, druh: 75, cena: 100 }[typ];
+  $('plneni').style.width = kolik + '%'; $('postup').setAttribute('aria-valuenow', kolik);
   if (!start) box.innerHTML = OKNA[typ](o);
   box.classList.toggle('zpatky', zpatky); box.style.animation = 'none'; box.offsetWidth; box.style.animation = '';
-  window.scrollTo(0, 0); box.querySelector('h1').focus({ preventScroll: true });
+  window.scrollTo(0, 0); box.querySelector('h2').focus({ preventScroll: true });
 }
-const hlavicka = (h, p) => `<h1 tabindex="-1">${h}</h1>${p ? `<p class="pod">${p}</p>` : ''}`;
-const volba = (hodnota, nazev, { pod = '', cena = '', obr = '', byla = false, ne = false } = {}) =>
-  `<button class="volba${byla ? ' byla' : ''}"${byla ? ' aria-current="true"' : ''} data-v="${esc(hodnota)}"${ne ? ' disabled' : ''}>${obr}<span><b>${nazev}</b>${pod ? `<small>${pod}</small>` : ''}${cena ? `<em>${cena}</em>` : ''}</span></button>`;
-const obrAuta = v => { const src = cestaObrazku(v); return `<span class="obr">${src ? `<img src="${esc(src)}" alt="" loading="lazy" data-auto>` : SILUETA}</span>`; };
-const obrBrzd = (...f) => `<span class="obr${f.length > 1 ? ' dvojite' : ''}">${f.map(x => `<img src="${x}" alt="">`).join('')}</span>`;
+const hlavicka = (h, p) => `<h2 tabindex="-1">${h}</h2>${p ? `<p class="pod">${p}</p>` : ''}`;
+const volba = (hodnota, nazev, { pod = '', cena = '', obr = '', byla = false, ne = false, vic = false } = {}) =>
+  `<button class="volba${byla && !vic ? ' byla' : ''}" data-v="${esc(hodnota)}"${vic ? ` role="checkbox" aria-checked="${byla}"` : byla ? ' aria-current="true"' : ''}${ne ? ' disabled' : ''}>${vic ? `<i>${FAJFKA}</i>` : ''}${obr}<span class="t"><b>${nazev}</b>${pod ? `<small>${pod}</small>` : ''}</span>${cena ? `<em${cena.length > 9 ? ' class="dlouhy"' : ''}>${cena}</em>` : ''}</button>`;
+const obrAuta = v => { const src = cestaObrazku(v); return `<span class="obr">${src ? `<img src="${esc(src)}" alt="" data-auto>` : SILUETA}</span>`; };
+const obrBrzd = f => `<span class="obr"><img src="${f}" alt=""></span>`;
 const motor = v => `${esc(v.mot)}${v.pal ? ' · ' + esc(v.pal.toLowerCase()) : ''}`;
-const stitek = () => { const v = vuz(); return `<div class="stitek">${obrAuta(v)}<div><b>${esc(S.data.znacka)} ${esc(hezky(model(v)))}</b>${motor(v)}</div></div>`; };
+const jmenoAuta = v => `${esc(S.data.znacka)} ${esc(hezky(model(v)))}`;
+const kroky = (dal, { zpet = '← Zpět', ne = false } = {}) => `<div class="kroky"><button class="tl zpet" data-v="zpet">${zpet}</button>${dal ? `<button class="tl" data-v="dal"${ne ? ' disabled' : ''}>${dal}</button>` : ''}</div>`;
 
 // rozměry, které se do společné ceny nevejdou (hlavně velké sportovní brzdy)
 function poznamka({ d, jine, s }) {
   const cisla = jine.d.some(x => d.includes(x)) ? '' : ` ${jine.d.join(' nebo ')} mm`, co = s === 'B' ? 'bubny' : 'kotouče';
-  return `Některá auta mají ${cisla ? co + ' o průměru' + cisla : 'jiné ' + co}. ${jine.c ? `Pak výměna stojí ${cenaText({ od: jine.c[0], do: jine.c[1] })}` : 'Pak cenu určíme po prohlídce'}, řekneme vám to předem.`;
+  return `některá auta mají ${cisla ? co + cisla : 'jiné ' + co}, ${jine.c ? `pak je cena ${cenaText({ od: jine.c[0], do: jine.c[1] })}` : 'pak cenu určíme po prohlídce'}. Řekneme vám to předem.`;
 }
 
 const OKNA = {
-  kandidati: () => hlavicka('Které z nich je vaše?', 'Podle VINu to může být jedno z těchto aut.') + `<div class="volby">${S.kandidati.map(i => { const v = S.data.vozy[i]; return volba(i, esc(hezky(model(v))), { pod: motor(v) + '<br>' + esc(roky(v)), obr: obrAuta(v) }); }).join('')}${volba('jine', 'Žádné z nich', { pod: 'Zadám VIN znovu' })}</div>`,
-  potvrd: () => { const v = vuz(); return hlavicka('Je to vaše auto?') + `<section class="karta auto">${obrAuta(v)}<div><b>${esc(S.data.znacka)} ${esc(hezky(model(v)))}</b>${motor(v)}<br>${esc(roky(v))}</div></section><button class="tlacitko" data-v="ano">Ano, pokračovat</button><button class="tlacitko-vedlejsi" data-v="jine">Ne, zadat jiný VIN</button>`; },
+  kandidati: () => hlavicka('Které z nich je vaše?', 'Podle VINu to může být jedno z těchto aut.') + S.kandidati.map(i => { const v = S.data.vozy[i]; return volba(i, esc(hezky(model(v))), { pod: motor(v) + '<br>' + esc(roky(v)), obr: obrAuta(v) }); }).join('') + kroky('', { zpet: 'Žádné z nich, zadat jiný VIN' }),
+  potvrd: () => {
+    const v = vuz(), r = S.reg || {}, kw = parseInt(r.vykon, 10);
+    const l = [['Motor', v.mot], ['Kód motoru', r.kodMotoru], ['Palivo', v.pal || r.palivo], ['Max. výkon', kw ? kw + ' kW' : ''], ['Rok 1. registrace', S.rok]].filter(x => x[1]);
+    return `<div class="vozidlo">${obrAuta(v)}<h2 tabindex="-1">${jmenoAuta(v)}</h2></div><table class="udaje"><tbody>${l.map(([a, b]) => `<tr><td>${a}</td><td>${esc(b)}</td></tr>`).join('')}</tbody></table>` + kroky('Pokračovat →', { zpet: '← Jiné vozidlo' });
+  },
   co: () => {
-    const v = vuz(), umi = o => v[o].some(x => x.c), c = o => umi(o) ? cenaText(cena(o)) : 'Cenu určíme po prohlídce', f = o => foto(o, v[o].length && v[o].every(x => x.s === 'B') ? 'B' : 'K');
-    return stitek() + hlavicka('Které brzdy potřebujete vyměnit?') + `<div class="volby">${['p', 'z'].map(o => volba(o, NAZEV[o], { cena: c(o), obr: obrBrzd(f(o)), ne: !umi(o), byla: S.co === o })).join('')}${umi('p') && umi('z') ? volba('pz', 'Přední i zadní', { cena: cenaText(soucet(['p', 'z'].map(o => cena(o)))), obr: obrBrzd(f('p'), f('z')), byla: S.co === 'pz' }) : ''}</div>`;
+    const v = vuz(), umi = o => v[o].some(x => x.c), f = o => foto(o, v[o].length && v[o].every(x => x.s === 'B') ? 'B' : 'K');
+    return hlavicka('Které brzdy chcete vyměnit?', 'Můžete vybrat i obojí. Cena je za obě kola včetně dílů a práce.') +
+      ['p', 'z'].map(o => volba(o, NAZEV[o], { pod: umi(o) ? '' : 'Cenu určíme po prohlídce', cena: umi(o) ? cenaText(cena(o)) : '', obr: obrBrzd(f(o)), ne: !umi(o), byla: !!S.co && S.co.includes(o), vic: true })).join('') + kroky('Pokračovat →', { ne: !S.co });
   },
   druh: o => {
-    const ceny = s => { const c = cena(o, s); return c ? cenaText(c) : 'Cenu určíme po prohlídce'; }, byl = S.osy[o];
-    return stitek() + hlavicka(`Co je vidět za ${o === 'p' ? 'předním' : 'zadním'} kolem?`, 'Stačí se podívat mezi paprsky kola.') + `<div class="volby">${volba('K', 'Lesklý kotouč', { pod: 'Kotoučové brzdy', cena: ceny('K'), obr: obrBrzd(foto(o, 'K')), byla: byl?.druh === 'K' })}${volba('B', 'Zavřený plechový buben', { pod: 'Bubnové brzdy', cena: ceny('B'), obr: obrBrzd(foto(o, 'B')), byla: byl?.druh === 'B' })}${volba('', 'Nevím', { pod: 'Nevadí, podíváme se na autě', obr: NEVIM, byla: byl && !byl.druh })}</div>`;
+    const ceny = s => { const c = cena(o, s); return c ? cenaText(c) : ''; }, byl = S.osy[o];
+    return hlavicka(`Co je vidět za ${o === 'p' ? 'předním' : 'zadním'} kolem?`, 'Stačí se podívat mezi paprsky kola.') +
+      volba('K', 'Lesklý kotouč', { pod: 'Kotoučové brzdy', cena: ceny('K'), obr: obrBrzd(foto(o, 'K')), byla: byl?.druh === 'K' }) + volba('B', 'Plechový buben', { pod: 'Bubnové brzdy', cena: ceny('B'), obr: obrBrzd(foto(o, 'B')), byla: byl?.druh === 'B' }) +
+      volba('', 'Nevím', { pod: 'Nevadí, podíváme se na autě', obr: `<span class="obr">${NEVIM}</span>`, byla: byl && !byl.druh }) + kroky('');
   },
   cena: () => {
-    const v = vuz(), osy = osyVyber(), ceny = osy.map(o => cena(o, S.osy[o].druh)), c = soucet(ceny);
-    const proc = c.neuplna ? 'Cenu, která chybí, určíme po prohlídce.' : c.od !== c.do ? 'Záleží, jestli má auto kotouče, nebo bubny. Přesnou cenu řekneme před začátkem práce.' : osy.some(o => (S.osy[o].druh ? [udaj(o)] : v[o]).some(x => x.jine)) ? 'Platí pro běžnou velikost brzd. Pokud má auto jinou, cena se liší, viz níže.' : v.nav || v.nejiste ? 'Cena je orientační, brzdy ověříme na autě.' : 'Konečná cena za celou výměnu.';
-    return hlavicka('Cena výměny') + `<section class="karta cena"><strong class="${c.od !== c.do || c.neuplna ? 'rozmezi' : ''}">${c.do ? cenaText(c) : 'Po prohlídce'}</strong><small>díly i práce dohromady</small><p>${proc}</p></section>` + stitek() +
-      osy.map((o, i) => {
-        const druh = S.osy[o].druh, u = druh ? [udaj(o)] : v[o], zn = [...new Set(u.flatMap(x => x.zn || []))];
-        const l = !druh ? ['Kotouče s destičkami, nebo vnitřek bubnů'] : druh === 'B' ? ['Nové čelisti, válečky a pružiny', 'Bubny zůstávají původní'] : ['2 nové kotouče', 'Destičky na obě kola'];
-        const jine = u.map(x => x.jine && poznamka(x)).filter(Boolean);
-        return `<section class="karta polozka"><h2>${NAZEV[o]}${osy.length > 1 ? `<span>${ceny[i] ? cenaText(ceny[i]) : 'po prohlídce'}</span>` : ''}</h2><ul>${l.concat('Práce na obou kolech').map(t => `<li>${FAJFKA}<span>${esc(t)}</span></li>`).join('')}</ul>${zn.length ? `<h3>${zn.length > 1 ? 'Značky dílů' : 'Značka dílů'}</h3>${loga(zn)}${zn.length > 1 ? '<p class="napoveda">Značku zvolíme podle velikosti brzd na vašem autě, cena se tím nemění.</p>' : ''}` : ''}${jine.map(t => `<p class="napoveda">${t}</p>`).join('')}</section>`;
-      }).join('') + `<div class="hlaska">Zkušební verze: objednání termínu teprve připravujeme, nic se neodesílá.</div><button class="tlacitko-vedlejsi" data-v="brzdy">Změnit brzdy</button><button class="tlacitko-vedlejsi" data-v="znovu" style="margin-top:10px">Jiné auto</button>`;
+    const v = vuz(), osy = osyVyber(), ceny = osy.map(o => cena(o, S.osy[o].druh)), c = soucet(ceny), u = o => S.osy[o].druh ? [udaj(o)] : v[o], zn = LOGA_PORADI.filter(x => osy.some(o => u(o).some(y => y.zn && y.zn.includes(x))));
+    const jine = osy.flatMap(o => u(o).filter(x => x.jine).map(x => `${NAZEV[o]}: ${poznamka(x)}`));
+    const proc = c.neuplna ? 'Cenu, která chybí, určíme po prohlídce.' : c.od !== c.do ? 'Záleží, jestli má auto kotouče, nebo bubny. Přesnou cenu řekneme před začátkem práce.' : jine.length ? 'Platí pro běžnou velikost brzd.' : v.nav || v.nejiste ? 'Cena je orientační, brzdy ověříme na autě.' : 'Konečná cena za díly i práci.';
+    return `<div class="vozidlo">${obrAuta(v)}<b>${jmenoAuta(v)}</b></div>` + hlavicka('Souhrn') +
+      osy.map((o, i) => `<div class="radek"><div><b>${NAZEV[o]}</b><small>${{ K: '2 nové kotouče a destičky na obě kola, práce', B: 'Nové čelisti, válečky a pružiny, práce. Bubny zůstávají původní.' }[S.osy[o].druh] || 'Kotouče s destičkami, nebo vnitřek bubnů, práce'}</small></div><b>${ceny[i] ? cenaText(ceny[i]) : 'po prohlídce'}</b></div>`).join('') +
+      `<div class="celkem"><span>Celkem</span><strong class="${c.od !== c.do || c.neuplna ? 'rozmezi' : ''}">${c.do ? cenaText(c) : 'po prohlídce'}</strong></div><p class="drobne">${proc}</p>${jine.map(x => `<p class="drobne">${x}</p>`).join('')}` +
+      (zn.length ? `<h3>Používáme díly značek</h3>${loga(zn)}${zn.length > 1 ? '<p class="drobne">Značku zvolíme podle velikosti brzd na vašem autě, cena se tím nemění.</p>' : ''}` : '') +
+      '<div class="hlaska">Zkušební verze: objednání termínu teprve připravujeme, nic se neodesílá.</div>' + kroky('Jiné vozidlo');
   },
 };
 
@@ -245,17 +227,20 @@ function dalsiBrzdy() {
   jdi('cena');
 }
 const KLIK = {
-  kandidati: i => i === 'jine' ? vratNa('start') : zvolAuto(Number(i), 'co'),
-  potvrd: x => x === 'ano' ? jdi('co') : vratNa('start'),
-  co: x => { S.co = x; S.osy = {}; dalsiBrzdy(); },
+  kandidati: i => zvolAuto(Number(i), 'co'),
+  potvrd: () => jdi('co'),
+  co: x => {
+    if (x === 'dal') { S.osy = {}; return dalsiBrzdy(); }
+    const mam = new Set(S.co || ''); mam.has(x) ? mam.delete(x) : mam.add(x); S.co = ['p', 'z'].filter(o => mam.has(o)).join('') || null;
+    $('okno').querySelectorAll('[role=checkbox]').forEach(b => b.setAttribute('aria-checked', mam.has(b.dataset.v))); $('okno').querySelector('[data-v=dal]').disabled = !S.co;
+  },
   druh: (x, o) => { S.osy[o] = { druh: x || null }; smazDalsi(o); dalsiBrzdy(); },
-  cena: x => { if (x === 'znovu') $('vin').value = ''; vratNa(x === 'znovu' ? 'start' : 'co'); },
+  cena: () => { $('vin').value = ''; vratNa('start'); },
 };
 // po návratu a nové odpovědi se na zadní brzdy zeptáme znovu
 function smazDalsi(o) { if (o === 'p') delete S.osy.z; }
-$('okno').onclick = e => { const b = e.target.closest('[data-v]'); if (!b || b.disabled) return; const [typ, o] = cesta[cesta.length - 1].split('-'); KLIK[typ](b.dataset.v, o); };
+$('okno').onclick = e => { const b = e.target.closest('[data-v]'); if (!b || b.disabled) return; if (b.dataset.v === 'zpet') return history.back(); const [typ, o] = cesta[cesta.length - 1].split('-'); KLIK[typ](b.dataset.v, o); };
 $('okno').addEventListener('error', e => { if (e.target.matches?.('img[data-auto]')) e.target.outerHTML = SILUETA; }, true);
-$('zpet').onclick = () => history.back();
 
 // ── VIN ──
 const VIN_RE = /^[A-HJ-NPR-Z0-9]{17}$/;
@@ -285,7 +270,7 @@ async function najdiVin(vin) {
     if (!ZNACKY.some(z => z[0] === slug)) return hlaska(`Pro značku ${esc(reg.znacka)} zatím cenu brzd online neukazujeme.`, true);
     const data = await nactiZnacku(slug); if (moje !== hledani) return;
     S.data = data; S.vuz = null;
-    S.vin = vin; S.barva = barvaZRegistru(reg.barva); S.rok = Number(String(reg.rokRegistrace || reg.rok || '').match(/(19|20)\d{2}/)?.[0]) || null; S.kombi = /^(kombi|combi|ac)$/.test(norm(reg.karoserie).trim());
+    S.reg = reg; S.vin = vin; S.barva = barvaZRegistru(reg.barva); S.rok = Number(String(reg.rokRegistrace || reg.rok || '').match(/(19|20)\d{2}/)?.[0]) || null; S.kombi = /^(kombi|combi|ac)$/.test(norm(reg.karoserie).trim());
     let i = -1;
     if (par && par.uspech && par.slug) { const c = String(par.slug).split('--').slice(1).join('/'); i = S.data.vozy.findIndex(v => v.u === c); }
     if (i >= 0) return zvolAuto(i, 'potvrd');
