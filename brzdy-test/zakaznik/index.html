@@ -46,6 +46,7 @@
   .vozidlo { display:flex; align-items:center; gap:14px; margin-bottom:10px; }
   .obr { width:96px; height:64px; flex:none; display:grid; place-items:center; } .obr img { width:100%; height:100%; object-fit:contain; mix-blend-mode:multiply; } .silueta { width:100%; color:#94a9c4; }
   .vozidlo h2, .vozidlo b { flex:1; margin:0; font-size:19px; font-weight:800; line-height:1.2; text-align:right; }
+  .vozidlo span:not(.obr) { display:block; margin-top:4px; font-size:16px; font-weight:700; overflow-wrap:anywhere; }
   .udaje { width:100%; border-collapse:collapse; } .udaje td { padding:8px 0; border-bottom:1px solid #f1f5f9; font-size:14px; } .udaje tr:last-child td { border:0; }
   .udaje td:first-child { color:var(--text-2); } .udaje td:last-child { font-weight:600; text-align:right; }
 
@@ -180,7 +181,22 @@ const volba = (hodnota, nazev, { pod = '', cena = '', obr = '', byla = false, ne
 const obrAuta = v => { const src = cestaObrazku(v); return `<span class="obr">${src ? `<img src="${esc(src)}" alt="" data-auto>` : SILUETA}</span>`; };
 const obrBrzd = f => `<span class="obr"><img src="${f}" alt=""></span>`;
 const motor = v => `${esc(v.mot)}${v.pal ? ' · ' + esc(v.pal.toLowerCase()) : ''}`;
-const jmenoAuta = v => `${esc(S.data.znacka)} ${esc(hezky(model(v)))}`;
+// Popis auta je jen z registru (jako v oleje.html). Motor a model z ceníku jsou naše párování a nemusí sedět přesně.
+function nazevAuta(znacka) {
+  const zn = String(S.reg.znacka || '').trim(), md = String(S.reg.model || '').trim();
+  const bez = zn && norm(md).startsWith(norm(zn) + ' ') ? md.slice(zn.length).trim() : md;
+  return `<${znacka}>${esc(zn)}<span>${esc(bez)}</span></${znacka.split(' ')[0]}>`;
+}
+function palivoText() {
+  const p = String(S.reg.palivo || '').toUpperCase(), t = [];
+  if (/\bNM\b|NAFT|DIESEL/.test(p)) t.push('nafta');
+  if (/\bBA\s*\d*\b|BENZ/.test(p)) t.push('benzín');
+  if (/LPG/.test(p)) t.push('LPG');
+  if (/CNG/.test(p)) t.push('CNG');
+  if (/\bEL\b|ELEKT/.test(p)) t.push(t.length ? 'elektro (hybrid)' : 'elektro');
+  const text = t.length ? t.join(' + ') : p.trim().toLowerCase();
+  return text && text[0].toUpperCase() + text.slice(1);
+}
 const kroky = (dal, { zpet = '← Zpět', ne = false } = {}) => `<div class="kroky"><button class="tl zpet" data-v="zpet">${zpet}</button>${dal ? `<button class="tl" data-v="dal"${ne ? ' disabled' : ''}>${dal}</button>` : ''}</div>`;
 
 // rozměry, které se do společné ceny nevejdou (hlavně velké sportovní brzdy)
@@ -192,9 +208,9 @@ function poznamka({ d, jine, s }) {
 const OKNA = {
   kandidati: () => hlavicka('Které z nich je vaše?', 'Podle VINu to může být jedno z těchto aut.') + S.kandidati.map(i => { const v = S.data.vozy[i]; return volba(i, esc(hezky(model(v))), { pod: motor(v) + '<br>' + esc(roky(v)), obr: obrAuta(v) }); }).join('') + kroky('', { zpet: 'Žádné z nich, zadat jiný VIN' }),
   potvrd: () => {
-    const v = vuz(), r = S.reg || {}, kw = parseInt(r.vykon, 10);
-    const l = [['Motor', v.mot], ['Kód motoru', r.kodMotoru], ['Palivo', v.pal || r.palivo], ['Max. výkon', kw ? kw + ' kW' : ''], ['Rok 1. registrace', S.rok]].filter(x => x[1]);
-    return `<div class="vozidlo">${obrAuta(v)}<h2 tabindex="-1">${jmenoAuta(v)}</h2></div><table class="udaje"><tbody>${l.map(([a, b]) => `<tr><td>${a}</td><td>${esc(b)}</td></tr>`).join('')}</tbody></table>` + kroky('Pokračovat →', { zpet: '← Jiné vozidlo' });
+    const r = S.reg, kw = String(r.vykon || '').split('/')[0].trim(), ccm = Math.round(Number(String(r.obsah || '').replace(/(?:cm[³3]|ccm)$/i, '').replace(/\s/g, '').replace(',', '.')) || 0);
+    const l = [['Rok 1. registrace', r.rok], ['Kód motoru', r.kodMotoru], ['Palivo', palivoText()], ['Max. výkon', kw && kw.replace(/\s*kW$/i, '') + ' kW'], ['Objem motoru', ccm > 0 && ccm.toLocaleString('cs-CZ') + ' cm³']].filter(x => x[1]);
+    return `<div class="vozidlo">${obrAuta(vuz())}${nazevAuta('h2 tabindex="-1"')}</div><table class="udaje"><tbody>${l.map(([a, b]) => `<tr><td>${a}</td><td>${esc(b)}</td></tr>`).join('')}</tbody></table>` + kroky('Pokračovat →', { zpet: '← Jiné vozidlo' });
   },
   co: () => {
     const v = vuz(), umi = o => v[o].some(x => x.c), f = o => foto(o, v[o].length && v[o].every(x => x.s === 'B') ? 'B' : 'K');
@@ -211,7 +227,7 @@ const OKNA = {
     const v = vuz(), osy = osyVyber(), ceny = osy.map(o => cena(o, S.osy[o].druh)), c = soucet(ceny), u = o => S.osy[o].druh ? [udaj(o)] : v[o], zn = LOGA_PORADI.filter(x => osy.some(o => u(o).some(y => y.zn && y.zn.includes(x))));
     const jine = osy.flatMap(o => u(o).filter(x => x.jine).map(x => `${NAZEV[o]}: ${poznamka(x)}`));
     const proc = c.neuplna ? 'Cenu, která chybí, určíme po prohlídce.' : c.od !== c.do ? 'Záleží, jestli má auto kotouče, nebo bubny. Přesnou cenu řekneme před začátkem práce.' : jine.length ? 'Platí pro běžnou velikost brzd.' : v.nav || v.nejiste ? 'Cena je orientační, brzdy ověříme na autě.' : 'Konečná cena za díly i práci.';
-    return `<div class="vozidlo">${obrAuta(v)}<b>${jmenoAuta(v)}</b></div>` + hlavicka('Souhrn') +
+    return `<div class="vozidlo">${obrAuta(v)}${nazevAuta('b')}</div>` + hlavicka('Souhrn') +
       osy.map((o, i) => `<div class="radek"><div><b>${NAZEV[o]}</b><small>${{ K: '2 nové kotouče a destičky na obě kola, práce', B: 'Nové čelisti, válečky a pružiny, práce. Bubny zůstávají původní.' }[S.osy[o].druh] || 'Kotouče s destičkami, nebo vnitřek bubnů, práce'}</small></div><b>${ceny[i] ? cenaText(ceny[i]) : 'po prohlídce'}</b></div>`).join('') +
       `<div class="celkem"><span>Celkem</span><strong class="${c.od !== c.do || c.neuplna ? 'rozmezi' : ''}">${c.do ? cenaText(c) : 'po prohlídce'}</strong></div><p class="drobne">${proc}</p>${jine.map(x => `<p class="drobne">${x}</p>`).join('')}` +
       (zn.length ? `<h3>Používáme díly značek</h3>${loga(zn)}${zn.length > 1 ? '<p class="drobne">Značku zvolíme podle velikosti brzd na vašem autě, cena se tím nemění.</p>' : ''}` : '') +
