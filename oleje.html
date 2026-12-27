@@ -189,6 +189,16 @@ window.GAS_NACTENO.then(odesliMereniOleje);
   .auto-model{margin-top:6px;font-size:clamp(14px,4.2vw,17px);font-weight:700;line-height:1.2;
     color:var(--text);min-width:0;overflow-wrap:anywhere;}
   #autoTable td:last-child{text-align:right;}
+  /* Malé auto s popiskem nad kartou – v krocích po kartě vozu (výběr oleje až kontakt). */
+  .auto-pruh{display:flex;align-items:center;gap:12px;margin:0 0 12px;padding:8px 14px;background:var(--white);
+    border:1px solid var(--border);border-radius:16px;}
+  .auto-pruh.hidden{display:none;}
+  .auto-pruh img{flex:0 0 auto;width:84px;height:44px;object-fit:contain;}
+  .auto-pruh img.logo{width:44px;height:36px;}
+  .auto-pruh img[hidden]{display:none;}
+  .auto-pruh-text{min-width:0;}
+  .auto-pruh-nazev{font-size:15px;font-weight:700;line-height:1.25;color:var(--text);overflow-wrap:anywhere;}
+  .auto-pruh-popis{margin-top:2px;font-size:13px;line-height:1.3;color:var(--text-muted);}
   /* Cena je vždy o řádek níž a zarovnaná doprava — pod názvem
      a značkou, ne vedle nich. */
   .sluzba-item{flex-direction:column;align-items:stretch;}
@@ -450,6 +460,15 @@ window.GAS_NACTENO.then(odesliMereniOleje);
 <div class="page-title"><h1>Výměna oleje a filtrů</h1></div>
 
 <div class="container">
+
+  <!-- Malé auto s popiskem, plní aktualizujPruhAuta_() -->
+  <div class="auto-pruh hidden" id="autoPruh">
+    <img id="autoPruhImg" alt="" hidden onerror="this.hidden=true">
+    <div class="auto-pruh-text">
+      <div class="auto-pruh-nazev" id="autoPruhNazev"></div>
+      <div class="auto-pruh-popis" id="autoPruhPopis"></div>
+    </div>
+  </div>
 
   <!-- Krok 1: VIN -->
   <div class="card" id="cardVin">
@@ -1992,15 +2011,17 @@ var LOGA_VOZU = [
   [/\bBMW\b/,              'logobmw.png']
 ];
 
+function souborLogaVozu_(znacka) {
+  var t = String(znacka || '').toUpperCase().trim();
+  for (var i = 0; i < LOGA_VOZU.length; i++) if (LOGA_VOZU[i][0].test(t)) return LOGA_VOZU[i][1];
+  return null;
+}
+
 /** Logo automobilky na kartě vozu. Když značku neznáme, zůstane skryté. */
 function nastavLogoVozu(znacka) {
   var img = document.getElementById('autoLogo');
   if (!img) return;
-  var t = String(znacka || '').toUpperCase().trim();
-  var soubor = null;
-  for (var i = 0; i < LOGA_VOZU.length; i++) {
-    if (LOGA_VOZU[i][0].test(t)) { soubor = LOGA_VOZU[i][1]; break; }
-  }
+  var soubor = souborLogaVozu_(znacka);
   if (!soubor) { img.style.display = 'none'; return; }
   img.src = soubor;
   img.alt = znacka;
@@ -2039,14 +2060,19 @@ function souborBarvyVozu_(barva) {
   return 'modra';
 }
 
+/** Obchodní označení bez značky na začátku („MG ZS“ → „ZS“). */
+function modelBezZnacky_(model) {
+  var zn = String(stav.znacka || '').trim().normalize('NFC'), md = String(model || '').trim().normalize('NFC');
+  function norm(x) { return x.toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
+  return (zn && norm(md).indexOf(norm(zn) + ' ') === 0) ? md.slice(zn.length).trim() : md;
+}
+
 /**
  * Hlavička karty: malá značka (s logem) a pod ní velké obchodní označení z registru.
  * Registr u některých značek vrací označení i se značkou („MG ZS“) – značka se z něj odebere.
  */
 function nastavNazevVozu_(model) {
-  var zn = String(stav.znacka || '').trim().normalize('NFC'), md = String(model || '').trim().normalize('NFC');
-  function norm(x) { return x.toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
-  if (zn && norm(md).indexOf(norm(zn) + ' ') === 0) md = md.slice(zn.length).trim();
+  var zn = String(stav.znacka || '').trim().normalize('NFC'), md = modelBezZnacky_(model);
   document.getElementById('autoZnacka').textContent = zn;
   document.getElementById('autoModel').textContent = md || 'Vaše vozidlo';
   prizpusobZnacku_();
@@ -2066,6 +2092,25 @@ function prizpusobZnacku_() {
 window.addEventListener('resize', prizpusobZnacku_);
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(prizpusobZnacku_);
 
+/**
+ * Malé auto s popiskem nad kartou: „ŠKODA OCTAVIA“ a pod tím rok, palivo a výkon z registru.
+ * Ukazuje se od výběru oleje po kontakt. Bez obrázku vozu je tam logo značky.
+ */
+var KARTY_S_AUTEM = ['cardOlej','cardZaklad','cardVzduch','cardKabina','cardPalivo','cardStk','cardSouhrn','cardTermin','cardKontakt'];
+function aktualizujPruhAuta_(karta) {
+  var pruh = document.getElementById('autoPruh');
+  if (karta) pruh.classList.toggle('hidden', KARTY_S_AUTEM.indexOf(karta) < 0 || !stav.model);
+  if (pruh.classList.contains('hidden')) return;
+  document.getElementById('autoPruhNazev').textContent = (String(stav.znacka || '').trim() + ' ' + modelBezZnacky_(stav.model)).trim();
+  document.getElementById('autoPruhPopis').textContent =
+    [stav.rokRegistrace, palivoText_(), stav.vykon ? stav.vykon + ' kW' : ''].filter(Boolean).join(' · ');
+  var auto = document.getElementById('autoObrazekImg').getAttribute('src');
+  var soubor = auto || souborLogaVozu_(stav.znacka), img = document.getElementById('autoPruhImg');
+  img.classList.toggle('logo', !auto);
+  img.hidden = !soubor;
+  if (soubor && img.getAttribute('src') !== soubor) img.src = soubor;
+}
+
 function skryjObrazekVozu() {
   document.getElementById('cardAuto').classList.remove('s-obrazkem');
   prizpusobZnacku_();
@@ -2075,6 +2120,7 @@ function skryjObrazekVozu() {
   stav.obrazekOdhad = '';
   img.classList.remove('nacteno');
   img.removeAttribute('src');
+  aktualizujPruhAuta_();
 }
 
 /** Mapy obrázků po značkách (auta/mapa/<značka>.json, generuje do_webu_vse.py), načtené jednou. */
@@ -2634,6 +2680,7 @@ function ukazObrazekVozu_(vyber) {
   document.getElementById('autoObrazek').hidden = false;
   document.getElementById('cardAuto').classList.add('s-obrazkem');
   prizpusobZnacku_();
+  aktualizujPruhAuta_();
 }
 
 
@@ -2966,6 +3013,7 @@ function zobrazKartu(id) {
   document.getElementById(id).classList.remove('hidden');
   if (KROKY_OLEJ[id]) merOlej(KROKY_OLEJ[id]);
   if (id === 'cardPalivo') nastavPopisPalivo_();
+  aktualizujPruhAuta_(id);
   nastavProgress(id);
   window.scrollTo(0, 0);
 }
