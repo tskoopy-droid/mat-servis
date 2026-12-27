@@ -217,11 +217,12 @@ function poznamka({ d, jine, s }) {
 }
 
 // Průhledná auta (zatím jen Leon I): místa pro klepnutí v % obrázku [vlevo, nahoře, šířka, výška]
-const RENTGEN = { 'seat--leon-1999': { p: [39, 57, 56, 38], z: [2, 51, 36, 28] } };
+let RENTGEN = {}; // místa brzd v obrázku (rentgen/mista.json): r = poměr stran, p/z = klepací plochy v %; bez záznamu se průhledné auto neukáže
+fetch('rentgen/mista.json?v=3').then(o => o.ok ? o.json() : {}).then(m => { RENTGEN = m; }).catch(() => {});
 function rentgen(v, umi) {
-  const k = klicObrazku(v), r = RENTGEN[k]; if (!r) return '';
+  let k = klicObrazku(v); if (RENTGEN[k + '--bubny'] && v.z.length && v.z.every(x => x.s === 'B')) k += '--bubny'; const r = RENTGEN[k]; if (!r) return '';
   const o = ['p', 'z'].filter(umi), je = x => S.co && S.co.includes(x) ? ' je' : '';
-  return `<div class="rentgen"><img class="plne" src="${esc(cestaObrazku(v))}" alt=""><img class="pruhledne" src="rentgen/${k}.webp?v=2" alt="Průhledné auto s viditelnými brzdami">${o.map(x => `<img class="vrstva${je(x)}" data-n="${x}" src="rentgen/${k}--${x}.webp?v=2" alt="">`).join('')}${o.map(x => `<button class="${je(x).trim()}" data-v="${x}" data-n="${x}" tabindex="-1" aria-hidden="true" style="left:${r[x][0]}%;top:${r[x][1]}%;width:${r[x][2]}%;height:${r[x][3]}%"></button>`).join('')}</div>`;
+  return `<div class="rentgen" style="aspect-ratio:${r.r}"><img class="plne" src="${esc(cestaObrazku(v))}" alt=""><img class="pruhledne" src="rentgen/${k}.webp?v=3" alt="Průhledné auto s viditelnými brzdami" onerror="this.parentNode.remove()">${o.map(x => `<img class="vrstva${je(x)}" data-n="${x}" src="rentgen/${k}--${x}.webp?v=3" alt="">`).join('')}${o.map(x => `<button class="${je(x).trim()}" data-v="${x}" data-n="${x}" tabindex="-1" aria-hidden="true" style="left:${r[x][0]}%;top:${r[x][1]}%;width:${r[x][2]}%;height:${r[x][3]}%"></button>`).join('')}</div>`;
 }
 
 const OKNA = {
