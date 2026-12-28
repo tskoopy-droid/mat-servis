@@ -116,7 +116,7 @@ const S = { data: null, vuz: null, barva: 'modra', rok: null, kombi: false, vin:
 const nacteno = {};
 
 async function nactiZnacku(slug) {
-  nacteno[slug] = nacteno[slug] || fetch('data/' + slug + '.json?v=20261227b').then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).catch(e => { delete nacteno[slug]; throw e; });
+  nacteno[slug] = nacteno[slug] || fetch('data/' + slug + '.json?v=20261229').then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).catch(e => { delete nacteno[slug]; throw e; });
   return nacteno[slug];
 }
 // FABIA I Combi -> Fabia I Combi; kódy karoserií v závorce zákazníka nezajímají
@@ -151,7 +151,8 @@ const SILUETA = '<svg class="silueta" viewBox="0 0 280 110" fill="none" stroke="
 // ── Ceny ──
 // Každá náprava má pro kotouče a pro bubny jednu cenu; různé rozměry srovnává značka dílů (viz sestav_zakaznik.js).
 const druhy = o => vuz()[o].map(x => x.s);
-const udaj = o => vuz()[o].find(x => x.s === S.osy[o].druh);
+// parkovací brzda zúží velikosti zadních kotoučů (park z dat, Golf VII a Leon III); cenu nemění
+const udaj = o => { const x = vuz()[o].find(x => x.s === S.osy[o].druh), k = o === 'z' && ptamPark() && x.park?.[S.osy.park]; return k ? { ...x, jine: undefined, ...k } : x; };
 // druh neznámý = rozmezí kotouče–bubny; null = cenu neumíme
 function cena(o, druh) {
   const l = vuz()[o].filter(x => !druh || x.s === druh).map(x => x.c), c = l.filter(x => x != null);
