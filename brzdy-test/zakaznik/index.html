@@ -74,8 +74,9 @@
   .druhy { margin:-4px 0 14px; padding:12px; border-radius:14px; background:#f1f6ff; animation:objev .25s both; } .druhy[hidden] { display:none; } .druhy p { margin:0 0 10px; font-weight:600; font-size:15px; }
   #otazka { margin:auto; width:min(92vw,420px); padding:0; border:0; border-radius:20px; background:#fff; color:inherit; box-shadow:0 20px 60px rgba(15,23,42,.35); } #otazka::backdrop { background:rgba(15,23,42,.45); }
   #otazka .druhy { margin:0; padding:20px 16px 18px; background:none; } #otazka .druhy p { font-size:19px; font-weight:800; text-align:center; margin-bottom:16px; } #otazka .druhy button { padding:16px 6px; } #otazka .obr { width:104px; height:72px; max-width:100%; } #otazka .druhy b { font-size:17px; }
+  body:has(#otazka[open]) #okno .druhy { display:none; }   /* pod oknem se otázka neopakuje */
   .druhy > div { display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); gap:8px; } .druhy button { display:flex; flex-direction:column; align-items:center; gap:4px; min-width:0; padding:10px 4px; border:2px solid #dbe3ee; border-radius:12px; background:#fff; color:inherit; font:inherit; cursor:pointer; }
-  .druhy button[aria-checked=true] { border-color:var(--blue); background:#e8f0ff; } .druhy .obr { width:64px; height:52px; grid-template:100% / 100%; } .druhy .obr svg { width:44px; } .druhy small { font-size:13px; color:#1d4ed8; font-weight:600; text-align:center; }
+  .druhy button[aria-checked=true] { border-color:var(--blue); background:#e8f0ff; } .druhy .obr { width:64px; height:52px; grid-template:100% / 100%; } .druhy small { font-size:13px; color:#1d4ed8; font-weight:600; text-align:center; }
   .rentgen { position:relative; margin:4px 0 16px; aspect-ratio:589/380; } .rentgen img { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; pointer-events:none; }
   .rentgen .plne { animation:zmiz 1s .5s ease both; } .rentgen .pruhledne { animation:objev 1s .5s ease both; }
   @keyframes zmiz { to { opacity:0; } } @keyframes objev { from { opacity:0; } }
@@ -168,7 +169,6 @@ const cenaText = c => c.neuplna ? 'od ' + kc(c.od) : c.od === c.do ? kc(c.od) : 
 const fotoDilu = (o, s) => s === 'B' ? 'obrazky/buben-sada.webp?v=3' : foto(o, s);
 const foto = (o, s) => s === 'B' ? 'obrazky/buben-nizky.webp?v=2' : o === 'p' ? 'obrazky/kotouc-predni.webp' : 'obrazky/kotouc-zadni.webp';
 
-const NEVIM = '<svg viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="21" fill="none" stroke="#94a3b8" stroke-width="2" stroke-dasharray="4 5"/><text x="26" y="33" text-anchor="middle" font-size="20" font-weight="700" fill="#5b6b82">?</text></svg>';
 // loga z oficiálních stránek značek; SKF a Meyle mají na webu bílé, tady jsou přebarvená, aby šla vidět na bílé
 const LOGA_PORADI = ['Bosch', 'ATE', 'TRW', 'Brembo', 'Zimmermann', 'Febi', 'Ferodo', 'SKF', 'Meyle', 'Delphi'];
 const LOGA = { Bosch: 'bosch.webp', ATE: 'ate.webp', TRW: 'trw.svg', Brembo: 'brembo.svg', Zimmermann: 'zimmermann.webp', Febi: 'febi.webp', Ferodo: 'ferodo.webp', SKF: 'skf.svg', Meyle: 'meyle.svg', Delphi: 'delphi.svg' };
@@ -241,10 +241,10 @@ const DRUHY = [['K', 'Kotouč'], ['B', 'Buben']];
 const vicDruhu = o => new Set(druhy(o)).size > 1;
 // auta, která se dělala s pákou i s elektrickou parkovací brzdou (data Pegasu to spolehlivě neurčí); týká se jen zadních kotoučů
 const PARK_AUTA = /^(skoda--(octavia-iii|octavia-iv|scala|kamiq)|vw--golf-vii|seat--leon-(2012|iii))(--|$)/;
-const PARK = [['R', 'Páka', 'ruční', '<path d="M8 40h30M14 40l4-9 22-17a4 4 0 0 1 5 6L25 36l-3 4" /><circle cx="42" cy="17" r="1.5"/>'], ['E', 'Tlačítko', 'elektrická', '<rect x="8" y="8" width="36" height="36" rx="8"/><circle cx="26" cy="26" r="9"/><path d="M23.5 31V21h3a3 3 0 0 1 0 6h-3M13.5 18a15 15 0 0 0 0 16M38.5 18a15 15 0 0 1 0 16"/>']];
+const PARK = [['R', 'Páka', 'ruční', 'paka'], ['E', 'Tlačítko', 'elektrická', 'tlacitko']];
 const ptamPark = () => PARK_AUTA.test(vuz().o || '') && !!S.co && S.co.includes('z') && (vicDruhu('z') ? S.osy.z?.druh === 'K' : druhy('z')[0] === 'K');
 const hotovoCo = () => !!S.co && osyVyber().every(o => !vicDruhu(o) || S.osy[o]) && (!ptamPark() || S.osy.park !== undefined);
-const vyberPark = () => !PARK_AUTA.test(vuz().o || '') ? '' : `<div class="druhy" id="park" role="radiogroup" aria-label="Parkovací brzda"${ptamPark() && S.osy.park === undefined ? '' : ' hidden'}><p>Jakou máte parkovací brzdu?</p><div>${[...PARK, ['', 'Nevím', 'nevadí']].map(([d, n, s, svg]) => `<button role="radio" aria-checked="${S.osy.park === d}" data-v="park:${d}"><span class="obr">${svg ? `<svg viewBox="0 0 52 52" fill="none" stroke="#1e3a5f" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${svg}</svg>` : NEVIM}</span><b>${n}</b><small>${s}</small></button>`).join('')}</div></div>`;
+const vyberPark = () => !PARK_AUTA.test(vuz().o || '') ? '' : `<div class="druhy" id="park" role="radiogroup" aria-label="Parkovací brzda"${ptamPark() && S.osy.park === undefined ? '' : ' hidden'}><p>Jakou máte parkovací brzdu?</p><div>${PARK.map(([d, n, s, foto]) => `<button role="radio" aria-checked="${S.osy.park === d}" data-v="park:${d}"><span class="obr"><img src="obrazky/${foto}.webp" alt=""></span><b>${n}</b><small>${s}</small></button>`).join('')}</div></div>`;
 // po každém klepnutí se okno výběru vykreslí znovu; průhledné auto zůstane, když se nemění, a úvodní animace se neopakuje
 function prekresliCo() {
   const O = $('okno'), st = O.querySelector('.rentgen'), src = e => e.querySelector('.pruhledne').src; O.innerHTML = OKNA.co();
@@ -262,7 +262,7 @@ $('otazka').addEventListener('click', e => { const v = e.target.closest('[data-v
 addEventListener('popstate', () => $('otazka').close());
 function vyberDruhu(o) {
   if (!vicDruhu(o)) return '';
-  return `<div class="druhy" data-o="${o}" role="radiogroup" aria-label="${NAZEV[o]}: kotouč, nebo buben"${S.co && S.co.includes(o) && !S.osy[o] ? '' : ' hidden'}><p>Co je vidět za ${o === 'p' ? 'předním' : 'zadním'} kolem?</p><div>${DRUHY.map(([d, n]) => { const c = d && cena(o, d); return `<button role="radio" aria-checked="${!!S.osy[o] && (S.osy[o].druh || '') === d}" data-v="${o}:${d}">${d ? obrBrzd(foto(o, d)) : `<span class="obr">${NEVIM}</span>`}<b>${n}</b><small>${c ? cenaText(c) : d ? 'po prohlídce' : 'nevadí'}</small></button>`; }).join('')}</div></div>`;
+  return `<div class="druhy" data-o="${o}" role="radiogroup" aria-label="${NAZEV[o]}: kotouč, nebo buben"${S.co && S.co.includes(o) && !S.osy[o] ? '' : ' hidden'}><p>Co je vidět za ${o === 'p' ? 'předním' : 'zadním'} kolem?</p><div>${DRUHY.map(([d, n]) => { const c = cena(o, d); return `<button role="radio" aria-checked="${S.osy[o]?.druh === d}" data-v="${o}:${d}">${obrBrzd(foto(o, d))}<b>${n}</b><small>${c ? cenaText(c) : 'po prohlídce'}</small></button>`; }).join('')}</div></div>`;
 }
 
 const OKNA = {
