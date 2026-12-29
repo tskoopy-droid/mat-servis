@@ -44,7 +44,7 @@
 
   /* Karta vozu: malý obrázek, název a tabulka z registru */
   .vozidlo { display:flex; align-items:center; gap:14px; margin-bottom:10px; }
-  .obr { width:96px; height:64px; flex:none; display:grid; grid-template:100% / 100%; place-items:center; } .obr img { width:100%; height:100%; object-fit:contain; mix-blend-mode:multiply; } .obr img[src*="buben"] { transform:scale(.6); } .silueta { width:100%; color:#94a9c4; }
+  .obr { width:96px; height:64px; flex:none; display:grid; grid-template:100% / 100%; place-items:center; } .obr img { width:100%; height:100%; object-fit:contain; mix-blend-mode:multiply; } .obr img[src*="buben.webp"] { transform:scale(.7); } .silueta { width:100%; color:#94a9c4; }
   .vozidlo h2, .vozidlo b { flex:1; margin:0; font-size:19px; font-weight:800; line-height:1.2; text-align:right; }
   .vozidlo span:not(.obr) { display:block; margin-top:4px; font-size:16px; font-weight:700; overflow-wrap:anywhere; }
   .udaje { width:100%; border-collapse:collapse; } .udaje td { padding:8px 0; border-bottom:1px solid #f1f5f9; font-size:14px; } .udaje tr:last-child td { border:0; }
@@ -160,9 +160,9 @@ function cena(o, druh) {
 }
 const soucet = c => ({ od: c.reduce((a, x) => a + (x ? x.od : 0), 0), do: c.reduce((a, x) => a + (x ? x.do : 0), 0), neuplna: c.some(x => !x || x.neuplna) });
 const cenaText = c => c.neuplna ? 'od ' + kc(c.od) : c.od === c.do ? kc(c.od) : `${c.od.toLocaleString('cs-CZ')} – ${kc(c.do)}`;
-// při výběru je vidět sada čelistí, pružin a válečků (rozhodnutí majitele 29. 12. 2026), v souhrnu totéž
+// při výběru je vidět buben (co je na autě), v souhrnu sada čelistí, pružin a válečků (co zákazník dostane)
 const fotoDilu = (o, s) => s === 'B' ? 'obrazky/buben-sada.webp?v=3' : foto(o, s);
-const foto = (o, s) => s === 'B' ? 'obrazky/buben-sada.webp?v=3' : o === 'p' ? 'obrazky/kotouc-predni.webp' : 'obrazky/kotouc-zadni.webp';
+const foto = (o, s) => s === 'B' ? 'obrazky/buben.webp?v=2' : o === 'p' ? 'obrazky/kotouc-predni.webp' : 'obrazky/kotouc-zadni.webp';
 
 const NEVIM = '<svg viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="21" fill="none" stroke="#94a3b8" stroke-width="2" stroke-dasharray="4 5"/><text x="26" y="33" text-anchor="middle" font-size="20" font-weight="700" fill="#5b6b82">?</text></svg>';
 // loga z oficiálních stránek značek; SKF a Meyle mají na webu bílé, tady jsou přebarvená, aby šla vidět na bílé
