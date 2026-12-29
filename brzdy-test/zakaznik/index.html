@@ -44,7 +44,7 @@
 
   /* Karta vozu: malý obrázek, název a tabulka z registru */
   .vozidlo { display:flex; align-items:center; gap:14px; margin-bottom:10px; }
-  .obr { width:96px; height:64px; flex:none; display:grid; grid-template:100% / 100%; place-items:center; } .obr img { width:100%; height:100%; object-fit:contain; mix-blend-mode:multiply; } .obr img[src*="buben-nizky"] { transform:scale(.8); } .silueta { width:100%; color:#94a9c4; }
+  .obr { width:96px; height:64px; flex:none; display:grid; grid-template:100% / 100%; place-items:center; } .obr img { width:100%; height:100%; object-fit:contain; mix-blend-mode:multiply; } .silueta { width:100%; color:#94a9c4; }
   .vozidlo h2, .vozidlo b { flex:1; margin:0; font-size:19px; font-weight:800; line-height:1.2; text-align:right; }
   .vozidlo span:not(.obr) { display:block; margin-top:4px; font-size:16px; font-weight:700; overflow-wrap:anywhere; }
   .udaje { width:100%; border-collapse:collapse; } .udaje td { padding:8px 0; border-bottom:1px solid #f1f5f9; font-size:14px; } .udaje tr:last-child td { border:0; }
@@ -72,11 +72,12 @@
 
   /* Zkušebně: auto zprůhlední a nápravu jde vybrat klepnutím na kolo */
   .druhy { margin:-4px 0 14px; padding:12px; border-radius:14px; background:#f1f6ff; animation:objev .25s both; } .druhy[hidden] { display:none; } .druhy p { margin:0 0 10px; font-weight:600; font-size:15px; }
-  .druhy > div { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; } .druhy button { display:flex; flex-direction:column; align-items:center; gap:4px; min-width:0; padding:10px 4px; border:2px solid #dbe3ee; border-radius:12px; background:#fff; color:inherit; font:inherit; cursor:pointer; }
+  .druhy > div { display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); gap:8px; } .druhy button { display:flex; flex-direction:column; align-items:center; gap:4px; min-width:0; padding:10px 4px; border:2px solid #dbe3ee; border-radius:12px; background:#fff; color:inherit; font:inherit; cursor:pointer; }
   .druhy button[aria-checked=true] { border-color:var(--blue); background:#e8f0ff; } .druhy .obr { width:64px; height:52px; grid-template:100% / 100%; } .druhy .obr svg { width:44px; } .druhy small { font-size:13px; color:#1d4ed8; font-weight:600; text-align:center; }
   .rentgen { position:relative; margin:4px 0 16px; aspect-ratio:589/380; } .rentgen img { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; pointer-events:none; }
   .rentgen .plne { animation:zmiz 1s .5s ease both; } .rentgen .pruhledne { animation:objev 1s .5s ease both; }
   @keyframes zmiz { to { opacity:0; } } @keyframes objev { from { opacity:0; } }
+  .rentgen.hned .plne { display:none; } .rentgen.hned .pruhledne { animation:none; }
   .rentgen .vrstva { opacity:0; transition:opacity .25s; } .rentgen .vrstva.je { opacity:1; }
   .rentgen button { position:absolute; border:0; padding:0; background:none; cursor:pointer; -webkit-tap-highlight-color:transparent; }
   .rentgen button::after { content:'+'; position:absolute; left:50%; top:50%; width:30px; height:30px; margin:-15px; display:grid; place-items:center; border-radius:50%; background:var(--blue); color:#fff; font:700 20px/1 var(--font); box-shadow:0 0 0 4px rgba(37,99,235,.25); animation:pulz 1.8s ease-in-out infinite; }
@@ -162,7 +163,7 @@ const soucet = c => ({ od: c.reduce((a, x) => a + (x ? x.od : 0), 0), do: c.redu
 const cenaText = c => c.neuplna ? 'od ' + kc(c.od) : c.od === c.do ? kc(c.od) : `${c.od.toLocaleString('cs-CZ')} – ${kc(c.do)}`;
 // při výběru je vidět buben (co je na autě), v souhrnu sada čelistí, pružin a válečků (co zákazník dostane)
 const fotoDilu = (o, s) => s === 'B' ? 'obrazky/buben-sada.webp?v=3' : foto(o, s);
-const foto = (o, s) => s === 'B' ? 'obrazky/buben-nizky.webp?v=1' : o === 'p' ? 'obrazky/kotouc-predni.webp' : 'obrazky/kotouc-zadni.webp';
+const foto = (o, s) => s === 'B' ? 'obrazky/buben-nizky.webp?v=2' : o === 'p' ? 'obrazky/kotouc-predni.webp' : 'obrazky/kotouc-zadni.webp';
 
 const NEVIM = '<svg viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="21" fill="none" stroke="#94a3b8" stroke-width="2" stroke-dasharray="4 5"/><text x="26" y="33" text-anchor="middle" font-size="20" font-weight="700" fill="#5b6b82">?</text></svg>';
 // loga z oficiálních stránek značek; SKF a Meyle mají na webu bílé, tady jsou přebarvená, aby šla vidět na bílé
@@ -225,7 +226,7 @@ function poznamka({ d, jine, s }) {
 
 // Průhledná auta: místa pro klepnutí v % obrázku [vlevo, nahoře, šířka, výška]
 let RENTGEN = {}; // místa brzd v obrázku (rentgen/mista.json): r = poměr stran, p/z = klepací plochy v %; bez záznamu se průhledné auto neukáže
-fetch('rentgen/mista.json?v=4').then(o => o.ok ? o.json() : {}).then(m => { RENTGEN = m; }).catch(() => {});
+fetch('rentgen/mista.json?v=5').then(o => o.ok ? o.json() : {}).then(m => { RENTGEN = m; }).catch(() => {});
 function rentgen(v, umi, zadniDruh) {
   let k = klicObrazku(v); if (RENTGEN[k + '--bubny'] && (zadniDruh === 'B' || (v.z.length && v.z.every(x => x.s === 'B')))) k += '--bubny'; const r = RENTGEN[k]; if (!r) return '';
   const o = ['p', 'z'].filter(umi), je = x => S.co && S.co.includes(x) ? ' je' : '';
@@ -288,7 +289,8 @@ const KLIK = {
     if (x.startsWith('park:')) { S.osy.park = x.slice(5); $('park').querySelectorAll('button').forEach(b => b.setAttribute('aria-checked', b.dataset.v === x)); return obnovCo(); }
     if (x.includes(':')) {
       const [o, d] = x.split(':'); S.osy[o] = { druh: d || null };
-      if (o === 'z' && $('okno').querySelector('.rentgen')) { const v = vuz(); $('okno').querySelector('.rentgen').outerHTML = rentgen(v, o2 => v[o2].some(y => y.c), d); }
+      const v = vuz(), rtg = $('okno').querySelector('.rentgen'); // buben/kotouč i na průhledném autě, bez opakování úvodní animace
+      if (o === 'z' && rtg && RENTGEN[klicObrazku(v) + '--bubny']) { rtg.outerHTML = rentgen(v, n => v[n].some(y => y.c), d); $('okno').querySelector('.rentgen').classList.add('hned'); }
       $('okno').querySelectorAll(`.druhy[data-o=${o}] button`).forEach(b => b.setAttribute('aria-checked', b.dataset.v === x));
       $('okno').querySelector(`.volba[data-v=${o}] .obr img`).src = foto(o, d || 'K'); $('okno').querySelector(`.volba[data-v=${o}] em`).textContent = cenaText(cena(o, d) || cena(o)); return obnovCo();
     }
