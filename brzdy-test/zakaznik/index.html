@@ -72,6 +72,8 @@
 
   /* Zkušebně: auto zprůhlední a nápravu jde vybrat klepnutím na kolo */
   .druhy { margin:-4px 0 14px; padding:12px; border-radius:14px; background:#f1f6ff; animation:objev .25s both; } .druhy[hidden] { display:none; } .druhy p { margin:0 0 10px; font-weight:600; font-size:15px; }
+  #otazka { margin:auto; width:min(92vw,420px); padding:0; border:0; border-radius:20px; background:#fff; color:inherit; box-shadow:0 20px 60px rgba(15,23,42,.35); } #otazka::backdrop { background:rgba(15,23,42,.45); }
+  #otazka .druhy { margin:0; padding:20px 16px 18px; background:none; } #otazka .druhy p { font-size:19px; font-weight:800; text-align:center; margin-bottom:16px; } #otazka .druhy button { padding:16px 6px; } #otazka .obr { width:104px; height:72px; max-width:100%; } #otazka .druhy b { font-size:17px; }
   .druhy > div { display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); gap:8px; } .druhy button { display:flex; flex-direction:column; align-items:center; gap:4px; min-width:0; padding:10px 4px; border:2px solid #dbe3ee; border-radius:12px; background:#fff; color:inherit; font:inherit; cursor:pointer; }
   .druhy button[aria-checked=true] { border-color:var(--blue); background:#e8f0ff; } .druhy .obr { width:64px; height:52px; grid-template:100% / 100%; } .druhy .obr svg { width:44px; } .druhy small { font-size:13px; color:#1d4ed8; font-weight:600; text-align:center; }
   .rentgen { position:relative; margin:4px 0 16px; aspect-ratio:589/380; } .rentgen img { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; pointer-events:none; }
@@ -103,6 +105,7 @@
   <section class="okno" id="okno" hidden></section>
 </main>
 
+<dialog id="otazka" aria-label="Upřesnění brzd"></dialog>
 <script>
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -243,6 +246,14 @@ const ptamPark = () => PARK_AUTA.test(vuz().o || '') && !!S.co && S.co.includes(
 const hotovoCo = () => !!S.co && osyVyber().every(o => !vicDruhu(o) || S.osy[o]) && (!ptamPark() || S.osy.park !== undefined);
 const vyberPark = () => !PARK_AUTA.test(vuz().o || '') ? '' : `<div class="druhy" id="park" role="radiogroup" aria-label="Parkovací brzda"${ptamPark() ? '' : ' hidden'}><p>Jakou máte parkovací brzdu?</p><div>${[...PARK, ['', 'Nevím', 'nevadí']].map(([d, n, s, svg]) => `<button role="radio" aria-checked="${S.osy.park === d}" data-v="park:${d}"><span class="obr">${svg ? `<svg viewBox="0 0 52 52" fill="none" stroke="#1e3a5f" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${svg}</svg>` : NEVIM}</span><b>${n}</b><small>${s}</small></button>`).join('')}</div></div>`;
 function obnovCo() { const p = $('park'); if (p) p.hidden = !ptamPark(); $('okno').querySelector('[data-v=dal]').disabled = !hotovoCo(); }
+// nezodpovězená otázka (kotouč/buben, parkovací brzda) vyskočí hned po klepnutí na nápravu, aby ji zákazník nepřehlédl
+function zeptej() {
+  const b = [...$('okno').querySelectorAll('.druhy:not([hidden])')].find(b => !b.querySelector('[aria-checked=true]')), d = $('otazka');
+  if (!b) return d.open && d.close();
+  d.innerHTML = `<div class="druhy">${b.innerHTML}</div>`; if (!d.open) d.showModal();
+}
+$('otazka').addEventListener('click', e => { const v = e.target.closest('[data-v]'); if (v) KLIK.co(v.dataset.v); else if (e.target === $('otazka')) $('otazka').close(); });
+addEventListener('popstate', () => $('otazka').close());
 function vyberDruhu(o) {
   if (!vicDruhu(o)) return '';
   return `<div class="druhy" data-o="${o}" role="radiogroup" aria-label="${NAZEV[o]}: kotouč, nebo buben"${S.co && S.co.includes(o) ? '' : ' hidden'}><p>Co je vidět za ${o === 'p' ? 'předním' : 'zadním'} kolem?</p><div>${DRUHY.map(([d, n]) => { const c = d && cena(o, d); return `<button role="radio" aria-checked="${!!S.osy[o] && (S.osy[o].druh || '') === d}" data-v="${o}:${d}">${d ? obrBrzd(foto(o, d)) : `<span class="obr">${NEVIM}</span>`}<b>${n}</b><small>${c ? cenaText(c) : d ? 'po prohlídce' : 'nevadí'}</small></button>`; }).join('')}</div></div>`;
@@ -286,16 +297,16 @@ const KLIK = {
   servis: () => { $('vin').value = ''; vratNa('start'); },
   co: x => {
     if (x === 'dal') { for (const o of osyVyber()) if (!vicDruhu(o)) S.osy[o] = { druh: druhy(o)[0] }; return jdi('cena'); }
-    if (x.startsWith('park:')) { S.osy.park = x.slice(5); $('park').querySelectorAll('button').forEach(b => b.setAttribute('aria-checked', b.dataset.v === x)); return obnovCo(); }
+    if (x.startsWith('park:')) { S.osy.park = x.slice(5); $('park').querySelectorAll('button').forEach(b => b.setAttribute('aria-checked', b.dataset.v === x)); obnovCo(); return zeptej(); }
     if (x.includes(':')) {
       const [o, d] = x.split(':'); S.osy[o] = { druh: d || null };
       const v = vuz(), rtg = $('okno').querySelector('.rentgen'); // buben/kotouč i na průhledném autě, bez opakování úvodní animace
       if (o === 'z' && rtg && RENTGEN[klicObrazku(v) + '--bubny']) { rtg.outerHTML = rentgen(v, n => v[n].some(y => y.c), d); $('okno').querySelector('.rentgen').classList.add('hned'); }
       $('okno').querySelectorAll(`.druhy[data-o=${o}] button`).forEach(b => b.setAttribute('aria-checked', b.dataset.v === x));
-      $('okno').querySelector(`.volba[data-v=${o}] .obr img`).src = foto(o, d || 'K'); $('okno').querySelector(`.volba[data-v=${o}] em`).textContent = cenaText(cena(o, d) || cena(o)); return obnovCo();
+      $('okno').querySelector(`.volba[data-v=${o}] .obr img`).src = foto(o, d || 'K'); $('okno').querySelector(`.volba[data-v=${o}] em`).textContent = cenaText(cena(o, d) || cena(o)); obnovCo(); return zeptej();
     }
     const mam = new Set(S.co || ''); mam.has(x) ? mam.delete(x) : mam.add(x); S.co = ['p', 'z'].filter(o => mam.has(o)).join('') || null;
-    $('okno').querySelectorAll('[role=checkbox]').forEach(b => b.setAttribute('aria-checked', mam.has(b.dataset.v))); $('okno').querySelectorAll('.rentgen [data-n]').forEach(b => b.classList.toggle('je', mam.has(b.dataset.n))); $('okno').querySelectorAll('.druhy[data-o]').forEach(b => { b.hidden = !mam.has(b.dataset.o); }); obnovCo();
+    $('okno').querySelectorAll('[role=checkbox]').forEach(b => b.setAttribute('aria-checked', mam.has(b.dataset.v))); $('okno').querySelectorAll('.rentgen [data-n]').forEach(b => b.classList.toggle('je', mam.has(b.dataset.n))); $('okno').querySelectorAll('.druhy[data-o]').forEach(b => { b.hidden = !mam.has(b.dataset.o); }); obnovCo(); if (mam.has(x)) zeptej();
   },
   cena: () => { $('vin').value = ''; vratNa('start'); },
 };
