@@ -233,7 +233,7 @@ function rentgen(v, umi) {
 }
 
 // kotouče i bubny možné: výběr se rozbalí pod zaškrtnutou nápravou
-const DRUHY = [['K', 'Kotouč'], ['B', 'Buben'], ['', 'Nevím']];
+const DRUHY = [['K', 'Kotouč'], ['B', 'Buben']];
 const vicDruhu = o => new Set(druhy(o)).size > 1;
 // auta, která se dělala s pákou i s elektrickou parkovací brzdou (data Pegasu to spolehlivě neurčí); týká se jen zadních kotoučů
 const PARK_AUTA = /^(skoda--(octavia-iii|octavia-iv|scala|kamiq)|vw--golf-vii|seat--leon-(2012|iii))(--|$)/;
