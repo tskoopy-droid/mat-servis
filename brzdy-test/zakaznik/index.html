@@ -272,8 +272,8 @@ function vyberDruhu(o) {
 
 // co se při výměně dělá (výčet schválil majitel 29. 12. 2026) – jen to, co servis opravdu pokaždé udělá
 const UKONY = {
-  K: ['2 nové brzdové kotouče', 'Sada nových brzdových destiček', 'Kontrola třmenů', 'Vyčištění a namazání pohyblivých částí', 'Kontrola prachovek', 'Očištění nábojů od rzi'],
-  B: ['Nové brzdové čelisti', 'Nové brzdové válečky', 'Nové pružiny', 'Vyčištění bubnů a kontrola opotřebení', 'Namazání dosedacích ploch čelistí', 'Odvzdušnění brzd'],
+  K: ['2 nové brzdové kotouče', '4 nové brzdové destičky', 'Kontrola třmenů', 'Vyčištění a namazání pohyblivých částí', 'Kontrola prachovek', 'Očištění nábojů od rzi'],
+  B: ['4 nové brzdové čelisti', '2 nové brzdové válečky', 'Sada nových pružin', 'Vyčištění bubnů a kontrola opotřebení', 'Namazání dosedacích ploch čelistí', 'Odvzdušnění brzd'],
   vzdy: ['Kontrola brzdových hadiček a trubek', 'Kontrola stavu brzdové kapaliny', 'Dotažení kol momentovým klíčem', 'Zkušební jízda a kontrola brzd', 'Ekologická likvidace starých dílů', 'Práce v ceně'],
 };
 const znackyDilu = () => LOGA_PORADI.filter(x => osyVyber().some(o => udaj(o)?.zn?.includes(x)));
