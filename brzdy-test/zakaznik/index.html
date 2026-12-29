@@ -275,7 +275,7 @@ const OKNA = {
 
 // ── Co se stane po klepnutí ──
 // silná auta mají různé velké brzdy, ta naceňuje servis až po prohlídce (rozhodnutí majitele 29. 12. 2026)
-const RUCNE_OD_KW = 160;
+const RUCNE_OD_KW = 120;
 const vykon = () => Math.max(parseInt(S.reg?.vykon, 10) || 0, parseInt((vuz().mot.match(/(\d+)\s*kW/i) || [])[1], 10) || 0);
 const krokBrzd = () => vykon() >= RUCNE_OD_KW ? 'servis' : 'co';
 function zvolAuto(i, krok) { S.vuz = i; S.co = null; S.osy = {}; jdi(krok || krokBrzd()); }
