@@ -89,8 +89,8 @@
   [hidden] { display:none !important; }
   @media (prefers-reduced-motion:reduce) { *, *::before, *::after { animation:none !important; transition:none !important; } .rentgen .plne { display:none; } }
 .dostanete { padding:14px 16px; margin:12px 0; border:2px solid #dbe5f0; border-radius:14px; }
-.dostanete .hl { display:flex; align-items:center; gap:14px; margin-bottom:10px; } .dostanete .hl .obr { flex:0 0 92px; width:92px; height:auto; } .dostanete .hl img { width:100%; height:auto; display:block; }
-.dostanete h3 { margin:0 0 10px; font-size:17px; } .dostanete .hl h3 { margin:0; }
+.dily { display:grid; grid-template-columns:repeat(auto-fit,minmax(76px,1fr)); gap:10px; margin-bottom:14px; } .dily figure { margin:0; text-align:center; } .dily img { width:100%; max-width:170px; height:auto; display:block; margin:0 auto 4px; } .dily figcaption { font-size:14px; font-weight:700; line-height:1.25; }
+.dostanete h3 { margin:0 0 10px; font-size:17px; }
 .dostanete ul { list-style:none; margin:0; padding:0; display:grid; gap:8px; }
 .dostanete li { display:flex; gap:8px; align-items:flex-start; font-size:15px; line-height:1.35; } .dostanete li svg { flex:0 0 18px; width:18px; height:18px; margin-top:1px; fill:none; stroke:#16a34a; stroke-width:3; stroke-linecap:round; stroke-linejoin:round; }
 </style>
@@ -272,9 +272,14 @@ function vyberDruhu(o) {
 
 // co se při výměně dělá (výčet schválil majitel 29. 12. 2026) – jen to, co servis opravdu pokaždé udělá
 const UKONY = {
-  K: ['2 nové brzdové kotouče', '4 nové brzdové destičky', 'Kontrola třmenů', 'Vyčištění a namazání pohyblivých částí', 'Kontrola prachovek', 'Očištění nábojů od rzi'],
-  B: ['4 nové brzdové čelisti', '2 nové brzdové válečky', 'Sada nových pružin', 'Vyčištění bubnů a kontrola opotřebení', 'Namazání dosedacích ploch čelistí', 'Odvzdušnění brzd'],
+  K: ['Kontrola třmenů', 'Vyčištění a namazání pohyblivých částí', 'Kontrola prachovek', 'Očištění nábojů od rzi'],
+  B: ['Vyčištění bubnů a kontrola opotřebení', 'Namazání dosedacích ploch čelistí', 'Odvzdušnění brzd'],
   vzdy: ['Kontrola brzdových hadiček a trubek', 'Kontrola stavu brzdové kapaliny', 'Dotažení kol momentovým klíčem', 'Zkušební jízda a kontrola brzd', 'Ekologická likvidace starých dílů', 'Práce v ceně'],
+};
+// nové díly s počty na nápravu, každý se svým obrázkem
+const DILY = {
+  K: o => [['2 nové brzdové kotouče', o === 'p' ? 'kotouce-predni' : 'kotouce-zadni'], ['4 nové brzdové destičky', 'desticky']],
+  B: () => [['4 nové brzdové čelisti', 'celisti'], ['2 nové brzdové válečky', 'valecky'], ['Sada nových pružin', 'pruziny']],
 };
 const znackyDilu = () => LOGA_PORADI.filter(x => osyVyber().some(o => udaj(o)?.zn?.includes(x)));
 
@@ -298,7 +303,7 @@ const OKNA = {
     return hlavicka('Co vám vyměníme a uděláme') + osy.map(o => {
       const d = S.osy[o].druh, l = [...UKONY[d]];
       if (o === 'z') l.push(d === 'K' && ptamPark() && S.osy.park === 'E' ? 'Odjištění a nastavení elektrické brzdy diagnostikou' : d === 'B' || S.osy.park === 'R' ? 'Nastavení ruční brzdy' : 'Nastavení parkovací brzdy');
-      return `<section class="dostanete"><div class="hl">${obrBrzd(fotoDilu(o, d))}<h3>${NAZEV[o]}</h3></div>${seznam(l)}</section>`;
+      return `<section class="dostanete"><h3>${NAZEV[o]}</h3><div class="dily">${DILY[d](o).map(([t, i]) => `<figure><img src="obrazky/dil-${i}.webp" alt="" width="360" height="270"><figcaption>${t}</figcaption></figure>`).join('')}</div>${seznam(l)}</section>`;
     }).join('') + `<section class="dostanete"><h3>${osy.length > 1 ? 'A k tomu' : 'K výměně navíc'}</h3>${seznam(UKONY.vzdy)}</section>` +
       (zn.length ? `<h3>${zn.length > 9 ? 'Díly od značek jako' : zn.length > 1 ? 'Díly od značek' : 'Díly od značky'}</h3>${loga(zn.slice(0, 9))}${zn.length > 1 ? '<p class="drobne">Značku zvolíme podle velikosti brzd na vašem autě, cena se tím nemění.</p>' : ''}` : '') +
       kroky('Ukázat cenu →');
