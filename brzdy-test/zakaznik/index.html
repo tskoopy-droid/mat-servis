@@ -257,7 +257,7 @@ const OKNA = {
   co: () => {
     const v = vuz(), umi = o => v[o].some(x => x.c), f = o => foto(o, S.co && S.osy[o]?.druh || (v[o].length && v[o].every(x => x.s === 'B') ? 'B' : 'K'));
     const rtg = rentgen(v, umi);
-    return hlavicka('Které brzdy chcete vyměnit?', `${rtg ? 'Klepněte na kolo, nebo vyberte níže.' : 'Můžete vybrat i obojí.'} Cena je za obě kola včetně dílů a práce.`) + rtg +
+    return hlavicka('Které brzdy chcete vyměnit?', `${rtg ? 'Klepněte na kolo, nebo vyberte níže.' : 'Můžete vybrat i obojí.'} V ceně jsou díly i práce.`) + rtg +
       ['p', 'z'].map(o => volba(o, NAZEV[o], { pod: umi(o) ? '' : 'Cenu určíme po prohlídce', cena: umi(o) ? cenaText(cena(o, S.co && S.osy[o]?.druh) || cena(o)) : '', obr: obrBrzd(f(o)), ne: !umi(o), byla: !!S.co && S.co.includes(o), vic: true }) + (umi(o) ? vyberDruhu(o) + (o === 'z' ? vyberPark() : '') : '')).join('') + kroky('Pokračovat →', { ne: !hotovoCo() });
   },
   cena: () => {
@@ -265,7 +265,7 @@ const OKNA = {
     const jine = osy.flatMap(o => u(o).filter(x => x.jine).map(x => `${NAZEV[o]}: ${poznamka(x)}`));
     const proc = c.neuplna ? 'Cenu, která chybí, určíme po prohlídce.' : c.od !== c.do ? 'Záleží, jestli má auto kotouče, nebo bubny. Přesnou cenu řekneme před začátkem práce.' : jine.length ? 'Platí pro běžnou velikost brzd.' : v.nav || v.nejiste ? 'Cena je orientační, brzdy ověříme na autě.' : 'Konečná cena za díly i práci.';
     return `<div class="vozidlo">${obrAuta(v)}${nazevAuta('b')}</div>` + hlavicka('Souhrn') +
-      osy.map((o, i) => `<div class="radek">${S.osy[o].druh ? obrBrzd(fotoDilu(o, S.osy[o].druh)) : ''}<div><b>${NAZEV[o]}</b><small>${{ K: '2 nové kotouče a destičky na obě kola, práce', B: 'Nové čelisti, válečky a pružiny, práce. Bubny zůstávají původní.' }[S.osy[o].druh] || 'Kotouče s destičkami, nebo vnitřek bubnů, práce'}${o === 'z' && ptamPark() && S.osy.park === 'E' ? '. Elektrickou brzdu odjistíme diagnostikou.' : ''}</small></div><b>${ceny[i] ? cenaText(ceny[i]) : 'po prohlídce'}</b></div>`).join('') +
+      osy.map((o, i) => `<div class="radek">${S.osy[o].druh ? obrBrzd(fotoDilu(o, S.osy[o].druh)) : ''}<div><b>${NAZEV[o]}</b><small>${{ K: 'Oba kotouče, destičky a práce', B: 'Nové čelisti, válečky a pružiny, práce. Bubny zůstávají původní.' }[S.osy[o].druh] || 'Kotouče s destičkami, nebo vnitřek bubnů, práce'}${o === 'z' && ptamPark() && S.osy.park === 'E' ? '. Elektrickou brzdu odjistíme diagnostikou.' : ''}</small></div><b>${ceny[i] ? cenaText(ceny[i]) : 'po prohlídce'}</b></div>`).join('') +
       `<div class="celkem"><span>Celkem</span><strong class="${c.od !== c.do || c.neuplna ? 'rozmezi' : ''}">${c.do ? cenaText(c) : 'po prohlídce'}</strong></div><p class="drobne">${proc}</p>${jine.map(x => `<p class="drobne">${x}</p>`).join('')}` +
       (zn.length ? `<h3>${zn.length > 9 ? 'Díly od značek jako' : zn.length > 1 ? 'Díly od značek' : 'Díly od značky'}</h3>${loga(zn.slice(0, 9))}${zn.length > 1 ? '<p class="drobne">Značku zvolíme podle velikosti brzd na vašem autě, cena se tím nemění.</p>' : ''}` : '') +
       '<p class="drobne">Pokud najdeme další závadu, nafotíme ji, předem vám zavoláme a domluvíme se na ceně.</p>' + '<div class="hlaska">Zkušební verze: objednání termínu teprve připravujeme, nic se neodesílá.</div>' + kroky('Jiné vozidlo');
