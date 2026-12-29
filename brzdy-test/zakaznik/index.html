@@ -161,8 +161,8 @@ function cena(o, druh) {
 const soucet = c => ({ od: c.reduce((a, x) => a + (x ? x.od : 0), 0), do: c.reduce((a, x) => a + (x ? x.do : 0), 0), neuplna: c.some(x => !x || x.neuplna) });
 const cenaText = c => c.neuplna ? 'od ' + kc(c.od) : c.od === c.do ? kc(c.od) : `${c.od.toLocaleString('cs-CZ')} – ${kc(c.do)}`;
 // při výběru je vidět sada čelistí, pružin a válečků (rozhodnutí majitele 29. 12. 2026), v souhrnu totéž
-const fotoDilu = (o, s) => s === 'B' ? 'obrazky/buben-sada.webp' : foto(o, s);
-const foto = (o, s) => s === 'B' ? 'obrazky/buben-sada.webp' : o === 'p' ? 'obrazky/kotouc-predni.webp' : 'obrazky/kotouc-zadni.webp';
+const fotoDilu = (o, s) => s === 'B' ? 'obrazky/buben-sada.webp?v=3' : foto(o, s);
+const foto = (o, s) => s === 'B' ? 'obrazky/buben-sada.webp?v=3' : o === 'p' ? 'obrazky/kotouc-predni.webp' : 'obrazky/kotouc-zadni.webp';
 
 const NEVIM = '<svg viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="21" fill="none" stroke="#94a3b8" stroke-width="2" stroke-dasharray="4 5"/><text x="26" y="33" text-anchor="middle" font-size="20" font-weight="700" fill="#5b6b82">?</text></svg>';
 // loga z oficiálních stránek značek; SKF a Meyle mají na webu bílé, tady jsou přebarvená, aby šla vidět na bílé
