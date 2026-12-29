@@ -290,9 +290,9 @@ const OKNA = {
   // co zákazník dostane, ještě než uvidí cenu (přání majitele 29. 12. 2026)
   obsah: () => {
     const osy = osyVyber(), zn = znackyDilu();
-    return hlavicka('Co za to dostanete') + osy.map(o => {
+    return hlavicka('Co vám vyměníme') + osy.map(o => {
       const d = S.osy[o].druh, l = d === 'B' ? ['Nové čelisti', 'Nové válečky a pružiny'] : ['2 nové kotouče', 'Nové destičky'];
-      l.push('Výměna na obou kolech'); if (o === 'z' && ptamPark() && S.osy.park === 'E') l.push('Odjištění elektrické brzdy diagnostikou');
+      l.push('Včetně práce'); if (o === 'z' && ptamPark() && S.osy.park === 'E') l.push('Odjištění elektrické brzdy diagnostikou');
       return `<section class="dostanete">${obrBrzd(fotoDilu(o, d))}<div><h3>${NAZEV[o]}</h3><ul>${l.map(x => `<li>${FAJFKA}${x}</li>`).join('')}</ul>${d === 'B' ? '<p class="drobne">Bubny zůstávají původní.</p>' : ''}</div></section>`;
     }).join('') +
       (zn.length ? `<h3>${zn.length > 9 ? 'Díly od značek jako' : zn.length > 1 ? 'Díly od značek' : 'Díly od značky'}</h3>${loga(zn.slice(0, 9))}${zn.length > 1 ? '<p class="drobne">Značku zvolíme podle velikosti brzd na vašem autě, cena se tím nemění.</p>' : ''}` : '') +
