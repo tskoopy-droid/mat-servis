@@ -88,12 +88,11 @@
   @keyframes pulz { 50% { box-shadow:0 0 0 11px rgba(37,99,235,0); } }
   [hidden] { display:none !important; }
   @media (prefers-reduced-motion:reduce) { *, *::before, *::after { animation:none !important; transition:none !important; } .rentgen .plne { display:none; } }
-.dostanete { display: flex; gap: 14px; align-items: center; padding: 14px; margin: 12px 0; border: 2px solid #dbe5f0; border-radius: 14px; }
-.dostanete .obr { flex: 0 0 112px; width: 112px; height: auto; } .dostanete .obr img { width: 100%; height: auto; display: block; }
-.dostanete h3 { margin: 0 0 8px; font-size: 16px; } .dostanete ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 7px; }
-.dostanete li { display: flex; gap: 8px; align-items: flex-start; line-height: 1.35; } .dostanete li svg { flex: 0 0 18px; width: 18px; height: 18px; margin-top: 2px; fill: none; stroke: #16a34a; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
-.dostanete .drobne { margin: 8px 0 0; }
-@media (max-width: 460px) { .dostanete { gap: 10px; padding: 12px; } .dostanete .obr { flex-basis: 84px; width: 84px; } }
+.dostanete { padding:14px 16px; margin:12px 0; border:2px solid #dbe5f0; border-radius:14px; }
+.dostanete .hl { display:flex; align-items:center; gap:14px; margin-bottom:10px; } .dostanete .hl .obr { flex:0 0 92px; width:92px; height:auto; } .dostanete .hl img { width:100%; height:auto; display:block; }
+.dostanete h3 { margin:0 0 10px; font-size:17px; } .dostanete .hl h3 { margin:0; }
+.dostanete ul { list-style:none; margin:0; padding:0; display:grid; gap:8px; }
+.dostanete li { display:flex; gap:8px; align-items:flex-start; font-size:15px; line-height:1.35; } .dostanete li svg { flex:0 0 18px; width:18px; height:18px; margin-top:1px; fill:none; stroke:#16a34a; stroke-width:3; stroke-linecap:round; stroke-linejoin:round; }
 </style>
 </head>
 <body>
@@ -271,6 +270,12 @@ function vyberDruhu(o) {
   return `<div class="druhy" data-o="${o}" role="radiogroup" aria-label="${NAZEV[o]}: kotouč, nebo buben"${S.co && S.co.includes(o) && !S.osy[o] ? '' : ' hidden'}><p>Co je vidět za ${o === 'p' ? 'předním' : 'zadním'} kolem?</p><div>${DRUHY.map(([d, n]) => `<button role="radio" aria-checked="${S.osy[o]?.druh === d}" data-v="${o}:${d}">${obrBrzd(foto(o, d))}<b>${n}</b></button>`).join('')}</div></div>`;
 }
 
+// co se při výměně dělá (výčet schválil majitel 29. 12. 2026) – jen to, co servis opravdu pokaždé udělá
+const UKONY = {
+  K: ['2 nové brzdové kotouče', 'Sada nových brzdových destiček', 'Kontrola třmenů', 'Vyčištění a namazání pohyblivých částí', 'Kontrola prachovek', 'Očištění nábojů od rzi'],
+  B: ['Nové brzdové čelisti', 'Nové brzdové válečky', 'Nové pružiny', 'Vyčištění bubnů a kontrola opotřebení', 'Namazání dosedacích ploch čelistí', 'Odvzdušnění brzd'],
+  vzdy: ['Kontrola brzdových hadiček a trubek', 'Kontrola stavu brzdové kapaliny', 'Dotažení kol momentovým klíčem', 'Zkušební jízda a kontrola brzd', 'Ekologická likvidace starých dílů', 'Práce v ceně'],
+};
 const znackyDilu = () => LOGA_PORADI.filter(x => osyVyber().some(o => udaj(o)?.zn?.includes(x)));
 
 const OKNA = {
@@ -289,12 +294,12 @@ const OKNA = {
   },
   // co zákazník dostane, ještě než uvidí cenu (přání majitele 29. 12. 2026)
   obsah: () => {
-    const osy = osyVyber(), zn = znackyDilu();
-    return hlavicka('Co vám vyměníme') + osy.map(o => {
-      const d = S.osy[o].druh, l = d === 'B' ? ['Nové čelisti', 'Nové válečky a pružiny'] : ['2 nové kotouče', 'Nové destičky'];
-      l.push('Včetně práce'); if (o === 'z' && ptamPark() && S.osy.park === 'E') l.push('Odjištění elektrické brzdy diagnostikou');
-      return `<section class="dostanete">${obrBrzd(fotoDilu(o, d))}<div><h3>${NAZEV[o]}</h3><ul>${l.map(x => `<li>${FAJFKA}${x}</li>`).join('')}</ul>${d === 'B' ? '<p class="drobne">Bubny zůstávají původní.</p>' : ''}</div></section>`;
-    }).join('') +
+    const osy = osyVyber(), zn = znackyDilu(), seznam = l => `<ul>${l.map(x => `<li>${FAJFKA}${x}</li>`).join('')}</ul>`;
+    return hlavicka('Co vám vyměníme a uděláme') + osy.map(o => {
+      const d = S.osy[o].druh, l = [...UKONY[d]];
+      if (o === 'z') l.push(d === 'K' && ptamPark() && S.osy.park === 'E' ? 'Odjištění a nastavení elektrické brzdy diagnostikou' : d === 'B' || S.osy.park === 'R' ? 'Nastavení ruční brzdy' : 'Nastavení parkovací brzdy');
+      return `<section class="dostanete"><div class="hl">${obrBrzd(fotoDilu(o, d))}<h3>${NAZEV[o]}</h3></div>${seznam(l)}</section>`;
+    }).join('') + `<section class="dostanete"><h3>${osy.length > 1 ? 'A k tomu' : 'K výměně navíc'}</h3>${seznam(UKONY.vzdy)}</section>` +
       (zn.length ? `<h3>${zn.length > 9 ? 'Díly od značek jako' : zn.length > 1 ? 'Díly od značek' : 'Díly od značky'}</h3>${loga(zn.slice(0, 9))}${zn.length > 1 ? '<p class="drobne">Značku zvolíme podle velikosti brzd na vašem autě, cena se tím nemění.</p>' : ''}` : '') +
       kroky('Ukázat cenu →');
   },
