@@ -121,7 +121,7 @@ const S = { data: null, vuz: null, barva: 'modra', rok: null, kombi: false, vin:
 const nacteno = {};
 
 async function nactiZnacku(slug) {
-  nacteno[slug] = nacteno[slug] || fetch('data/' + slug + '.json?v=20261229c').then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).catch(e => { delete nacteno[slug]; throw e; });
+  nacteno[slug] = nacteno[slug] || fetch('data/' + slug + '.json?v=20261229d').then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).catch(e => { delete nacteno[slug]; throw e; });
   return nacteno[slug];
 }
 // FABIA I Combi -> Fabia I Combi; kódy karoserií v závorce zákazníka nezajímají
@@ -229,7 +229,7 @@ function poznamka({ d, jine, s }) {
 
 // Průhledná auta: místa pro klepnutí v % obrázku [vlevo, nahoře, šířka, výška]
 let RENTGEN = {}; // místa brzd v obrázku (rentgen/mista.json): r = poměr stran, p/z = klepací plochy v %; bez záznamu se průhledné auto neukáže
-fetch('rentgen/mista.json?v=7').then(o => o.ok ? o.json() : {}).then(m => { RENTGEN = m; }).catch(() => {});
+fetch('rentgen/mista.json?v=8').then(o => o.ok ? o.json() : {}).then(m => { RENTGEN = m; }).catch(() => {});
 function rentgen(v, umi, zadniDruh) {
   let k = klicObrazku(v); if (RENTGEN[k + '--bubny'] && (zadniDruh === 'B' || (v.z.length && v.z.every(x => x.s === 'B')))) k += '--bubny'; const r = RENTGEN[k]; if (!r) return '';
   const o = ['p', 'z'].filter(umi), je = x => S.co && S.co.includes(x) ? ' je' : '';
