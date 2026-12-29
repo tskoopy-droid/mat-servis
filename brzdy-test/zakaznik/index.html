@@ -229,11 +229,11 @@ function poznamka({ d, jine, s }) {
 
 // Průhledná auta: místa pro klepnutí v % obrázku [vlevo, nahoře, šířka, výška]
 let RENTGEN = {}; // místa brzd v obrázku (rentgen/mista.json): r = poměr stran, p/z = klepací plochy v %; bez záznamu se průhledné auto neukáže
-fetch('rentgen/mista.json?v=6').then(o => o.ok ? o.json() : {}).then(m => { RENTGEN = m; }).catch(() => {});
+fetch('rentgen/mista.json?v=7').then(o => o.ok ? o.json() : {}).then(m => { RENTGEN = m; }).catch(() => {});
 function rentgen(v, umi, zadniDruh) {
   let k = klicObrazku(v); if (RENTGEN[k + '--bubny'] && (zadniDruh === 'B' || (v.z.length && v.z.every(x => x.s === 'B')))) k += '--bubny'; const r = RENTGEN[k]; if (!r) return '';
   const o = ['p', 'z'].filter(umi), je = x => S.co && S.co.includes(x) ? ' je' : '';
-  return `<div class="rentgen" style="aspect-ratio:${r.r}"><img class="plne" src="${esc(cestaObrazku(v))}" alt=""><img class="pruhledne" src="rentgen/${k}.webp?v=4" alt="Průhledné auto s viditelnými brzdami" onerror="this.parentNode.remove()">${o.map(x => `<img class="vrstva${je(x)}" data-n="${x}" src="rentgen/${k}--${x}.webp?v=4" alt="">`).join('')}${o.map(x => `<button class="${je(x).trim()}" data-v="${x}" data-n="${x}" tabindex="-1" aria-hidden="true" style="left:${r[x][0]}%;top:${r[x][1]}%;width:${r[x][2]}%;height:${r[x][3]}%"></button>`).join('')}</div>`;
+  return `<div class="rentgen" style="aspect-ratio:${r.r}"><img class="plne" src="${esc(cestaObrazku(v))}" alt=""><img class="pruhledne" src="rentgen/${k}.webp?v=5" alt="Průhledné auto s viditelnými brzdami" onerror="this.parentNode.remove()">${o.map(x => `<img class="vrstva${je(x)}" data-n="${x}" src="rentgen/${k}--${x}.webp?v=5" alt="">`).join('')}${o.map(x => `<button class="${je(x).trim()}" data-v="${x}" data-n="${x}" tabindex="-1" aria-hidden="true" style="left:${r[x][0]}%;top:${r[x][1]}%;width:${r[x][2]}%;height:${r[x][3]}%"></button>`).join('')}</div>`;
 }
 
 // kotouče i bubny možné: výběr se rozbalí pod zaškrtnutou nápravou
