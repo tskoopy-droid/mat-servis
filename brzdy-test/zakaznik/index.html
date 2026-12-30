@@ -279,7 +279,7 @@ const UKONY = {
 };
 // nové díly s počty na nápravu, každý se svým obrázkem
 const DILY = {
-  K: o => [['2 nové brzdové kotouče', o === 'p' ? 'kotouce-predni' : 'kotouce-zadni'], ['4 nové brzdové destičky', 'desticky']],
+  K: o => [['2 nové brzdové kotouče', o === 'p' ? 'kotouce-predni' : 'kotouce-zadni'], ['4 nové brzdové destičky', o === 'p' ? 'desticky-predni' : 'desticky-zadni']],
   B: () => [['4 nové brzdové čelisti', 'celisti'], ['2 nové brzdové válečky', 'valecky'], ['Sada nových pružin', 'pruziny']],
 };
 // loga jsou vždy 3×3 (přání majitele): značky k tomuhle autu, zbytek doplní ostatní, se kterými servis pracuje
