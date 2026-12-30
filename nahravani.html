@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Nahrávání zvuku – M&amp;T Servis</title>
+<meta name="robots" content="noindex, nofollow">
+<link rel="icon" type="image/x-icon" href="favicon.ico">
+<link rel="apple-touch-icon" href="favicon-192.png">
+<meta name="theme-color" content="#2563eb">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  /* Výběr ze styl.css (barvy, karty, tlačítka, pole) – ten na ostrém webu není */
+  :root { --blue:#2563eb; --blue-dark:#1d4ed8; --blue-light:#eff6ff; --blue-mid:#bfdbfe; --navy:#17496e; --green:#15803d;
+    --red:#dc2626; --red-light:#fef2f2; --text:#1e293b; --text-2:#475569; --text-muted:#5b6b82; --text-napoveda:#8a97aa;
+    --border:#e2e8f0; --border-pole:#cbd5e1; --bg:#f1f5f9; --white:#fff;
+    --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s5:24px; --s6:32px; --r-md:12px; --r-lg:16px;
+    --stin:0 1px 3px rgba(15,23,42,.06), 0 1px 2px rgba(15,23,42,.04);
+    --fs-1:12px; --fs-2:14px; --fs-3:16px; --fs-4:18px; --fs-6:24px; --dotyk:44px; --tl-vyska:48px;
+    --font:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif; }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { background:var(--bg); color:var(--text); font-family:var(--font); font-size:var(--fs-3); line-height:1.5;
+    min-height:100vh; -webkit-text-size-adjust:100%; }
+  :focus-visible { outline:2px solid var(--blue); outline-offset:2px; }
+  .container { max-width:520px; margin:0 auto; padding:var(--s5) var(--s4) var(--s6); }
+  .hero { text-align:center; margin-bottom:var(--s5); padding-top:var(--s2); }
+  .hero h1 { font-size:var(--fs-6); font-weight:800; line-height:1.2; letter-spacing:-.02em; }
+  .hero h1::after { content:''; display:block; width:44px; height:4px; border-radius:2px; margin:var(--s3) auto 0;
+    background:linear-gradient(90deg,var(--blue),var(--navy)); }
+  .hero p { margin:var(--s3) auto 0; color:var(--text-2); text-wrap:balance; }
+  .karta { background:var(--white); border:1px solid var(--border); border-radius:var(--r-lg); padding:20px;
+    margin-bottom:var(--s4); box-shadow:var(--stin); }
+  .karta h2 { font-size:var(--fs-4); font-weight:700; line-height:1.25; margin-bottom:var(--s3); }
+  .tlacitko, .tlacitko-vedlejsi { display:inline-flex; align-items:center; justify-content:center; min-height:var(--tl-vyska);
+    padding:var(--s3) 20px; border:1px solid transparent; border-radius:var(--r-md); background:var(--blue); color:#fff;
+    font:700 var(--fs-3)/1.2 var(--font); cursor:pointer; }
+  .tlacitko:disabled { background:#94a3b8; }
+  .tlacitko-vedlejsi { background:var(--blue-light); border-color:var(--blue-mid); color:var(--blue-dark); }
+  .field { margin-bottom:var(--s4); }
+  .field label, .popisek { display:block; margin-bottom:6px; font-size:var(--fs-1); font-weight:700; letter-spacing:.04em;
+    text-transform:uppercase; color:var(--text-muted); }
+  .field input { width:100%; min-height:var(--tl-vyska); padding:var(--s3) 14px; border:1px solid var(--border-pole);
+    border-radius:var(--r-md); background:#fff; color:var(--text); font:500 var(--fs-3)/1.4 var(--font); }
+  .field input::placeholder { color:var(--text-napoveda); font-weight:400; }
+
+  .slozka { display:flex; width:100%; min-height:var(--tl-vyska); align-items:center; justify-content:space-between; gap:var(--s3);
+    padding:var(--s2) 14px; border:1px solid var(--border-pole); border-radius:var(--r-md); background:#fff; color:var(--text);
+    font:500 var(--fs-3)/1.4 var(--font); text-align:left; cursor:pointer; overflow-wrap:anywhere; }
+  .slozka span:last-child { flex-shrink:0; color:var(--blue-dark); font-weight:600; font-size:var(--fs-2); }
+  .slozka:disabled { opacity:.6; cursor:default; }
+  dialog { width:calc(100% - 32px); max-width:488px; max-height:85vh; margin:auto; padding:20px; border:0; border-radius:var(--r-lg);
+    color:var(--text); overflow:auto; }
+  dialog::backdrop { background:rgba(15,23,42,.5); }
+  dialog h2 { font-size:var(--fs-4); overflow-wrap:anywhere; }
+  .vypis { margin:var(--s3) 0; max-height:40vh; overflow:auto; border:1px solid var(--border); border-radius:var(--r-md); }
+  .vypis button { display:block; width:100%; min-height:var(--dotyk); padding:10px 14px; border:0; border-bottom:1px solid var(--border);
+    background:none; color:var(--text); font:500 var(--fs-3)/1.4 var(--font); text-align:left; cursor:pointer; overflow-wrap:anywhere; }
+  .vypis button:last-child { border-bottom:0; }
+  .vypis p { padding:var(--s3) 14px; color:var(--text-2); font-size:var(--fs-2); }
+  .radek { display:grid; gap:var(--s2); }
+  [hidden] { display:none !important; }
+  .cely { width:100%; }
+  .nahravac { text-align:center; }
+  .nahravac .field { text-align:left; }
+  .cas { font-size:48px; font-weight:800; line-height:1.1; letter-spacing:-.02em; font-variant-numeric:tabular-nums; }
+  .stav { min-height:24px; margin:var(--s1) 0 var(--s3); font-size:var(--fs-2); color:var(--text-2); }
+  .hlasitost { height:8px; margin-bottom:var(--s5); border-radius:4px; background:var(--border); overflow:hidden; }
+  .hlasitost i { display:block; height:100%; background:var(--green); transform:scaleX(0); transform-origin:left; }
+  .mik { width:96px; height:96px; border:0; border-radius:50%; background:var(--red); color:#fff; cursor:pointer;
+    display:inline-flex; align-items:center; justify-content:center; box-shadow:var(--stin); }
+  .mik svg { width:40px; height:40px; fill:currentColor; }
+  .mik:disabled { opacity:.5; cursor:wait; }
+  .mik .ctverec, .bezi .mik .mikrofon { display:none; }
+  .bezi .mik .ctverec { display:block; }
+  #pauza { margin-top:var(--s4); min-width:160px; }
+  .chyba { margin-bottom:var(--s4); padding:var(--s3) var(--s4); border-radius:var(--r-md); background:var(--red-light);
+    color:var(--red); font-size:var(--fs-2); }
+  .polozka { padding:var(--s3) 0; border-top:1px solid var(--border); }
+  .polozka:first-of-type { border-top:0; padding-top:0; }
+  .polozka b { display:block; overflow-wrap:anywhere; }
+  .polozka p { font-size:var(--fs-2); color:var(--text-2); }
+  .polozka p.ok { color:var(--green); }
+  .polozka p.zle { color:var(--red); }
+  .akce { display:flex; flex-wrap:wrap; gap:0 var(--s4); }
+  .akce a, .akce button { min-height:var(--dotyk); display:inline-flex; align-items:center; border:0; background:none; padding:0;
+    color:var(--blue-dark); font:600 var(--fs-2) var(--font); text-decoration:none; cursor:pointer; }
+  .akce .smazat { color:var(--red); }
+</style>
+</head>
+<body>
+<main class="container">
+  <div class="hero">
+    <h1>Nahrávání zvuku</h1>
+    <p>Po zastavení se nahrávka sama uloží na Google Disk.</p>
+  </div>
+
+  <div class="chyba" id="chyba" role="alert" hidden></div>
+
+  <form class="karta" id="prihlaseni" hidden>
+    <h2>Přihlášení</h2>
+    <input type="text" name="username" value="admin" autocomplete="username" hidden>
+    <div class="field">
+      <label for="heslo">Heslo do adminu</label>
+      <input type="password" id="heslo" autocomplete="current-password" required>
+    </div>
+    <button class="tlacitko cely" id="prihlasit">Přihlásit se</button>
+  </form>
+
+  <section class="karta nahravac" id="nahravac">
+    <div class="field">
+      <label for="nazev">Název (nemusí být)</label>
+      <input type="text" id="nazev" maxlength="80" placeholder="např. klepání Fabia" autocomplete="off">
+    </div>
+    <div class="field">
+      <span class="popisek" id="slozka-popisek">Uložit do složky</span>
+      <button class="slozka" id="slozka" type="button" aria-labelledby="slozka-popisek slozka-nazev"><span id="slozka-nazev"></span><span>Změnit</span></button>
+    </div>
+    <div class="cas" id="cas">0:00</div>
+    <div class="stav" id="stav" role="status">Ťukni na mikrofon a mluv</div>
+    <div class="hlasitost" aria-hidden="true"><i id="uroven"></i></div>
+    <button class="mik" id="mik" type="button" aria-label="Nahrávat">
+      <svg class="mikrofon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15a4 4 0 0 0 4-4V6a4 4 0 0 0-8 0v5a4 4 0 0 0 4 4zm7-4a1 1 0 0 0-2 0 5 5 0 0 1-10 0 1 1 0 0 0-2 0 7 7 0 0 0 6 6.9V21a1 1 0 0 0 2 0v-3.1A7 7 0 0 0 19 11z"/></svg>
+      <svg class="ctverec" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2"/></svg>
+    </button>
+    <div><button class="tlacitko-vedlejsi" id="pauza" type="button" hidden>Pauza</button></div>
+  </section>
+
+  <section class="karta" id="seznam-karta" hidden>
+    <h2>Nahrávky</h2>
+    <div id="seznam"></div>
+  </section>
+</main>
+
+<dialog id="vyber" aria-labelledby="vyber-nazev">
+  <span class="popisek">Složka na Disku</span>
+  <h2 id="vyber-nazev"></h2>
+  <div class="vypis" id="vypis"></div>
+  <div class="chyba" id="vyber-chyba" role="alert" hidden></div>
+  <div class="radek">
+    <button class="tlacitko" id="vyber-ok" type="button">Ukládat sem</button>
+    <button class="tlacitko-vedlejsi" id="vyber-nova" type="button">Založit tu novou složku</button>
+    <button class="tlacitko-vedlejsi" id="vyber-zavrit" type="button">Zavřít</button>
+  </div>
+</dialog>
+
+<script>
+(function () {
+  'use strict';
+  const GAS_URL = 'https://script.google.com/macros/s/AKfycbzytqpchcUuufLG6G56OhK6NtBMWwudBH4aZMDVFK8PRXt7x4dOeWFxqwP1Ab4E67c0rw/exec';
+  const KUS = 2 * 1024 * 1024;   // musí být násobek 256 kB (podmínka Google Disku)
+  const $ = id => document.getElementById(id);
+
+  // ── Úložiště v prohlížeči: nahrávka tu zůstane, dokud ji Disk nepotvrdí ──
+  let dbSlib = null;
+  function db() {
+    if (!dbSlib) dbSlib = new Promise((ok, zle) => {
+      const r = indexedDB.open('mt_nahravky', 1);
+      r.onupgradeneeded = () => {
+        r.result.createObjectStore('nahravky', { keyPath: 'id' });
+        r.result.createObjectStore('kusy', { keyPath: ['id', 'poradi'] });
+      };
+      r.onsuccess = () => ok(r.result);
+      r.onerror = () => zle(r.error);
+    });
+    return dbSlib;
+  }
+  async function sDb(rezim, prace) {
+    const d = await db();
+    return new Promise((ok, zle) => {
+      const t = d.transaction(['nahravky', 'kusy'], rezim);
+      const r = prace(t.objectStore('nahravky'), t.objectStore('kusy'));
+      t.oncomplete = () => ok(r && r.result);
+      t.onerror = t.onabort = () => zle(t.error);
+    });
+  }
+  const rozsah = id => IDBKeyRange.bound([id, 0], [id, Infinity]);
+  const ulozZaznam = z => sDb('readwrite', n => n.put(z));
+  const smazZaznam = id => sDb('readwrite', (n, k) => { n.delete(id); k.delete(rozsah(id)); });
+  const vsechny = () => sDb('readonly', n => n.getAll());
+  async function zvuk(z) {
+    const kusy = await sDb('readonly', (n, k) => k.getAll(rozsah(z.id)));
+    return new Blob(kusy.map(k => k.data), { type: z.mime });
+  }
+
+  // ── Drobnosti ──
+  function chyba(text) { $('chyba').textContent = text || ''; $('chyba').hidden = !text; }
+  const dve = n => String(n).padStart(2, '0');
+  function delka(ms) {
+    const s = Math.floor(ms / 1000), h = Math.floor(s / 3600);
+    return (h ? h + ':' + dve(Math.floor(s / 60) % 60) : Math.floor(s / 60)) + ':' + dve(s % 60);
+  }
+  function jmenoSouboru(z) {
+    const d = new Date(z.vytvoreno);
+    const pripona = /mp4/.test(z.mime) ? 'm4a' : /ogg/.test(z.mime) ? 'ogg' : 'webm';
+    return d.getFullYear() + '-' + dve(d.getMonth() + 1) + '-' + dve(d.getDate()) + ' ' + dve(d.getHours()) + '-' + dve(d.getMinutes())
+      + '-' + dve(d.getSeconds()) + ' ' + (z.nazev || 'nahrávka') + '.' + pripona;
+  }
+  function noveId() {
+    return Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
+  }
+
+  // ── Přihlášení (stejné heslo i token jako admin) ──
+  const token = () => sessionStorage.getItem('admin_token') || '';
+  function ukazPrihlaseni() { $('prihlaseni').hidden = !!token(); }
+  async function gas(telo) {
+    const r = await fetch(GAS_URL, { method: 'POST', redirect: 'follow', body: JSON.stringify(telo) });
+    return r.json();
+  }
+  $('prihlaseni').addEventListener('submit', async e => {
+    e.preventDefault();
+    chyba(''); $('prihlasit').disabled = true;
+    try {
+      const r = await gas({ akce: 'admin_login', heslo: $('heslo').value });
+      if (r.ok && r.token) {
+        sessionStorage.setItem('admin_token', r.token);
+        $('heslo').value = '';
+        ukazPrihlaseni();
+        odesliVse();
+      } else chyba(r.error === 'bad_password' ? 'Špatné heslo.' : r.message || 'Přihlášení se nepovedlo.');
+    } catch (x) { chyba('Nejde se připojit. Zkontroluj internet.'); }
+    $('prihlasit').disabled = false;
+  });
+
+  // ── Složka na Disku (pamatuje si ji prohlížeč) ──
+  let slozka = { id: '1vzYO3CefDdJLXP0zcY_fSm6OMESU3KPp', nazev: 'MT Servis - reklama na vymenu oleje' };
+  try { const s = JSON.parse(localStorage.getItem('mt_nahravky_slozka')); if (s && s.id && s.nazev) slozka = s; } catch (x) {}
+  const ukazSlozku = () => { $('slozka-nazev').textContent = slozka.nazev; };
+  ukazSlozku();
+  let otevrena = null, dotaz = 0;
+
+  function vyberChyba(text) { $('vyber-chyba').textContent = text || ''; $('vyber-chyba').hidden = !text; }
+  function vyberSlozku(s) {
+    slozka = { id: s.id, nazev: s.nazev };
+    try { localStorage.setItem('mt_nahravky_slozka', JSON.stringify(slozka)); } catch (x) {}
+    ukazSlozku();
+    $('vyber').close();
+  }
+  function bezPrihlaseni(r) {
+    if (r.error !== 'bad_token') return false;
+    sessionStorage.removeItem('admin_token');
+    $('vyber').close(); ukazPrihlaseni(); chyba('Přihlas se znovu.');
+    return true;
+  }
+  async function otevriSlozku(id) {
+    const muj = ++dotaz;
+    otevrena = null;
+    vyberChyba(''); $('vyber-ok').disabled = $('vyber-nova').disabled = true;
+    $('vypis').replaceChildren(prvek('p', 'Načítám…'));
+    let r;
+    try { r = await gas({ akce: 'nahravka_slozky', token: token(), slozka: id }); }
+    catch (x) { r = { message: 'Nejde se připojit. Zkontroluj internet.' }; }
+    if (muj !== dotaz || bezPrihlaseni(r)) return;
+    if (!r.ok) {
+      vyberChyba(r.message || 'Složky se nepovedlo načíst.');
+      $('vypis').replaceChildren(tlacitko('Otevřít Můj disk', () => otevriSlozku('root')));
+      return;
+    }
+    otevrena = r;
+    $('vyber-nazev').textContent = r.nazev;
+    const radky = r.slozky.map(s => tlacitko('📁 ' + s.nazev, () => otevriSlozku(s.id)));
+    if (r.nad) radky.unshift(tlacitko('← O úroveň výš', () => otevriSlozku(r.nad)));
+    if (!r.slozky.length) radky.push(prvek('p', 'Žádné další složky tu nejsou.'));
+    $('vypis').replaceChildren(...radky);
+    $('vypis').scrollTop = 0;
+    $('vyber-ok').disabled = $('vyber-nova').disabled = !r.lze;
+  }
+  $('slozka').addEventListener('click', () => {
+    if (!token()) { ukazPrihlaseni(); $('heslo').focus(); return chyba('Nejdřív se přihlas, pak půjde vybrat složka.'); }
+    chyba('');
+    $('vyber-nazev').textContent = slozka.nazev;
+    $('vyber').showModal();
+    otevriSlozku(slozka.id);
+  });
+  $('vyber-ok').addEventListener('click', () => { if (otevrena) vyberSlozku(otevrena); });
+  $('vyber-zavrit').addEventListener('click', () => $('vyber').close());
+  $('vyber').addEventListener('close', () => { dotaz++; });
+  $('vyber-nova').addEventListener('click', async () => {
+    const v = otevrena, nazev = v && (prompt('Název nové složky v „' + v.nazev + '“:') || '').trim();
+    if (!nazev) return;
+    vyberChyba(''); $('vyber-ok').disabled = $('vyber-nova').disabled = true;
+    let r;
+    try { r = await gas({ akce: 'nahravka_slozka_nova', token: token(), slozka: v.id, nazev }); }
+    catch (x) { r = { message: 'Nejde se připojit. Než to zkusíš znovu, podívej se, jestli už složka nevznikla.' }; }
+    if (bezPrihlaseni(r)) return;
+    if (r.ok) return vyberSlozku(r);
+    vyberChyba(r.message || 'Složku se nepovedlo založit.');
+    $('vyber-ok').disabled = $('vyber-nova').disabled = false;
+  });
+
+  // ── Nahrávání ──
+  let bezi = null;
+  const cas = () => bezi.ms + (bezi.od ? Date.now() - bezi.od : 0);
+
+  async function drzDisplej() {
+    try { if (bezi && navigator.wakeLock) bezi.displej = await navigator.wakeLock.request('screen'); } catch (x) {}
+  }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) drzDisplej(); });
+
+  async function start() {
+    chyba('');
+    if (!navigator.mediaDevices || !window.MediaRecorder) return chyba('Tenhle prohlížeč neumí nahrávat. Zkus Chrome.');
+    $('mik').disabled = true;
+    let proud;
+    try {
+      proud = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const mime = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/ogg;codecs=opus'].find(m => MediaRecorder.isTypeSupported(m));
+      const rec = new MediaRecorder(proud, Object.assign({ audioBitsPerSecond: 64000 }, mime ? { mimeType: mime } : {}));
+      const z = { id: noveId(), nazev: $('nazev').value.trim(), mime: (rec.mimeType || mime || 'audio/webm').split(';')[0],
+        vytvoreno: Date.now(), delka: 0, stav: 'nahrava', slozka };
+      await ulozZaznam(z);
+      const b = { rec, z, proud, ms: 0, od: Date.now(), poradi: 0, zapis: Promise.resolve(), selhalo: false };
+      // Zámek říká ostatním kartám, že tahle nahrávka ještě běží
+      if (navigator.locks) navigator.locks.request('mt_nahravka_' + z.id, () => new Promise(ok => { b.pustZamek = ok; }));
+      rec.ondataavailable = e => {
+        if (!e.data.size) return;
+        const poradi = b.poradi++;
+        b.zapis = b.zapis.then(async () => {
+          const data = await e.data.arrayBuffer();
+          await sDb('readwrite', (n, k) => k.put({ id: z.id, poradi, data }));
+        }).catch(() => {
+          if (b.selhalo) return;
+          b.selhalo = true;
+          if (rec.state !== 'inactive') rec.stop();
+        });
+      };
+      rec.onstop = () => konec(b);   // i když mikrofon vezme třeba příchozí hovor
+      rec.start(2000);
+      bezi = b;
+      drzDisplej();
+      merak(b);
+      $('nahravac').classList.add('bezi');
+      $('mik').setAttribute('aria-label', 'Zastavit a uložit');
+      $('slozka').disabled = true;
+      $('pauza').hidden = false; $('pauza').textContent = 'Pauza';
+      $('stav').textContent = 'Nahrávám…';
+    } catch (x) {
+      if (proud) proud.getTracks().forEach(t => t.stop());
+      chyba(x.name === 'NotAllowedError' ? 'Prohlížeč nemá povolený mikrofon. Povol ho v nastavení stránky (ikona vlevo od adresy).'
+        : x.name === 'NotFoundError' ? 'Nenašel jsem žádný mikrofon.' : 'Nahrávání se nepovedlo spustit: ' + x.message);
+    }
+    $('mik').disabled = false;
+  }
+
+  async function konec(b) {
+    b.ms = cas(); b.od = 0;
+    bezi = null;
+    $('mik').disabled = true;
+    b.proud.getTracks().forEach(t => t.stop());
+    if (b.zvukCtx) b.zvukCtx.close();
+    if (b.displej) b.displej.release().catch(() => {});
+    $('nahravac').classList.remove('bezi');
+    $('mik').setAttribute('aria-label', 'Nahrávat');
+    $('pauza').hidden = true;
+    $('slozka').disabled = false;
+    $('uroven').style.transform = '';
+    $('cas').textContent = '0:00';
+    $('stav').textContent = 'Ťukni na mikrofon a mluv';
+    $('nazev').value = '';
+    await b.zapis;
+    if (b.selhalo) chyba('V zařízení došlo místo, nahrávání se zastavilo. Uložená je jen část do té chvíle.');
+    b.z.delka = b.ms; b.z.stav = 'ceka';
+    try { await ulozZaznam(b.z); } catch (x) { chyba('Nahrávku se nepovedlo dokončit. Obnov stránku, zkusí se to znovu.'); }
+    if (b.pustZamek) b.pustZamek();
+    $('mik').disabled = false;
+    await vykresli();
+    odesliVse();
+  }
+
+  function merak(b) {
+    let data;
+    try {
+      b.zvukCtx = new (window.AudioContext || window.webkitAudioContext)();
+      b.zvukCtx.resume();
+      b.an = b.zvukCtx.createAnalyser();
+      b.zvukCtx.createMediaStreamSource(b.proud).connect(b.an);
+      data = new Uint8Array(b.an.fftSize);
+    } catch (x) { b.an = null; }
+    (function krok() {
+      if (bezi !== b) return;
+      $('cas').textContent = delka(cas());
+      if (b.an) {
+        b.an.getByteTimeDomainData(data);
+        const max = b.od ? data.reduce((m, v) => Math.max(m, Math.abs(v - 128)), 0) / 128 : 0;
+        $('uroven').style.transform = 'scaleX(' + Math.min(1, max * 1.5) + ')';
+      }
+      requestAnimationFrame(krok);
+    })();
+  }
+
+  $('mik').addEventListener('click', () => {
+    if (!bezi) start();
+    else if (bezi.rec.state !== 'inactive') bezi.rec.stop();
+  });
+  $('pauza').addEventListener('click', () => {
+    if (!bezi) return;
+    if (bezi.rec.state === 'recording') {
+      bezi.rec.pause(); bezi.ms = cas(); bezi.od = 0;
+      $('pauza').textContent = 'Pokračovat'; $('stav').textContent = 'Pozastaveno';
+    } else if (bezi.rec.state === 'paused') {
+      bezi.rec.resume(); bezi.od = Date.now();
+      $('pauza').textContent = 'Pauza'; $('stav').textContent = 'Nahrávám…';
+    }
+  });
+
+  // ── Odesílání na Disk ──
+  let odesilam = false, znovu = false;
+  const prubeh = {};    // id → text nebo chyba (jen pro zobrazení)
+  const hotove = [];    // uložené od otevření stránky
+
+  function base64(blob) {
+    return new Promise((ok, zle) => {
+      const f = new FileReader();
+      f.onload = () => ok(f.result.slice(f.result.indexOf(',') + 1));
+      f.onerror = () => zle(f.error);
+      f.readAsDataURL(blob);
+    });
+  }
+
+  async function odesli(z) {
+    const b = await zvuk(z);
+    if (!b.size) { await smazZaznam(z.id); return; }
+    const zaklad = { token: token(), id: z.id, velikost: b.size };
+    let r = null, od = 0, pokusy = 0;
+    for (;;) {
+      try {
+        r = r ? await gas(Object.assign({ akce: 'nahravka_kus', od, data: await base64(b.slice(od, od + KUS)) }, zaklad))
+              : await gas(Object.assign({ akce: 'nahravka_zacatek', nazev: jmenoSouboru(z), mime: z.mime, slozka: (z.slozka || slozka).id }, zaklad));
+        if (['bad_token', 'udaje', 'slozka'].includes(r.error)) throw Object.assign(new Error(r.message || ''), { kod: r.error });
+        if (!r.ok) throw new Error(r.message || 'Disk přerušil nahrávání.');
+        if (!r.hotovo && r.od > od) pokusy = 0;
+      } catch (x) {
+        if (x.kod || ++pokusy > 3) throw x;
+        await new Promise(ok => setTimeout(ok, 2000 * pokusy));
+        r = null;       // znovu od začátku: server řekne, kolik už Disk má
+        continue;
+      }
+      if (r.hotovo) break;
+      od = r.od;
+      prubeh[z.id] = { text: 'Ukládám na Disk… ' + Math.round(od / b.size * 100) + ' %' };
+      vykresli();
+    }
+    hotove.unshift({ nazev: jmenoSouboru(z), delka: z.delka, odkaz: r.odkaz, slozka: (z.slozka || slozka).nazev });
+    await smazZaznam(z.id);
+  }
+
+  async function odesliVse() {
+    if (!token()) return ukazPrihlaseni();
+    if (odesilam) { znovu = true; return; }
+    odesilam = true;
+    const prace = async zamek => {
+      if (zamek === null) return;   // odesílá jiná karta
+      do {
+        znovu = false;
+        for (const z of (await vsechny()).filter(z => z.stav === 'ceka')) {
+          prubeh[z.id] = { text: 'Ukládám na Disk…' };
+          await vykresli();
+          try { await odesli(z); delete prubeh[z.id]; }
+          catch (x) {
+            if (x.kod === 'bad_token') {
+              sessionStorage.removeItem('admin_token');
+              delete prubeh[z.id];
+              ukazPrihlaseni();
+              return;
+            }
+            // Příště to zkusí do složky, která bude právě vybraná
+            if (x.kod === 'slozka') { z.slozka = null; await ulozZaznam(z); }
+            prubeh[z.id] = { zle: true, text: 'Neuloženo na Disk: ' + (x instanceof TypeError ? 'nejde internet.' : x.message) };
+          }
+        }
+      } while (znovu);
+    };
+    try {
+      if (navigator.locks) await navigator.locks.request('mt_odesilani', { ifAvailable: true }, prace);
+      else await prace();
+    } catch (x) { chyba('Odesílání se zastavilo: ' + x.message); }
+    odesilam = false;
+    await vykresli();
+  }
+  window.addEventListener('online', odesliVse);
+
+  // ── Seznam ──
+  function prvek(tag, text, trida) {
+    const e = document.createElement(tag);
+    if (text) e.textContent = text;
+    if (trida) e.className = trida;
+    return e;
+  }
+  function tlacitko(text, akce, trida) {
+    const t = prvek('button', text, trida);
+    t.type = 'button'; t.addEventListener('click', akce);
+    return t;
+  }
+  async function stahni(z) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(await zvuk(z));
+    a.download = jmenoSouboru(z);
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  }
+  async function vykresli() {
+    const cekaji = (await vsechny()).filter(z => z.stav === 'ceka').sort((a, b) => b.vytvoreno - a.vytvoreno);
+    const radky = [];
+    for (const z of cekaji) {
+      const p = prubeh[z.id], r = prvek('div', '', 'polozka'), akce = prvek('div', '', 'akce');
+      r.append(prvek('b', jmenoSouboru(z)));
+      r.append(prvek('p', (z.delka ? delka(z.delka) + ' · ' : '') + (p ? p.text : 'Čeká na uložení na Disk'), p && p.zle ? 'zle' : ''));
+      if (!p || p.zle) {
+        akce.append(tlacitko('Uložit znovu', odesliVse), tlacitko('Stáhnout', () => stahni(z)),
+          tlacitko('Smazat', async () => {
+            if (odesilam || !confirm('Smazat nahrávku? Na Disku ještě není.')) return;
+            await smazZaznam(z.id); vykresli();
+          }, 'smazat'));
+        r.append(akce);
+      }
+      radky.push(r);
+    }
+    for (const h of hotove) {
+      const r = prvek('div', '', 'polozka');
+      r.append(prvek('b', h.nazev), prvek('p', (h.delka ? delka(h.delka) + ' · ' : '') + 'Uloženo: ' + h.slozka, 'ok'));
+      if (/^https:\/\//.test(h.odkaz || '')) {
+        const akce = prvek('div', '', 'akce'), a = prvek('a', 'Otevřít na Disku');
+        a.href = h.odkaz; a.target = '_blank'; a.rel = 'noopener';
+        akce.append(a); r.append(akce);
+      }
+      radky.push(r);
+    }
+    $('seznam').replaceChildren(...radky);
+    $('seznam-karta').hidden = !radky.length;
+  }
+
+  window.addEventListener('beforeunload', e => { if (bezi || odesilam) { e.preventDefault(); e.returnValue = ''; } });
+
+  // ── Start stránky: dokončit nahrávky, které přerušilo zavření nebo pád ──
+  (async function () {
+    ukazPrihlaseni();
+    try {
+      for (const z of (await vsechny()).filter(z => z.stav === 'nahrava')) {
+        const obnov = async zamek => { if (zamek !== null) { z.stav = 'ceka'; await ulozZaznam(z); } };
+        if (navigator.locks) await navigator.locks.request('mt_nahravka_' + z.id, { ifAvailable: true }, obnov);
+        else await obnov();
+      }
+      await vykresli();
+      if (token()) odesliVse();
+    } catch (x) {
+      $('mik').disabled = true;
+      chyba('Prohlížeč nedovolí ukládat data (anonymní okno?). Otevři stránku v běžném okně.');
+    }
+  })();
+})();
+</script>
+</body>
+</html>
