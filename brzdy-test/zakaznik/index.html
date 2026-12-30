@@ -88,6 +88,13 @@
   @keyframes pulz { 50% { box-shadow:0 0 0 11px rgba(37,99,235,0); } }
   [hidden] { display:none !important; }
   @media (prefers-reduced-motion:reduce) { *, *::before, *::after { animation:none !important; transition:none !important; } .rentgen .plne { display:none; } }
+#start .pod, #start .drobne { text-align:center; } .dostanete { padding:14px 16px; margin:12px 0; border:2px solid #dbe5f0; border-radius:14px; }
+.dily { display:grid; grid-template-columns:repeat(auto-fit,minmax(76px,1fr)); gap:10px; } .dily figure { margin:0; text-align:center; } .dily img { width:100%; max-width:170px; height:auto; display:block; margin:0 auto 4px; } .dily figcaption { font-size:14px; font-weight:700; line-height:1.25; }
+.dostanete h3 { margin:0 0 10px; font-size:17px; }
+.dostanete ul { list-style:none; margin:0; padding:0; display:grid; gap:8px; }
+.dostanete li { display:flex; gap:8px; align-items:flex-start; font-size:15px; line-height:1.35; } .dostanete li svg { flex:0 0 18px; width:18px; height:18px; margin-top:1px; fill:none; stroke:#16a34a; stroke-width:3; stroke-linecap:round; stroke-linejoin:round; }
+.volba.mala { min-height:54px; margin-bottom:8px; } .volba.jen { min-height:60px; margin-top:4px; border-style:dashed; }
+#jine { width:100%; min-height:76px; margin:4px 0 2px; padding:12px 14px; border:2px solid var(--border-pole); border-radius:14px; background:#fff; font:400 16px/1.4 var(--font); color:var(--text); resize:vertical; outline:none; } #jine:focus { border-color:var(--blue); }
 </style>
 </head>
 <body>
@@ -96,11 +103,12 @@
 <h1 class="titulek">Výměna brzd</h1>
 <main class="container">
   <section class="okno" id="start">
-    <h2 tabindex="-1">Zadejte VIN kód vozidla</h2>
-    <p class="pod">VIN najdete v technickém průkazu nebo za předním sklem u volantu. Můžete ho vyfotit, nebo napsat.</p>
+    <h2 tabindex="-1">Kolik stojí brzdy na vaše auto?</h2>
+    <p class="pod">Zadejte VIN a za minutu znáte cenu za díly i práci.</p>
     <label class="tl foto"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
       <span id="fotoText">Vyfotit VIN</span><input type="file" accept="image/*" id="foto" aria-label="Vyfotit VIN nebo vybrat fotku"></label>
-    <form id="vinForm"><input id="vin" placeholder="např. VSSZZZ1MZ2R033594" maxlength="24" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="VIN auta"><button class="tl" id="vinBtn">Načíst →</button></form>
+    <form id="vinForm"><input id="vin" placeholder="např. VSSZZZ1MZ2R033594" maxlength="24" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="VIN auta"><button class="tl" id="vinBtn">Zjistit cenu →</button></form>
+    <p class="drobne">VIN najdete v technickém průkazu nebo za předním sklem u volantu. Můžete ho vyfotit, nebo napsat.</p>
     <div class="hlaska" id="hlaska" role="status"></div>
   </section>
   <section class="okno" id="okno" hidden></section>
@@ -117,11 +125,11 @@ const AUTA = 'https://mat-servis.cz/auta/';   // na ostrém webu stačí 'auta/'
 const ZNACKY = [['skoda', 'Škoda'], ['volkswagen', 'Volkswagen'], ['seat', 'Seat']];
 const BARVY = { modra: '#2563eb', seda: '#9aa3ad', cerna: '#1f2328', bila: '#ffffff', cervena: '#c81e2b', zelena: '#2f7a45', hneda: '#7a5236', zluta: '#f1c21b', oranzova: '#ec7a1c', fialova: '#6d3fa0' };
 const FAJFKA = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
-const S = { data: null, vuz: null, barva: 'modra', rok: null, kombi: false, vin: '', osy: {}, co: null, kandidati: [], reg: null };
+const S = { data: null, vuz: null, barva: 'modra', rok: null, kombi: false, vin: '', osy: {}, co: null, kandidati: [], reg: null, jen: false, zav: new Set(), jine: '', kap: false };
 const nacteno = {};
 
 async function nactiZnacku(slug) {
-  nacteno[slug] = nacteno[slug] || fetch('data/' + slug + '.json?v=20261229c').then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).catch(e => { delete nacteno[slug]; throw e; });
+  nacteno[slug] = nacteno[slug] || fetch('data/' + slug + '.json?v=20261229d').then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).catch(e => { delete nacteno[slug]; throw e; });
   return nacteno[slug];
 }
 // FABIA I Combi -> Fabia I Combi; kódy karoserií v závorce zákazníka nezajímají
@@ -191,15 +199,15 @@ window.onpopstate = e => {
 function ukaz(zpatky) {
   const krok = cesta[cesta.length - 1], [typ, o] = krok.split('-'), start = krok === 'start', box = start ? $('start') : $('okno');
   $('start').hidden = !start; $('okno').hidden = start;
-  const kolik = { start: 6, kandidati: 25, potvrd: 35, co: 60, servis: 100, cena: 100 }[typ];
+  const kolik = { start: 6, kandidati: 25, potvrd: 35, co: 50, zavady: 68, obsah: 84, prohlidka: 100, servis: 100, cena: 100 }[typ];
   $('plneni').style.width = kolik + '%'; $('postup').setAttribute('aria-valuenow', kolik);
   if (!start) box.innerHTML = OKNA[typ](o);
   box.classList.toggle('zpatky', zpatky); box.style.animation = 'none'; box.offsetWidth; box.style.animation = '';
   window.scrollTo(0, 0); box.querySelector('h2').focus({ preventScroll: true });
 }
 const hlavicka = (h, p) => `<h2 tabindex="-1">${h}</h2>${p ? `<p class="pod">${p}</p>` : ''}`;
-const volba = (hodnota, nazev, { pod = '', cena = '', obr = '', byla = false, ne = false, vic = false } = {}) =>
-  `<button class="volba${byla && !vic ? ' byla' : ''}" data-v="${esc(hodnota)}"${vic ? ` role="checkbox" aria-checked="${byla}"` : byla ? ' aria-current="true"' : ''}${ne ? ' disabled' : ''}>${vic ? `<i>${FAJFKA}</i>` : ''}${obr}<span class="t"><b>${nazev}</b>${pod ? `<small>${pod}</small>` : ''}</span>${cena ? `<em${cena.length > 9 ? ' class="dlouhy"' : ''}>${cena}</em>` : ''}</button>`;
+const volba = (hodnota, nazev, { pod = '', cena = '', obr = '', byla = false, ne = false, vic = false, trida = '' } = {}) =>
+  `<button class="volba${trida && ' ' + trida}${byla && !vic ? ' byla' : ''}" data-v="${esc(hodnota)}"${vic ? ` role="checkbox" aria-checked="${byla}"` : byla ? ' aria-current="true"' : ''}${ne ? ' disabled' : ''}>${vic ? `<i>${FAJFKA}</i>` : ''}${obr}<span class="t"><b>${nazev}</b>${pod ? `<small>${pod}</small>` : ''}</span>${cena ? `<em${cena.length > 9 ? ' class="dlouhy"' : ''}>${cena}</em>` : ''}</button>`;
 const obrAuta = v => { const src = cestaObrazku(v); return `<span class="obr">${src ? `<img src="${esc(src)}" alt="" data-auto>` : SILUETA}</span>`; };
 const obrBrzd = f => `<span class="obr"><img src="${f}" alt=""></span>`;
 const motor = v => `${esc(v.mot)}${v.pal ? ' · ' + esc(v.pal.toLowerCase()) : ''}`;
@@ -229,11 +237,11 @@ function poznamka({ d, jine, s }) {
 
 // Průhledná auta: místa pro klepnutí v % obrázku [vlevo, nahoře, šířka, výška]
 let RENTGEN = {}; // místa brzd v obrázku (rentgen/mista.json): r = poměr stran, p/z = klepací plochy v %; bez záznamu se průhledné auto neukáže
-fetch('rentgen/mista.json?v=6').then(o => o.ok ? o.json() : {}).then(m => { RENTGEN = m; }).catch(() => {});
+fetch('rentgen/mista.json?v=10').then(o => o.ok ? o.json() : {}).then(m => { RENTGEN = m; }).catch(() => {});
 function rentgen(v, umi, zadniDruh) {
   let k = klicObrazku(v); if (RENTGEN[k + '--bubny'] && (zadniDruh === 'B' || (v.z.length && v.z.every(x => x.s === 'B')))) k += '--bubny'; const r = RENTGEN[k]; if (!r) return '';
   const o = ['p', 'z'].filter(umi), je = x => S.co && S.co.includes(x) ? ' je' : '';
-  return `<div class="rentgen" style="aspect-ratio:${r.r}"><img class="plne" src="${esc(cestaObrazku(v))}" alt=""><img class="pruhledne" src="rentgen/${k}.webp?v=4" alt="Průhledné auto s viditelnými brzdami" onerror="this.parentNode.remove()">${o.map(x => `<img class="vrstva${je(x)}" data-n="${x}" src="rentgen/${k}--${x}.webp?v=4" alt="">`).join('')}${o.map(x => `<button class="${je(x).trim()}" data-v="${x}" data-n="${x}" tabindex="-1" aria-hidden="true" style="left:${r[x][0]}%;top:${r[x][1]}%;width:${r[x][2]}%;height:${r[x][3]}%"></button>`).join('')}</div>`;
+  return `<div class="rentgen" style="aspect-ratio:${r.r}"><img class="plne" src="${esc(cestaObrazku(v))}" alt=""><img class="pruhledne" src="rentgen/${k}.webp?v=7" alt="Průhledné auto s viditelnými brzdami" onerror="this.parentNode.remove()">${o.map(x => `<img class="vrstva${je(x)}" data-n="${x}" src="rentgen/${k}--${x}.webp?v=7" alt="">`).join('')}${o.map(x => `<button class="${je(x).trim()}" data-v="${x}" data-n="${x}" tabindex="-1" aria-hidden="true" style="left:${r[x][0]}%;top:${r[x][1]}%;width:${r[x][2]}%;height:${r[x][3]}%"></button>`).join('')}</div>`;
 }
 
 // kotouče i bubny možné: výběr se rozbalí pod zaškrtnutou nápravou
@@ -262,8 +270,41 @@ $('otazka').addEventListener('click', e => { const v = e.target.closest('[data-v
 addEventListener('popstate', () => $('otazka').close());
 function vyberDruhu(o) {
   if (!vicDruhu(o)) return '';
-  return `<div class="druhy" data-o="${o}" role="radiogroup" aria-label="${NAZEV[o]}: kotouč, nebo buben"${S.co && S.co.includes(o) && !S.osy[o] ? '' : ' hidden'}><p>Co je vidět za ${o === 'p' ? 'předním' : 'zadním'} kolem?</p><div>${DRUHY.map(([d, n]) => { const c = cena(o, d); return `<button role="radio" aria-checked="${S.osy[o]?.druh === d}" data-v="${o}:${d}">${obrBrzd(foto(o, d))}<b>${n}</b><small>${c ? cenaText(c) : 'po prohlídce'}</small></button>`; }).join('')}</div></div>`;
+  return `<div class="druhy" data-o="${o}" role="radiogroup" aria-label="${NAZEV[o]}: kotouč, nebo buben"${S.co && S.co.includes(o) && !S.osy[o] ? '' : ' hidden'}><p>Co je vidět za ${o === 'p' ? 'předním' : 'zadním'} kolem?</p><div>${DRUHY.map(([d, n]) => `<button role="radio" aria-checked="${S.osy[o]?.druh === d}" data-v="${o}:${d}">${obrBrzd(foto(o, d))}<b>${n}</b></button>`).join('')}</div></div>`;
 }
+
+// co se při výměně dělá (výčet schválil majitel 29. 12. 2026) – jen to, co servis opravdu pokaždé udělá
+const UKONY = {
+  K: ['Kontrola třmenů', 'Vyčištění a namazání pohyblivých částí', 'Kontrola prachovek', 'Očištění nábojů od rzi'],
+  B: ['Vyčištění bubnů a kontrola opotřebení', 'Namazání dosedacích ploch čelistí', 'Odvzdušnění brzd'],
+  vzdy: ['Kontrola brzdových hadiček a trubek', 'Kontrola stavu brzdové kapaliny', 'Dotažení kol momentovým klíčem', 'Zkušební jízda a kontrola brzd', 'Ekologická likvidace starých dílů', 'Práce v ceně'],
+};
+// další závady na brzdách (přání majitele 30. 12. 2026): [klíč, co zákazník zaškrtne, co s tím uděláme, s tímhle raději nejezdit]
+const ZAVADY = [
+  ['piska', 'Pískají nebo drhnou', 'Podíváme se, proč brzdy pískají nebo drhnou'],
+  ['chveje', 'Volant nebo pedál se při brzdění chvěje', 'Podíváme se, proč se auto při brzdění chvěje'],
+  ['tahne', 'Auto při brzdění táhne do strany', 'Podíváme se, proč auto při brzdění táhne do strany'],
+  ['mekky', 'Pedál je měkký nebo jde moc dolů', 'Podíváme se, proč je brzdový pedál měkký', 1],
+  ['ubyva', 'Mizí brzdová kapalina', 'Podíváme se, kudy mizí brzdová kapalina', 1],
+  ['rucni', 'Parkovací brzda nedrží', 'Podíváme se, proč parkovací brzda nedrží'],
+  ['kontrolka', 'Svítí kontrolka brzd nebo ABS', 'Podíváme se, proč svítí kontrolka', 1],
+  ['jine', 'Něco jiného', ''],
+];
+// příplatek za výměnu brzdové kapaliny v Kč; dokud ho majitel neurčí (null), stránka cenu nevymýšlí
+const KAPALINA_CENA = null;
+const kapalinaCena = () => KAPALINA_CENA ? '+ ' + kc(KAPALINA_CENA) : '';
+const pozor = () => ZAVADY.some(z => z[3] && S.zav.has(z[0]));
+const POZOR = 'S touhle závadou raději nejezděte, dokud brzdy někdo nezkontroluje.';
+const seznamZavad = () => ZAVADY.filter(z => S.zav.has(z[0])).map(z => z[0] === 'jine' ? S.jine.trim() ? `Podíváme se na to, co jste napsali: „${esc(S.jine.trim())}“` : 'Podíváme se na další závadu, kterou nám popíšete' : z[2]);
+const seznam = l => `<ul>${l.map(x => `<li>${FAJFKA}<span>${x}</span></li>`).join('')}</ul>`;
+// nové díly s počty na nápravu, každý se svým obrázkem
+const DILY = {
+  K: o => [['2 nové brzdové kotouče', o === 'p' ? 'kotouce-predni' : 'kotouce-zadni'], ['4 nové brzdové destičky', o === 'p' ? 'desticky-predni' : 'desticky-zadni']],
+  B: () => [['4 nové brzdové čelisti', 'celisti'], ['2 nové brzdové válečky', 'valecky'], ['Sada nových pružin', 'pruziny']],
+};
+// loga jsou vždy 3×3 (přání majitele): značky k tomuhle autu, zbytek doplní ostatní, se kterými servis pracuje
+const devetZnacek = zn => { const l = [...zn.slice(0, 9), ...LOGA_PORADI.filter(x => !zn.includes(x))].slice(0, 9); return LOGA_PORADI.filter(x => l.includes(x)); };
+const znackyDilu = () => LOGA_PORADI.filter(x => osyVyber().some(o => udaj(o)?.zn?.includes(x)));
 
 const OKNA = {
   kandidati: () => hlavicka('Které z nich je vaše?', 'Podle VINu to může být jedno z těchto aut.') + S.kandidati.map(i => { const v = S.data.vozy[i]; return volba(i, esc(hezky(model(v))), { pod: motor(v) + '<br>' + esc(roky(v)), obr: obrAuta(v) }); }).join('') + kroky('', { zpet: 'Žádné z nich, zadat jiný VIN' }),
@@ -276,19 +317,47 @@ const OKNA = {
     const v = vuz(), umi = o => v[o].some(x => x.c), f = o => foto(o, v[o].length && v[o].every(x => x.s === 'B') ? 'B' : 'K'),
       vim = o => S.co && S.co.includes(o) ? S.osy[o]?.druh || (vicDruhu(o) ? '' : druhy(o)[0]) : ''; // vybraná náprava ukazuje, co zákazník dostane
     const rtg = rentgen(v, umi, S.osy.z?.druh);
-    return hlavicka('Které brzdy chcete vyměnit?', `${rtg ? 'Klepněte na kolo, nebo vyberte níže.' : 'Můžete vybrat i obojí.'} V ceně jsou díly i práce.`) + rtg +
-      ['p', 'z'].map(o => volba(o, NAZEV[o], { pod: umi(o) ? { K: 'Kotouče a destičky', B: 'Čelisti, válečky a pružiny' }[vim(o)] || '' : 'Cenu určíme po prohlídce', cena: umi(o) ? cenaText(cena(o, S.co && S.osy[o]?.druh) || cena(o)) : '', obr: obrBrzd(vim(o) ? fotoDilu(o, vim(o)) : f(o)), ne: !umi(o), byla: !!S.co && S.co.includes(o), vic: true }) + (umi(o) ? vyberDruhu(o) + (o === 'z' ? vyberPark() : '') : '')).join('') + kroky('Pokračovat →', { ne: !hotovoCo() });
+    return hlavicka('Které brzdy chcete vyměnit?', `${rtg ? 'Klepněte na kolo, nebo vyberte níže.' : 'Můžete vybrat i obojí.'}`) + rtg +
+      ['p', 'z'].map(o => volba(o, NAZEV[o], { pod: umi(o) ? { K: 'Kotouče a destičky', B: 'Čelisti, válečky a pružiny' }[vim(o)] || '' : 'Cenu určíme po prohlídce', obr: obrBrzd(vim(o) ? fotoDilu(o, vim(o)) : f(o)), ne: !umi(o), byla: !!S.co && S.co.includes(o), vic: true }) + (umi(o) ? vyberDruhu(o) + (o === 'z' ? vyberPark() : '') : '')).join('') +
+      volba('jen', 'Mám jinou závadu', { pod: 'Výměnu brzd zatím nechci', trida: 'jen' }) + kroky('Pokračovat →', { ne: !hotovoCo() });
+  },
+  zavady: () => hlavicka(S.jen ? 'Co vás na brzdách trápí?' : 'Trápí vás na brzdách ještě něco?', S.jen ? 'Zaškrtněte všechno, co se vás týká.' : 'Když ne, klepněte rovnou na Pokračovat.') +
+      ZAVADY.map(([k, t]) => volba(k, t, { vic: true, byla: S.zav.has(k), trida: 'mala' })).join('') +
+      `<textarea id="jine" maxlength="300" placeholder="Napište, co se děje" aria-label="Popis závady"${S.zav.has('jine') ? '' : ' hidden'}>${esc(S.jine)}</textarea><div class="hlaska chyba" id="pozor" role="status"${pozor() ? '' : ' hidden'}>${POZOR}</div>` +
+      `<h3>${S.jen ? 'Chcete i novou brzdovou kapalinu?' : 'Vyměnit při tom i brzdovou kapalinu?'}</h3>` + volba('kap', 'Výměna brzdové kapaliny', { pod: 'Doporučuje se asi každé 2 roky.' + (KAPALINA_CENA ? '' : ' Cenu vám řekneme předem.'), cena: kapalinaCena(), vic: true, byla: S.kap }) +
+      kroky('Pokračovat →', { ne: !hotovoZavady() }),
+  // závada bez výměny brzd: na opravu se nedá připravit předem, auto se nejdřív prohlédne
+  prohlidka: () => { const zav = seznamZavad();
+    return `<div class="vozidlo">${obrAuta(vuz())}${nazevAuta('b')}</div>` + hlavicka(zav.length ? 'Nejdřív se na auto podíváme' : 'Výměna brzdové kapaliny', zav.length ? 'U téhle závady se cena nedá určit předem. Auto prohlédneme a řekneme vám, co je potřeba a kolik to bude stát.' : '') +
+      (pozor() ? `<div class="hlaska chyba">${POZOR}</div>` : '') + `<section class="dostanete"><h3>Co uděláme</h3>${seznam([...zav, ...(S.kap ? ['Výměna brzdové kapaliny', 'Odvzdušnění brzd'] : [])])}</section>` +
+      (S.kap ? `<div class="radek"><div><b>Výměna brzdové kapaliny</b></div><b>${KAPALINA_CENA ? kc(KAPALINA_CENA) : 'řekneme předem'}</b></div>` : '') +
+      (zav.length ? '<p class="drobne">Závadu vám nafotíme. Dokud nebudete s cenou souhlasit, nic neopravujeme.</p>' : '') + '<div class="hlaska">Zkušební verze: objednání termínu teprve připravujeme, nic se neodesílá.</div>' + kroky('Jiné vozidlo');
+  },
+  // co zákazník dostane, ještě než uvidí cenu (přání majitele 29. 12. 2026)
+  obsah: () => {
+    const osy = osyVyber(), zn = znackyDilu(), zav = seznamZavad();
+    // práce se u dvou náprav neopakují: u náprav jsou jen díly, všechny práce jednou pod nimi (přání majitele 30. 12. 2026)
+    const prace = [...new Set(osy.flatMap(o => UKONY[S.osy[o].druh]))];
+    if (osy.includes('z')) { const d = S.osy.z.druh; prace.push(d === 'K' && ptamPark() && S.osy.park === 'E' ? 'Odjištění a nastavení elektrické brzdy diagnostikou' : d === 'B' || S.osy.park === 'R' ? 'Nastavení ruční brzdy' : 'Nastavení parkovací brzdy'); }
+    if (S.kap) for (const x of ['Výměna brzdové kapaliny', 'Odvzdušnění brzd']) if (!prace.includes(x)) prace.push(x);
+    const vzdy = UKONY.vzdy.filter(x => !S.kap || x !== 'Kontrola stavu brzdové kapaliny');   // novou kapalinu není potřeba kontrolovat
+    return hlavicka('Co vám vyměníme a uděláme') + osy.map(o => `<section class="dostanete"><h3>${NAZEV[o]}</h3><div class="dily">${DILY[S.osy[o].druh](o).map(([t, i]) => `<figure><img src="obrazky/dil-${i}.webp" alt="" width="360" height="270"><figcaption>${t}</figcaption></figure>`).join('')}</div></section>`).join('') +
+      `<section class="dostanete"><h3>Práce na brzdách</h3>${seznam(prace)}</section>${zav.length ? `<section class="dostanete"><h3>Vaše další závady</h3>${seznam(zav)}</section>` : ''}<section class="dostanete"><h3>A k tomu</h3>${seznam(vzdy)}</section>` +
+      (zn.length ? `<h3>${zn.length > 9 ? 'Díly od značek jako' : 'Díly od značek'}</h3>${loga(devetZnacek(zn))}<p class="drobne">Montujeme ${zn.length > 9 ? '' : 'jen '}díly těchto značek.</p>` : '') +
+      kroky('Ukázat cenu →');
   },
   servis: () => `<div class="vozidlo">${obrAuta(vuz())}${nazevAuta('b')}</div>` + hlavicka('Cenu určíme v servisu', `Silnější auta mívají různě velké brzdy. Zastavte se u nás, brzdy prohlédneme a cenu vám řekneme předem.`) + kroky('Jiné vozidlo'),
   cena: () => {
-    const v = vuz(), osy = osyVyber(), ceny = osy.map(o => cena(o, S.osy[o].druh)), c = soucet(ceny), u = o => S.osy[o].druh ? [udaj(o)] : v[o], zn = LOGA_PORADI.filter(x => osy.some(o => u(o).some(y => y.zn && y.zn.includes(x))));
+    const v = vuz(), osy = osyVyber(), ceny = osy.map(o => cena(o, S.osy[o].druh)), c = soucet(ceny), zav = seznamZavad(), u = o => S.osy[o].druh ? [udaj(o)] : v[o];
+    if (S.kap && KAPALINA_CENA) { c.od += KAPALINA_CENA; if (c.do) c.do += KAPALINA_CENA; }
     const jine = osy.flatMap(o => u(o).filter(x => x.jine).map(x => `${NAZEV[o]}: ${poznamka(x)}`)), vel = osy.some(o => u(o).some(x => x.vel));
     const proc = c.neuplna ? 'Cenu, která chybí, určíme po prohlídce.' : c.od !== c.do ? 'Záleží, jestli má auto kotouče, nebo bubny. Přesnou cenu řekneme před začátkem práce.' : jine.length || vel ? 'Platí pro běžnou velikost brzd.' + (vel ? ' Kdyby vaše auto mělo větší sportovní, cenu předem upřesníme.' : '') : v.nav || v.nejiste ? 'Cena je orientační, brzdy ověříme na autě.' : 'Konečná cena za díly i práci.';
     return `<div class="vozidlo">${obrAuta(v)}${nazevAuta('b')}</div>` + hlavicka('Souhrn') +
       osy.map((o, i) => `<div class="radek">${S.osy[o].druh ? obrBrzd(fotoDilu(o, S.osy[o].druh)) : ''}<div><b>${NAZEV[o]}</b><small>${{ K: 'Oba kotouče, destičky a práce', B: 'Nové čelisti, válečky a pružiny, práce. Bubny zůstávají původní.' }[S.osy[o].druh] || 'Kotouče s destičkami, nebo vnitřek bubnů, práce'}${o === 'z' && ptamPark() && S.osy.park === 'E' ? '. Elektrickou brzdu odjistíme diagnostikou.' : ''}</small></div><b>${ceny[i] ? cenaText(ceny[i]) : 'po prohlídce'}</b></div>`).join('') +
-      `<div class="celkem"><span>Celkem</span><strong class="${c.od !== c.do || c.neuplna ? 'rozmezi' : ''}">${c.do ? cenaText(c) : 'po prohlídce'}</strong></div><p class="drobne">${proc}</p>${jine.map(x => `<p class="drobne">${x}</p>`).join('')}` +
-      (zn.length ? `<h3>${zn.length > 9 ? 'Díly od značek jako' : zn.length > 1 ? 'Díly od značek' : 'Díly od značky'}</h3>${loga(zn.slice(0, 9))}${zn.length > 1 ? '<p class="drobne">Značku zvolíme podle velikosti brzd na vašem autě, cena se tím nemění.</p>' : ''}` : '') +
-      '<p class="drobne">Pokud najdeme další závadu, nafotíme ji, předem vám zavoláme a domluvíme se na ceně.</p>' + '<div class="hlaska">Zkušební verze: objednání termínu teprve připravujeme, nic se neodesílá.</div>' + kroky('Jiné vozidlo');
+      (S.kap ? `<div class="radek"><div><b>Brzdová kapalina</b><small>Výměna a odvzdušnění brzd</small></div><b>${KAPALINA_CENA ? kc(KAPALINA_CENA) : 'řekneme předem'}</b></div>` : '') +
+      (zav.length ? `<div class="radek"><div><b>Vaše další závady</b><small>${ZAVADY.filter(z => S.zav.has(z[0])).map(z => z[0] === 'jine' && S.jine.trim() ? esc(S.jine.trim()) : z[1]).join('<br>')}</small></div><b>po prohlídce</b></div>` : '') + (pozor() ? `<div class="hlaska chyba">${POZOR}</div>` : '') +
+      `<div class="celkem"><span>${zav.length || (S.kap && !KAPALINA_CENA) ? 'Výměna brzd' : 'Celkem'}</span><strong class="${c.od !== c.do || c.neuplna ? 'rozmezi' : ''}">${c.do ? cenaText(c) : 'po prohlídce'}</strong></div><p class="drobne">${proc}</p>${jine.map(x => `<p class="drobne">${x}</p>`).join('')}` +
+      `<p class="drobne">${zav.length ? 'Závady' : 'Pokud najdeme další závadu,'} nafotíme${zav.length ? '' : ' ji'}, předem vám zavoláme a domluvíme se na ceně.</p>` + '<div class="hlaska">Zkušební verze: objednání termínu teprve připravujeme, nic se neodesílá.</div>' + kroky('Jiné vozidlo');
   },
 };
 
@@ -297,13 +366,15 @@ const OKNA = {
 const RUCNE_OD_KW = 120;
 const vykon = () => Math.max(parseInt(S.reg?.vykon, 10) || 0, parseInt((vuz().mot.match(/(\d+)\s*kW/i) || [])[1], 10) || 0);
 const krokBrzd = () => vykon() >= RUCNE_OD_KW ? 'servis' : 'co';
-function zvolAuto(i, krok) { S.vuz = i; S.co = null; S.osy = {}; jdi(krok || krokBrzd()); }
+function zvolAuto(i, krok) { S.vuz = i; S.co = null; S.osy = {}; S.jen = false; S.zav = new Set(); S.jine = ''; S.kap = false; jdi(krok || krokBrzd()); }
+const hotovoZavady = () => !S.jen || S.zav.size > 0 || S.kap;
 const KLIK = {
   kandidati: i => zvolAuto(Number(i)),
   potvrd: () => jdi(krokBrzd()),
   servis: () => { $('vin').value = ''; vratNa('start'); },
   co: x => {
-    if (x === 'dal') { for (const o of osyVyber()) if (!vicDruhu(o)) S.osy[o] = { druh: druhy(o)[0] }; return jdi('cena'); }
+    if (x === 'dal') { for (const o of osyVyber()) if (!vicDruhu(o)) S.osy[o] = { druh: druhy(o)[0] }; S.jen = false; return jdi('zavady'); }
+    if (x === 'jen') { S.jen = true; return jdi('zavady'); }
     if (x.startsWith('park:')) S.osy.park = x.slice(5);
     else if (x.includes(':')) { const [o, d] = x.split(':'); S.osy[o] = { druh: d }; }
     else {
@@ -314,9 +385,19 @@ const KLIK = {
     }
     prekresliCo(); zeptej();
   },
+  zavady: x => {
+    if (x === 'dal') return jdi(S.jen ? 'prohlidka' : 'obsah');
+    if (x === 'kap') S.kap = !S.kap; else if (!S.zav.delete(x)) S.zav.add(x);
+    const O = $('okno'); O.querySelector(`[data-v="${x}"]`).setAttribute('aria-checked', x === 'kap' ? S.kap : S.zav.has(x));
+    $('pozor').hidden = !pozor(); O.querySelector('[data-v=dal]').disabled = !hotovoZavady();
+    if (x === 'jine') { $('jine').hidden = !S.zav.has('jine'); if (S.zav.has('jine')) $('jine').focus(); }
+  },
+  prohlidka: () => { $('vin').value = ''; vratNa('start'); },
+  obsah: () => jdi('cena'),
   cena: () => { $('vin').value = ''; vratNa('start'); },
 };
 $('okno').onclick = e => { const b = e.target.closest('[data-v]'); if (!b || b.disabled) return; if (b.dataset.v === 'zpet') return history.back(); const [typ, o] = cesta[cesta.length - 1].split('-'); KLIK[typ](b.dataset.v, o); };
+$('okno').addEventListener('input', e => { if (e.target.id === 'jine') S.jine = e.target.value; });
 $('okno').addEventListener('error', e => { if (e.target.matches?.('img[data-auto]')) e.target.outerHTML = SILUETA; }, true);
 
 // ── VIN ──
