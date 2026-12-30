@@ -2136,8 +2136,23 @@ function mapaObrazku_(znacka) {
   return MAPY_OBRAZKU_[znacka];
 }
 
-/** Je vůz combi? Pravidla převzatá z párování od Codexu (a = obecné, b = navíc TOURER, s = Škoda). */
-function jeCombi_(pravidlo, slug, oznaceni, karoserie) {
+/**
+ * Karoserie Škody podle 4. znaku VINu: F–L a U = combi, ostatní liftback / hatchback / sedan. Registr ji u novějších
+ * aut většinou neuvádí. Ověřeno na 3 550 autech z registru (2026-12-29), nesedí asi 3 z 1 000.
+ * Jen Fabia, Octavia a Superb od roku 1996 – Felicia má 4. znak vždy stejný. Vrací true / false / null (VIN neříká).
+ */
+function combiZVinuSkody_(vin) {
+  var z = /^TMB([A-Z]).{2}(?:1U|1Z|NE|5E|NX|6Y|5J|NJ|3T|NP|3V|NZ)/.exec(String(vin || '').toUpperCase());
+  if (!z) return null;
+  return /[FGHJKLU]/.test(z[1]) ? true : /[ABCDEMNPW]/.test(z[1]) ? false : null;
+}
+
+/** Je vůz combi? Pravidla převzatá z párování od Codexu (a = obecné, b = navíc TOURER, s = Škoda – ta nejdřív podle VINu). */
+function jeCombi_(pravidlo, slug, oznaceni, karoserie, vin) {
+  if (pravidlo === 's') {
+    var zVinu = combiZVinuSkody_(vin);
+    if (zVinu !== null) return zVinu;
+  }
   function norm(x) { return String(x || '').trim().toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
   var body = norm(karoserie), name = norm(oznaceni), model = String(slug).split('--')[1] || '';
   if (pravidlo === 's') {
@@ -2192,7 +2207,7 @@ function vyberObrazekVozu_(m, slug, barva) {
   if (klic === 'skoda--fabia-i' && (model === 'fabia-i-sedan' || String(stav.karoserie).trim().toUpperCase() === 'SEDAN')) klic = 'skoda--fabia-i--sedan';
   if (klic === 'skoda--rapid-2012' && (model === 'rapid-spaceback' || /\bSPACEBACK\b/i.test(stav.model))) klic = 'skoda--rapid-spaceback';
   var c = m.c[slug];
-  if (c && m.b[c[0]] && jeCombi_(c[1], slug, stav.model, stav.karoserie)) klic = c[0];
+  if (c && m.b[c[0]] && jeCombi_(c[1], slug, stav.model, stav.karoserie, stav.vin)) klic = c[0];
   if (!klic || !m.b[klic]) return null;
   var fl = null, rok = /(?:^|\D)((?:19|20)\d{2})(?=\D|$)/.exec(String(stav.rokRegistrace || ''));
   var rokF = m.f[klic] ? rokFaceliftu_(klic, rok ? Number(rok[1]) : 0) : 0;
