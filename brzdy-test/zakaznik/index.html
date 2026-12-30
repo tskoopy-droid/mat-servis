@@ -88,7 +88,7 @@
   @keyframes pulz { 50% { box-shadow:0 0 0 11px rgba(37,99,235,0); } }
   [hidden] { display:none !important; }
   @media (prefers-reduced-motion:reduce) { *, *::before, *::after { animation:none !important; transition:none !important; } .rentgen .plne { display:none; } }
-.dostanete { padding:14px 16px; margin:12px 0; border:2px solid #dbe5f0; border-radius:14px; }
+#start .pod, #start .drobne { text-align:center; } .dostanete { padding:14px 16px; margin:12px 0; border:2px solid #dbe5f0; border-radius:14px; }
 .dily { display:grid; grid-template-columns:repeat(auto-fit,minmax(76px,1fr)); gap:10px; } .dily figure { margin:0; text-align:center; } .dily img { width:100%; max-width:170px; height:auto; display:block; margin:0 auto 4px; } .dily figcaption { font-size:14px; font-weight:700; line-height:1.25; }
 .dostanete h3 { margin:0 0 10px; font-size:17px; }
 .dostanete ul { list-style:none; margin:0; padding:0; display:grid; gap:8px; }
@@ -101,11 +101,12 @@
 <h1 class="titulek">Výměna brzd</h1>
 <main class="container">
   <section class="okno" id="start">
-    <h2 tabindex="-1">Zadejte VIN kód vozidla</h2>
-    <p class="pod">VIN najdete v technickém průkazu nebo za předním sklem u volantu. Můžete ho vyfotit, nebo napsat.</p>
+    <h2 tabindex="-1">Kolik stojí brzdy na vaše auto?</h2>
+    <p class="pod">Zadejte VIN a za minutu znáte cenu za díly i práci.</p>
     <label class="tl foto"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
       <span id="fotoText">Vyfotit VIN</span><input type="file" accept="image/*" id="foto" aria-label="Vyfotit VIN nebo vybrat fotku"></label>
-    <form id="vinForm"><input id="vin" placeholder="např. VSSZZZ1MZ2R033594" maxlength="24" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="VIN auta"><button class="tl" id="vinBtn">Načíst →</button></form>
+    <form id="vinForm"><input id="vin" placeholder="např. VSSZZZ1MZ2R033594" maxlength="24" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="VIN auta"><button class="tl" id="vinBtn">Zjistit cenu →</button></form>
+    <p class="drobne">VIN najdete v technickém průkazu nebo za předním sklem u volantu. Můžete ho vyfotit, nebo napsat.</p>
     <div class="hlaska" id="hlaska" role="status"></div>
   </section>
   <section class="okno" id="okno" hidden></section>
