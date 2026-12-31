@@ -308,14 +308,14 @@ const OKNA = {
       `<div class="shora"><div class="auta"><img src="obrazky/shora-auto.webp" alt="">${['p', 'z'].map(o => `<img class="${o}${S.co && S.co.includes(o) ? ' ano' : ''}" src="obrazky/shora-${o === 'p' ? 'predni' : 'zadni'}.webp" alt="">`).join('')}</div>` +
       ['p', 'z'].map(o => `<button class="naprava" role="checkbox" aria-label="${NAZEV[o]}, levé i pravé kolo" aria-checked="${!!S.co && S.co.includes(o)}" data-v="${o}"${umi(o) ? '' : ' disabled'}><i>${FAJFKA}</i>${umi(o) ? '' : '<small>Cenu určíme po prohlídce</small>'}</button>`).join('') + '</div>' +
       ['p', 'z'].filter(umi).map(o => vyberDruhu(o) + (o === 'z' ? vyberPark() : '')).join('') +
-      volba('prohlidka', 'Přijet jen na prohlídku', { pod: 'Nevíte, co je potřeba? Brzdy prohlédneme a řekneme vám cenu.', trida: 'jen' }) + kroky('Pokračovat →', { ne: !hotovoCo() });
+      volba('prohlidka', 'Přijet jen na prohlídku', { pod: 'Nevíte, co je potřeba? Brzdy prohlédneme a řekneme vám cenu.', cena: 'zdarma', trida: 'jen' }) + kroky('Pokračovat →', { ne: !hotovoCo() });
   },
   zavady: () => (S.jen ? hlavicka('Co auto při brzdění dělá?', 'Zaškrtněte všechno, co se vás týká.') : hlavicka('Máte s brzdami nějaké problémy?', 'Zaškrtněte, co se vás týká. Když nic, klepněte rovnou na Pokračovat.')) +
       ZAVADY.map(([k, t]) => volba(k, t, { vic: true, byla: S.zav.has(k), trida: 'mala' })).join('') +
       `<textarea id="jine" maxlength="300" placeholder="Napište, co se děje" aria-label="Popis závady"${S.zav.has('jine') ? '' : ' hidden'}>${esc(S.jine)}</textarea><div class="hlaska chyba" id="pozor" role="status"${pozor() ? '' : ' hidden'}>${POZOR}</div>` +
       kroky('Pokračovat →', { ne: !hotovoZavady() }),
   // jen prohlídka: bez výměny a bez ceny (přání majitele 31. 12. 2026); termín se doplní později
-  prohlidka: () => `<div class="vozidlo">${obrAuta(vuz())}${nazevAuta('b')}</div>` + hlavicka('Prohlídka brzd', 'Auto prohlédneme a řekneme vám, co je potřeba a kolik to bude stát.') +
+  prohlidka: () => `<div class="vozidlo">${obrAuta(vuz())}${nazevAuta('b')}</div>` + hlavicka('Prohlídka brzd zdarma', 'Auto prohlédneme a řekneme vám, co je potřeba a kolik to bude stát.') +
       (pozor() ? `<div class="hlaska chyba">${POZOR}</div>` : '') + `<section class="dostanete"><h3>Na co se podíváme</h3>${seznam(seznamZavad())}</section>` +
       '<p class="drobne">Závadu vám nafotíme. Dokud nebudete s cenou souhlasit, nic neopravujeme.</p><div class="hlaska">Zkušební verze: výběr termínu prohlídky teprve připravujeme, nic se neodesílá.</div>' + kroky('Jiné vozidlo'),
   // kapalina má vlastní krok s vysvětlením (přání majitele 31. 12. 2026)
